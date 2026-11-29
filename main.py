@@ -2,13 +2,22 @@
 
 import logging
 import logging.config
-import os
 import sys
 from dataclasses import replace
 
 from src.application.game import Game
 from src.application.runtime_config import RuntimeConfig
 from src.application.runtime_selection import game_class
+from src.presentation.fx.adapter import PresentationFx
+from src.presentation.rendering.adapter import build_presentation_renderer
+from src.simulation.level.level import install_default_renderer
+from src.simulation.level.systems.feedback_system import install_default_fx
+from src.simulation.settings import Debug
+
+# The application bootstrap is the composition root for these seams too: a
+# Level built without explicit ports still uses the shipped producers.
+install_default_fx(PresentationFx)
+install_default_renderer(build_presentation_renderer)
 
 LOGGING_CONFIG: dict = {
     "version": 1,
@@ -66,9 +75,9 @@ def check() -> None:
 
 def main_debug() -> None:
     """Run the game with the debug overlay enabled."""
-    # The overlay's leaf helpers still read DEBUG at call time; keep the env
-    # write for them while the application layer uses the explicit config.
-    os.environ["DEBUG"] = "1"
+    # The overlay's leaf helpers ask Debug.is_enabled(); an explicit override
+    # keeps them in step with config.debug without mutating os.environ.
+    Debug.set_enabled(True)
     _setup_logging()
     game_class(Game)(config=replace(RuntimeConfig.from_environment(), debug=True)).run()
 

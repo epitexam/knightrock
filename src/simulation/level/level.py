@@ -3,7 +3,7 @@ The Level facade: it builds a world and delegates its tick to the systems.
 """
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
@@ -32,7 +32,7 @@ from src.simulation.level.scene_host import SceneHost
 from src.simulation.level.systems.camera_system import CameraSystem
 from src.simulation.level.systems.contact_damage import ContactDamageSystem
 from src.simulation.level.systems.contact_system import ContactSystem
-from src.simulation.level.systems.feedback_system import FeedbackSystem
+from src.simulation.level.systems.feedback_system import FeedbackSystem, default_fx
 from src.simulation.level.systems.gameplay_loop import GameplayLoop
 from src.simulation.level.systems.hazard_damage import HazardDamageSystem
 from src.simulation.level.systems.hazard_system import HazardSystem
@@ -54,6 +54,29 @@ from src.simulation.rollback import (
 )
 from src.simulation.settings import Debug, Tuning, World
 from src.simulation.sprite_groups import SpriteGroups
+
+#: Renderer factory installed by the composition root. A headless caller may
+#: inject its own port; the default is built by presentation, which simulation
+#: must not import from inside a tick or a constructor.
+_renderer_factory: Callable[..., WorldRendererPort] | None = None
+
+
+def install_default_renderer(factory: Callable[..., WorldRendererPort]) -> None:
+    """Install the renderer used when a caller supplies none."""
+    global _renderer_factory  # noqa: PLW0603 - one composition-root hook
+    _renderer_factory = factory
+
+
+def _default_renderer(
+    surface: pygame.Surface,
+    config: object,
+    overlay: object,
+    camera: CameraPort | None = None,
+) -> WorldRendererPort:
+    if _renderer_factory is None:
+        raise RuntimeError("No renderer factory installed; install one at the composition root")
+    return _renderer_factory(surface, config, overlay, camera)
+
 
 logger = logging.getLogger(__name__)
 
@@ -136,17 +159,11 @@ class Level:
         # it is handed. That is what stops a resolution from widening what the
         # player sees -- the viewport is the same on a 1366x768 laptop and on a
         # 4K screen.
-        if renderer is None:
-            # Compatibility default: the composition root injects the adapter,
-            # a headless caller injects NullWorldRenderer and imports nothing
-            # from presentation.
-            from src.presentation.rendering.adapter import build_presentation_renderer
-
-            selected: WorldRendererPort = build_presentation_renderer(
-                surface, level_data.config, overlay
-            )
-        else:
-            selected = renderer
+        selected: WorldRendererPort = (
+            _default_renderer(surface, level_data.config, overlay, camera)
+            if renderer is None
+            else renderer
+        )
         self.renderer = selected
         self.camera = camera if camera is not None else selected.camera
         set_world_size = getattr(self.camera, "set_world_size", None)
@@ -213,11 +230,9 @@ class Level:
         self.contact_system = ContactSystem()
         self.platform_system = PlatformSystem(self.groups, self.spatial_hash)
         self.physics_system = PhysicsSystem(self.groups)
-        if fx_port is None:
-            from src.presentation.fx.adapter import PresentationFx
-
-            fx_port = PresentationFx()
-        self.feedback_system = FeedbackSystem(self.groups, fx_port)
+        self.feedback_system = FeedbackSystem(
+            self.groups, fx_port if fx_port is not None else default_fx()
+        )
         self.hazard_system = HazardSystem(self.groups)
         self.contact_damage_system = ContactDamageSystem(contact_system=self.contact_system)
         self.hazard_damage_system = HazardDamageSystem(contact_system=self.contact_system)

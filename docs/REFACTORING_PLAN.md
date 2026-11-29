@@ -42,7 +42,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 1 — Sécurité et robustesse
 
 ### T-001 — Ajouter les contrats d'architecture manquants
-- **Priorité** : critique · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : critique · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : contrat `simulation ⊄ presentation` ajouté et respecté ; le contrat de composition reste documenté dans `ARCHITECTURE.md`) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : les 4 contrats import-linter existants n'interdisent pas `simulation → presentation` ni la composition multi-couches hors `application`.
 - **Preuves** : `pyproject.toml:55-88` ; import local `src/simulation/level/systems/feedback_system.py:125`.
 - **Objectif** : rendre les frontières vérifiables en CI.
@@ -230,7 +230,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : seuls les cas d'erreur sont concernés ; le démarrage normal doit être identique.
 
 ### T-013 — Unifier les sources de temps
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : répétition pilotée par l'horloge du jeu, `Debug.set_enabled()` remplace l'écriture d'environnement ; l'horloge propre de l'écran fatal reste à traiter) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : répétition de touche dépend du FPS ; écran fatal a sa propre horloge ; `main.py` écrit `DEBUG` dans l'environnement.
 - **Preuves** : `src/application/game.py:761` ; `src/platform/input/event_router.py:269-293` ; `src/application/fatal_screen.py:358-394` ; `main.py:69-73`.
 - **Objectif** : une seule horloge injectée.
@@ -418,7 +418,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **à valider explicitement** ; si l'équivalence ne peut être prouvée, reste `REQUIRES_INVESTIGATION`.
 
 ### T-025 — Port FX obligatoire et retrait de l'import de présentation
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29 : `FeedbackSystem`, `Level` et `_spawn_guard_fx` n'importent plus `src.presentation` ; fabriques par défaut installées par `main.py` et `tests/conftest.py` ; contrat 5 vérifié) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : `FeedbackSystem` importe `PresentationFx` en fallback.
 - **Preuves** : `feedback_system.py:122-128` ; construction dans `level.py:174-181,229-234`.
 - **Objectif** : simulation indépendante de la présentation (contrat T-001).
@@ -692,6 +692,10 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-001 | DONE partiel | 2026-11-29 | `pyproject.toml` | 3471 passés / 413 skippés ; 5 contrats | Contrat de composition documenté seulement |
+| T-013 | DONE partiel | 2026-11-29 | `main.py`, `src/application/game.py`, `src/simulation/settings.py`, `tests/unit/test_frame_clock.py` | idem | Horloge de l'écran fatal non unifiée |
+| T-025 | DONE | 2026-11-29 | `feedback_system.py`, `level.py`, `main.py`, `tests/conftest.py`, `pyproject.toml` | idem | Fabriques par défaut installées aux racines de composition |
+| T-014 / T-016 / T-017 | TODO (reportés) | — | — | idem | Décomposition de `Game`, façades `Entity` et roster unique : changements de surface publique à forte risque, à traiter dans une session dédiée avec oracles complets |
 | T-006 | DONE | 2026-11-29 | `tests/conftest.py` | 3469 passés / 413 skippés dans les deux ordres | SDL au niveau racine avant l'import pygame ; RNG et compteur restaurés |
 | T-007 | DONE partiel | 2026-11-29 | `tests/headless/test_simulation_golden.py` | 3 digests passent sans assets | 416 → 413 skippés |
 | T-008 | DONE partiel | 2026-11-29 | `tests/unit/test_uncovered_seams.py` (8 tests) | idem | rollback et attack_writer restent indirects |

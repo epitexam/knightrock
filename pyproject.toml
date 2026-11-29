@@ -92,6 +92,12 @@ type = "forbidden"
 source_modules = ["src.simulation"]
 forbidden_modules = ["src.application"]
 
+[[tool.importlinter.contracts]]
+name = "the simulation does not depend on presentation"
+type = "forbidden"
+source_modules = ["src.simulation"]
+forbidden_modules = ["src.presentation"]
+
 [dependency-groups]
 dev = [
     "import-linter>=2.9",

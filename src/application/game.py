@@ -76,8 +76,14 @@ class Game:
         self.settings = self.settings_store.load()
         self.input_bindings = self.settings.bindings
         self.input_provider = LocalInputProvider(self.input_bindings)
+        # The clock owns frame pacing, and the router's held-repeat cadence is
+        # driven from the same elapsed time. Before this, repeats used a second
+        # wall clock and their cadence followed the render rate.
+        self.clock: FrameClock = frame_clock if frame_clock is not None else PygameFrameClock()
+        self._elapsed = 0.0
         self.input_router = EventRouter(
             self.input_bindings,
+            clock=lambda: self._elapsed,
             joystick_reader=lambda: self.joysticks,
             devices=self.input_provider.devices,
         )
@@ -117,9 +123,6 @@ class Game:
         #: See :meth:`world_overlay`.
         self.ui: UIManager | None = None
         self.running = True
-        #: The frame pacer. Injected so a test can drive frames without sleeping;
-        #: kept as ``clock`` because the debug overlay reads its FPS stats.
-        self.clock: FrameClock = frame_clock if frame_clock is not None else PygameFrameClock()
         self._accumulator = 0.0
         self._settings_dirty = False
         #: A transient message for the player, with the seconds left on it.
@@ -751,7 +754,11 @@ class Game:
         """
         frame_started = perf_counter()
         frame_delta = self._frame_delta()
-        self._accumulator += min(frame_delta, Simulation.MAX_FRAME_TIME)
+        clamped_delta = min(frame_delta, Simulation.MAX_FRAME_TIME)
+        # One monotonic time base for the whole frame: input repeats read it
+        # through the router, the simulation reads it through the accumulator.
+        self._elapsed += clamped_delta
+        self._accumulator += clamped_delta
 
         # The window before the input: a click is converted through the picture
         # that is in force now and hit-tested against the rectangles the last draw

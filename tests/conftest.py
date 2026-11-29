@@ -15,7 +15,16 @@ import pytest  # noqa: E402
 from pygame.sprite import Group
 
 from src.platform.input.input_manager import InputManager
+from src.presentation.fx.adapter import PresentationFx
+from src.presentation.rendering.adapter import build_presentation_renderer
 from src.shared.paths import PROJECT_ROOT
+from src.simulation.level.level import install_default_renderer
+from src.simulation.level.systems.feedback_system import install_default_fx
+
+# The test bootstrap is a composition root: a simulation built here without an
+# explicit port still gets the same producers as the shipped game.
+install_default_fx(PresentationFx)
+install_default_renderer(build_presentation_renderer)
 
 #: `assets/` is git-ignored: a fresh checkout (and therefore CI) has fonts and
 #: sounds but no TMX maps or sprite art. Tests that build a real Player/Level
