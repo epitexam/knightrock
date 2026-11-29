@@ -658,6 +658,9 @@ class Game:
                 self.notice("Could not open the main menu.", "The error screen stays up.")
                 return
             self._fatal_exit_code = None
+            # A recovered session is a fresh session: a later crash may use
+            # the interactive screen again.
+            self._fatal_screen_shown = False
             self.running = True
             self._accumulator = 0.0
             self.scene_manager.clear_transition()
@@ -672,7 +675,10 @@ class Game:
             # it, its repeat can press the default "quit" row a frame later and
             # close the very screen meant to explain the failure.
             pygame.event.clear()
-            self.scene_manager.push(
+            # Replace the crashed stack instead of painting the error page on
+            # top of it: a scene that broke mid-update must not be asked to
+            # draw again as the backdrop of its own error screen.
+            self.scene_manager.switch(
                 FatalErrorScene(
                     self,
                     text,

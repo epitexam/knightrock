@@ -1,7 +1,17 @@
 """Pytest configuration and fixtures for knightrock tests."""
 
-import pygame
-import pytest
+import os
+import random
+
+# Set the headless SDL drivers before pygame is imported: an import-time
+# initialisation in any single module used to be enough for a local run but
+# not for a reordered one. Module-level setdefault calls elsewhere are now
+# redundant no-ops and can be removed gradually without changing behaviour.
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import pygame  # noqa: E402 - SDL env above must be set before pygame imports
+import pytest  # noqa: E402
 from pygame.sprite import Group
 
 from src.platform.input.input_manager import InputManager
@@ -22,6 +32,18 @@ requires_assets = pytest.mark.skipif(
         "this test needs real art or TMX (run with the assets present)"
     ),
 )
+
+
+@pytest.fixture(autouse=True)
+def _restore_test_globals():
+    """Keep global RNG and stand-in ids from leaking between tests."""
+    from tests.fakes import BodyStub
+
+    rng_state = random.getstate()
+    ids = BodyStub._next_id
+    yield
+    random.setstate(rng_state)
+    BodyStub._next_id = ids
 
 
 @pytest.fixture

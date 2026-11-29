@@ -73,6 +73,13 @@ class Scene(ABC):
     def exit(self) -> None:  # noqa: B027 - optional lifecycle hook
         """Called when the scene is replaced or popped."""
 
+    def resume(self) -> None:  # noqa: B027 - optional lifecycle hook
+        """Called when the scene becomes active again after a ``pop()``.
+
+        A no-op by default: the current scenes re-derive their geometry on the
+        next draw, so adding the hook does not change what they display.
+        """
+
     def handle_event(self, event: pygame.event.Event) -> None:  # noqa: B027
         """Process a single Pygame event."""
 

@@ -25,6 +25,29 @@ class _Scene(Scene):
         pass
 
 
+class _ResumingScene(_Scene):
+    def __init__(self, game: _GameStub, log: list[str], name: str) -> None:
+        super().__init__(game)  # type: ignore[arg-type]
+        self.log = log
+        self.name = name
+
+    def resume(self) -> None:
+        self.log.append(self.name)
+
+
+def test_pop_resumes_the_scene_that_becomes_visible_again() -> None:
+    game = _GameStub()
+    manager = SceneManager(game)  # type: ignore[arg-type]
+    log: list[str] = []
+    below = _ResumingScene(game, log, "below")
+    manager.switch(below)  # type: ignore[arg-type]
+    manager.push(_ResumingScene(game, log, "above"))  # type: ignore[arg-type]
+
+    manager.pop()
+
+    assert log == ["below"]
+
+
 def test_pop_emits_the_exit_request_without_touching_running() -> None:
     game = _GameStub()
     manager = SceneManager(game)  # type: ignore[arg-type]

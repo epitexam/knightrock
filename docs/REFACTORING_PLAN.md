@@ -121,7 +121,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 2 — Tests et déterminisme
 
 ### T-006 — Centraliser l'environnement de test
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : SDL, RNG et compteurs globaux configurés dans ~60 endroits.
 - **Preuves** : `tests/conftest.py:27-52` ; `tests/headless/conftest.py:26-32` ; `tests/fakes.py:140-152`.
 - **Objectif** : suite indépendante de l'ordre d'exécution.
@@ -136,7 +136,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucun code de production modifié.
 
 ### T-007 — Jumeaux programmatiques pour les tests dépendant d'assets
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : 3 digests exécutés sans assets ; les autres modules restent gate) · **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : 416 tests skippés, dont 3 digests pourtant programmatiques.
 - **Preuves** : `tests/conftest.py:14-24` ; `tests/headless/test_simulation_golden.py:35` vs `40-43` ; `tests/headless/conftest.py:51-85`.
 - **Objectif** : exercer en CI les scènes, l'orchestration et les digests.
@@ -151,7 +151,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucune valeur de gameplay modifiée.
 
 ### T-008 — Couvrir les seams non testés
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : runtime_selection, Registry et TickSystem couverts ; rollback et attack_writer restent indirects) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : compatibilité et ordre de tick non protégés.
 - **Preuves** : `src/application/runtime_selection.py:18-23` ; `src/simulation/level/level_registry.py:14-60` ; `src/simulation/data/attack_writer.py:20` ; `src/simulation/rollback/*` ; `src/simulation/level/systems/tick_system.py`.
 - **Objectif** : un test direct par API publique critique.
@@ -200,7 +200,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 3 — Game loop et lifecycle
 
 ### T-011 — Ajouter le hook `resume()` aux scènes
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : `pop()` documente un resume inexistant.
 - **Preuves** : `src/application/scene.py:41-74` ; `src/application/scene_manager.py:73-90`.
 - **Objectif** : point d'entrée explicite au retour d'une scène.
@@ -215,7 +215,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : état des menus et du HUD identique à l'écran précédent.
 
 ### T-012 — Isoler la gestion des erreurs fatales et le shutdown
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : écran fatal isolé par `switch()`, flag réinitialisé au retour menu, transition nettoyée ; I/O du constructeur non déplacées) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : écran fatal empilé sur la scène crashée ; flag permanent ; I/O de constructeur hors frontière d'erreur.
 - **Preuves** : `src/application/game.py:70-108,130-132,637-690` ; `src/application/scene_manager.py:36-38,195`.
 - **Objectif** : erreur journalisée avant toute UI, récupération réutilisable, shutdown garanti.
@@ -606,7 +606,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes valeurs converties pour les cartes valides.
 
 ### T-037 — Assets : caches bornés, lecture seule, dégradation douce
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `Animator` dégrade un clip absent en frame placeholder, ce qui rend les 3 digests exécutables sans assets ; LRU et séquence readonly à faire) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : caches illimités, listes mutables, `FileNotFoundError` possible en pleine tick.
 - **Preuves** : `assets.py:26-31,115,148-158`, `contracts.py:42-51`, `animator.py:103,113-132,185`.
 - **Objectif** : mémoire bornée et aucune exception de chargement dans une boucle.
@@ -692,6 +692,12 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-006 | DONE | 2026-11-29 | `tests/conftest.py` | 3469 passés / 413 skippés dans les deux ordres | SDL au niveau racine avant l'import pygame ; RNG et compteur restaurés |
+| T-007 | DONE partiel | 2026-11-29 | `tests/headless/test_simulation_golden.py` | 3 digests passent sans assets | 416 → 413 skippés |
+| T-008 | DONE partiel | 2026-11-29 | `tests/unit/test_uncovered_seams.py` (8 tests) | idem | rollback et attack_writer restent indirects |
+| T-011 | DONE | 2026-11-29 | `src/application/scene.py`, `scene_manager.py`, `tests/unit/test_scene_manager_exit.py` | idem | `resume()` appelé après `pop()` |
+| T-012 | DONE partiel | 2026-11-29 | `src/application/game.py`, `scene_manager.py` | idem | I/O du constructeur non déplacées |
+| T-037 | DONE partiel | 2026-11-29 | `src/simulation/animation/animator.py` | idem | placeholder uniquement ; LRU/readonly à faire |
 | T-002 | DONE | 2026-11-29 | `src/simulation/level/level_manager.py`, `tests/unit/test_path_confinement.py` | 3457 passés / 416 skippés (normal et `DEBUG=1`) | Les chemins absolus programmatiques restent autorisés ; les relatifs sont confinés |
 | T-004 | DONE | 2026-11-29 | `src/simulation/atomic_json.py`, `src/simulation/data/attack_writer.py`, `tests/unit/test_attack_authoring.py` | idem | Format d'export identique, backup ajouté, aucun `.tmp` résiduel |
 | T-010 | DONE partiel | 2026-11-29 | `pyproject.toml`, `.pre-commit-config.yaml` | idem | Seuil `mccabe` 10 et hook import-linter ; doc des gates à corriger |

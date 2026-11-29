@@ -84,6 +84,8 @@ class SceneManager:
             self._begin_transition()
         self._stack.pop().exit()
         self.input_dispatcher.router.reset()
+        if self.current is not None:
+            self.current.resume()
         if not self._stack:
             # The manager reports the fact; stopping the loop is the
             # application's decision (Game subscribes to this event).
@@ -158,6 +160,9 @@ class SceneManager:
         """
         self._leaving = None
         self._fade = 0.0
+        # The next draw repaints the current stack; a fadable copy of a frame
+        # that predates the crash must not survive the transition reset.
+        self._target = None
 
     def _begin_transition(self) -> None:
         """Keep the frame on screen now, to fade it out over the next one.
