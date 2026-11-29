@@ -36,6 +36,15 @@ if TYPE_CHECKING:
 GAP = 8
 
 
+def _fit_line(text: str, font: pygame.font.Font, width: int) -> str:
+    """Ellipsize a single header line so it never runs outside the panel."""
+    if font.size(text)[0] <= width:
+        return text
+    while text and font.size(text + "…")[0] > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
 class FatalErrorScene(Scene):
     """A standalone error scene; ``on_quit``/``on_menu`` are terminal actions."""
 
@@ -76,6 +85,7 @@ class FatalErrorScene(Scene):
         self._trace_key: tuple[int, int] | None = None
         self._area: pygame.Rect | None = None
         self._rail: pygame.Rect | None = None
+        self._action_band: pygame.Rect | None = None
 
     # ----------------------------------------------------------- scaling
 
@@ -170,40 +180,56 @@ class FatalErrorScene(Scene):
         pygame.draw.rect(surface, PANEL_BG, box)
         pygame.draw.rect(surface, TEXT_CRIT, box, width=2)
 
+        # Header: title, one-line summary, one-line hints, optional copy notice.
         title_font = menu_font(menu_font_size(DESIGN_TITLE / 2, self.game.ui_scale))
-        title = title_font.render(t("title.fatal_error"), False, TEXT_CRIT)
-        surface.blit(title, (box.x + margin, box.y + margin))
-        title_bottom = box.y + margin + title.get_height()
         small = menu_font(menu_font_size(DESIGN_SMALL, self.game.ui_scale))
-        for index, line in enumerate((self.report.summary, *self.report.hints, self.notice)):
-            if not line:
+        title = title_font.render(t("title.fatal_error"), False, TEXT_CRIT)
+        x = box.x + margin
+        y = box.y + margin
+        surface.blit(title, (x, y))
+        y += title.get_height() + 2
+        header_lines = (
+            (self.report.summary, TEXT_CRIT),
+            (self.report.hints[0] if self.report.hints else "", TEXT_MUTED),
+            (self.notice, Colors.gold),
+        )
+        for text, color in header_lines:
+            if not text:
                 continue
-            rendered = small.render(line, False, TEXT_MUTED if index else TEXT_CRIT)
-            surface.blit(rendered, (box.x + margin, title_bottom + index * small.get_linesize()))
-        title_bottom += (2 + (1 if self.notice else 0)) * small.get_linesize()
+            fitted = _fit_line(text, small, box.width - margin * 2)
+            surface.blit(small.render(fitted, False, color), (x, y))
+            y += small.get_linesize()
+        pygame.draw.line(surface, Colors.panel_border, (x, y + 2), (box.right - margin, y + 2))
 
-        # The action rows sit inside the box, not at the bottom of the window.
-        buttons_top = box.bottom - max(margin + 60, round(surface.get_height() * 0.16))
-        for _ in range(3):
+        # Action bar: a full-width band at the bottom; the menu view draws the
+        # three rows inside it and owns the hit rectangles.
+        action_height = max(margin + 120, round(surface.get_height() * 0.30))
+        band = pygame.Rect(box.x + 2, box.bottom - action_height, box.width - 4, action_height - 2)
+        self._action_band = band
+        pygame.draw.rect(surface, (24, 26, 32), band)
+        pygame.draw.line(surface, Colors.panel_border, (band.x, band.y), (band.right, band.y))
+        top = band.y + 4
+        for _ in range(4):
             placed = self.view.layout(
                 surface,
                 "",
                 self.model,
-                top=self.view.design_y(buttons_top, surface),
-                highlight_color=TEXT_CRIT,
+                top=self.view.design_y(top, surface),
+                highlight_color=Colors.gold,
             )
-            buttons = placed.panel
-            if buttons.bottom <= box.bottom - margin:
+            if placed.panel.bottom <= band.bottom - 2:
                 break
-            buttons_top -= buttons.bottom - (box.bottom - margin)
+            top -= placed.panel.bottom - (band.bottom - 2)
         self.view.paint(surface, placed)
 
-        text_width = max(1, box.width - margin * 2 - 6)
+        # The trace gets everything between the header and the action band.
+        line = line_step(self._font())
+        text_width = max(1, box.width - margin * 2 - 12)
         area = pygame.Rect(
-            box.x + margin,
-            title_bottom + GAP,
+            x,
+            y + GAP,
             text_width,
-            max(line_step(self._font()), buttons.top - GAP - title_bottom - GAP),
+            max(line, band.y - GAP - y - GAP),
         )
         self._area = area
         pygame.draw.rect(surface, (28, 14, 18), area)

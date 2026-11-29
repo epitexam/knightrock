@@ -17,10 +17,7 @@ import pygame.scrap
 
 ERROR_FILE = "knightrock-error.txt"
 
-HINTS = (
-    "Arrows / PageUp-Down / wheel: scroll",
-    "C: copy the report · Enter: confirm · Esc: quit",
-)
+HINTS = ("Scroll: arrows / wheel · C: copy · Enter: confirm · Esc: quit",)
 
 
 @dataclass(frozen=True)
