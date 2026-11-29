@@ -1,12 +1,12 @@
 import logging
 import traceback
-from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 
 import pygame
 from pygame.joystick import JoystickType
 
+from src.application.coordination.display import DisplayCoordinator
 from src.application.coordination.input import InputCoordinator
 from src.application.coordination.loop import LoopCoordinator
 from src.application.coordination.settings import SettingsCoordinator
@@ -32,13 +32,11 @@ from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import LocalInputProvider
 from src.platform.resource_coordinator import ResourceCoordinator
 from src.presentation import fx
-from src.presentation.display import letterbox
-from src.presentation.display.framing import DEFAULT_FRAMING
-from src.presentation.display.letterbox import FitPolicy, density_for
+from src.presentation.display.letterbox import FitPolicy
 from src.presentation.display.monitors import Monitor, Topology
 from src.presentation.display.presentation import Presentation
 from src.presentation.display.stage import Stage
-from src.presentation.display.window_watch import DisplayChange, WindowWatch
+from src.presentation.display.window_watch import WindowWatch
 from src.presentation.rendering.renderer import clear_shear_cache
 from src.presentation.ui.ui_manager import UIManager
 from src.shared.events import AppExitRequested, EventBus, LevelCompleted, LevelStarted, PlayerDied
@@ -88,6 +86,7 @@ class Game:
         )
         self._input_coordinator = InputCoordinator(self)
         self._settings_coordinator = SettingsCoordinator(self)
+        self._display_coordinator = DisplayCoordinator(self)
         self.input_router = EventRouter(
             self.input_bindings,
             clock=lambda: self._elapsed,
@@ -312,120 +311,37 @@ class Game:
         return self.render_target
 
     def world_overlay(self, target: pygame.Surface) -> UIManager:
-        """The interface drawn over the world, built once and kept.
-
-        Owned here rather than by the renderer, for two reasons. The layering
-        one: the application layer is where ``core`` and ``ui`` meet, and
-        ``core`` importing ``ui`` is the dependency
-        :mod:`src.presentation.rendering.overlay` exists to remove. The practical one:
-        a level transition used to build a second interface and throw the
-        first one away, which threw away every font it had cached, and font
-        scanning is what those caches are for.
-
-        The density is read with the same rule the camera uses -- the target's
-        own, via ``density_for`` -- rather than measured a second way here.
-        """
-        if self.ui is None:
-            self.ui = UIManager(
-                target,
-                density_for(target.get_size(), DEFAULT_FRAMING),
-                # The panel scale is a constructor argument, not a call after:
-                # this is the first time the overlay exists, so anything applied
-                # earlier found nothing to apply itself to. That is why a saved
-                # preference used to come back as the right number in the menu
-                # and the wrong size on screen.
-                self.settings.panel_scale,
-            )
-        return self.ui
+        return self._display_coordinator.world_overlay(target)
 
     def _forget_the_window_preference(self) -> None:
-        """The player resized the window: their size wins over the stored one.
-
-        The stored size goes back to ``None`` -- "follow the window" -- rather
-        than to the measured size, so the file records that the player stopped
-        choosing a size, not how big their panel was that day.
-        """
-        if self.settings.window_size is None:
-            return
-        logger.info("The window was resized; the stored window size no longer applies")
-        self.settings = self.settings.with_video(window_size=None)
-        self._persist_settings()
+        self._display_coordinator.forget_the_window_preference()
 
     def _asked_window_size(self) -> tuple[int, int] | None:
-        return self.screen.asked_size(self.settings)
+        return self._display_coordinator.asked_window_size()
 
     def topology(self, *, refresh: bool = False) -> Topology:
-        """The machine's displays, cached between polls."""
-        return self.screen.topology(refresh=refresh)
+        return self._display_coordinator.topology(refresh=refresh)
 
     def monitor(self) -> Monitor:
-        """The screen the game is built on: the window's, else the primary (Rule W)."""
-        return self.screen.monitor()
+        return self._display_coordinator.monitor()
 
     def effective_fit(self) -> FitPolicy:
-        """The fit in force, as the presentation draws it and the menu reports it.
-
-        Not ``settings.fit`` alone: see :func:`src.presentation.display.letterbox.effective_fit`.
-        """
-        return letterbox.effective_fit(self.settings.fit, self.settings.pixel_perfect)
+        return self._display_coordinator.effective_fit()
 
     def initialize_display(self) -> None:
-        """Build the window and the presentation, once.
-
-        Public because the headless fixtures need the same construction the loop
-        does, rather than half of it.
-        """
-        self.screen.open(
-            self.screen.spec(self.settings),
-            self.effective_fit(),
-            self.settings.last_window_screen,
-            self.settings.render_scale,
-        )
-        # Presentation clamps a scale that would leave the interface unreadable
-        # on this window (e.g. a 0.5 preference saved on a 4K desk, reopened on
-        # a small laptop). Adopt its decision as the setting so the file, the
-        # Video row and the picture all agree from the first frame.
-        assert self.presentation is not None
-        if self.presentation.render_scale != self.settings.render_scale:
-            logger.warning(
-                "Render scale %s was reduced to %s for this window",
-                self.settings.render_scale,
-                self.presentation.render_scale,
-            )
-            self.settings = replace(self.settings, render_scale=self.presentation.render_scale)
+        self._display_coordinator.initialize_display()
 
     def _retarget(self) -> bool:
-        """Refit the picture after the window changed size; follow it if the target is new.
-
-        Returns whether the cascade already ran, so a caller changing several
-        settings at once can avoid following the target a second time.
-        """
-        changed = self.screen.refit()
-        if changed:
-            self._follow_the_target()
-        return changed
+        return self._display_coordinator.retarget()
 
     def _rebuild_display(self) -> None:
-        """Recreate the window for the settings, then follow the new target."""
-        self.screen.rebuild(self.screen.spec(self.settings))
-        self._follow_the_target()
+        self._display_coordinator.rebuild_display()
 
     def _set_fullscreen(self, on: bool) -> None:
-        """Cover the screen or leave it, then follow the new target."""
-        self.screen.set_fullscreen(on)
-        self._follow_the_target(invalidate=False)
+        self._display_coordinator.set_fullscreen(on)
 
     def _follow_the_target(self, *, invalidate: bool = True) -> None:
-        """The one cascade for "the render target is a different surface now".
-
-        A new window format leaves every converted surface stale, so the asset
-        caches go (not on a fullscreen toggle, which keeps the format); then the
-        scenes are pointed at the new target and the interface rescaled.
-        """
-        if invalidate:
-            self._invalidate_assets()
-        self.scene_manager.set_surface(self.screen.target)
-        self.scene_manager.set_ui_scale(self.ui_scale)
+        self._display_coordinator.follow_the_target(invalidate=invalidate)
 
     def toggle_fullscreen(self) -> None:
         """Alt+Enter, and the Video screen's row."""
@@ -436,27 +352,10 @@ class Game:
         return self.screen.window_monitor()
 
     def _check_render_scale(self, settings: UserSettings) -> None:
-        """Refuse a scale that would leave the interface unreadable."""
-        if self.stage is None or self.presentation is None:
-            return
-        wanted_window = settings.window_size or self.presentation.window_size
-        if not self.presentation.can_use_render_scale(settings.render_scale, wanted_window):
-            raise pygame.error(
-                "That render scale is too small for this window: the interface "
-                "would not be readable."
-            )
+        self._display_coordinator.check_render_scale(settings)
 
     def _apply_display_changes(self, previous: UserSettings, settings: UserSettings) -> bool:
-        """Apply the window/fullscreen/fit part of a change; was the target followed?"""
-        if self._window_signature(previous) != self._window_signature(settings):
-            self._rebuild_display()
-            return True
-        if previous.fullscreen != settings.fullscreen:
-            self._set_fullscreen(settings.fullscreen)
-            return True
-        if previous.pixel_perfect != settings.pixel_perfect or previous.fit != settings.fit:
-            return self._retarget()
-        return False
+        return self._display_coordinator.apply_display_changes(previous, settings)
 
     def apply_settings(self, settings: UserSettings) -> None:
         """Apply new settings; the policy lives in :class:`SettingsCoordinator`."""
@@ -527,22 +426,7 @@ class Game:
         self._settings_coordinator.apply_bindings(bindings)
 
     def _poll_displays(self, frame_delta: float) -> None:
-        """Notice a screen arriving or leaving, and cope with it.
-
-        Losing the screen the window is on can leave a black screen with a
-        running game behind it on some drivers, so the window is rebuilt on the
-        primary and the player is told.
-        """
-        change = self.screen.poll(frame_delta)
-        if change is DisplayChange.WINDOW_SCREEN_GONE:
-            logger.info("The window's display is gone; moving the window to the primary")
-            self.notice("That screen is no longer connected.", "The game moved to the main one.")
-            self._rebuild_display()
-        elif change is DisplayChange.SCREEN_COUNT_CHANGED:
-            self.notice(
-                f"{len(self.topology().monitors)} screen(s) connected.",
-                "The window stays where it is.",
-            )
+        self._display_coordinator.poll_displays(frame_delta)
 
     def run(self) -> None:
         """Initialize and run the game, always releasing Pygame resources."""
@@ -708,20 +592,7 @@ class Game:
                 self._notice = ()
 
     def _follow_the_window(self) -> bool:
-        """Refit the picture when the window changed size since the last frame.
-
-        Returns whether it did: a frame in which the window moved has to lay the
-        scenes out before reading the input, or a click is hit-tested against
-        rectangles from a geometry that no longer exists.
-        """
-        resize = self.screen.resized()
-        if resize is None:
-            return False
-        logger.info("The window is now %sx%s", *resize.size)
-        if resize.by_player:
-            self._forget_the_window_preference()
-        self._retarget()
-        return True
+        return self._display_coordinator.follow_the_window()
 
     def _run_ticks(self) -> None:
         """Drain the accumulator; the policy lives in :class:`LoopCoordinator`."""
