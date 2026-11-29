@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 from typing import cast
 
@@ -144,18 +145,21 @@ def read_bool(value: JsonValue, where: str) -> bool:
 
 
 def read_number(value: JsonValue, where: str) -> float:
-    """A JSON number at ``where``; numeric strings and booleans are refused."""
+    """A finite JSON number at ``where``; strings, bools and NaN/Inf are refused."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GameplayDataError(f"{where}: expected a number, got {value!r}")
-    return float(value)
+    number = float(value)
+    if not math.isfinite(number):
+        raise GameplayDataError(f"{where}: expected a finite number, got {value!r}")
+    return number
 
 
 def read_int(value: JsonValue, where: str) -> int:
-    """A JSON integer at ``where``; integral floats are accepted, strings are not."""
+    """A finite JSON integer at ``where``; integral floats are accepted."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GameplayDataError(f"{where}: expected an integer, got {value!r}")
     number = float(value)
-    if not number.is_integer():
+    if not math.isfinite(number) or not number.is_integer():
         raise GameplayDataError(f"{where}: expected an integer, got {value!r}")
     return int(number)
 

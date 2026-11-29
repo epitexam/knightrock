@@ -203,11 +203,14 @@ def _config_from_properties(props: dict) -> LevelConfig:
     # sentinel here is what lets the renderer tell "no background" apart from
     # a colour somebody typed.
     bg = props.get("bg", "")
+    from src.simulation.level.properties import number
+
+    where = "the Data object"
     return LevelConfig(
         bg="" if bg is None else str(bg),
-        top_limit=float(props.get("top_limit", 0)),
-        bottom_limit=float(props.get("bottom_limit", 0)),
-        horizon_line=float(props.get("horizon_line", 0)),
-        death_border_bottom=float(props.get("death_border_bottom", 0)),
-        level_unlock=int(props.get("level_unlock", 0)),
+        top_limit=number(props, "top_limit", 0.0, where=where),
+        bottom_limit=number(props, "bottom_limit", 0.0, where=where),
+        horizon_line=number(props, "horizon_line", 0.0, where=where),
+        death_border_bottom=number(props, "death_border_bottom", 0.0, where=where),
+        level_unlock=int(number(props, "level_unlock", 0.0, where=where)),
     )

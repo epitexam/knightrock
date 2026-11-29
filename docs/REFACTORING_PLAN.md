@@ -72,7 +72,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes niveaux chargés, mêmes coordonnées.
 
 ### T-003 — Rendre stricts les lecteurs de données JSON
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : NaN/Inf refusés, sauf le sentinel `inf` documenté de `max_wall_jumps` ; limites de taille et clés canoniques à faire) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : NaN/Inf acceptés, pas de limite de taille, clés d'identifiant normalisées, faction non validée.
 - **Preuves** : `src/simulation/data/errors.py:50-62,99-160,146-150` ; `src/simulation/data/player.py:52-62,208` ; `src/simulation/data/levels.py:38`.
 - **Objectif** : refuser les valeurs non finies et les données ambiguës.
@@ -591,7 +591,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes couches, objets et coordonnées.
 
 ### T-036 — Validation stricte des cartes et propriétés
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29 : propriétés via `number()`, waypoints typés, erreurs localisées) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : conversions bypassant les helpers stricts, erreurs mal localisées.
 - **Preuves** : `level_data.py:215-219`, `world_builder.py:108-114`, `properties.py:29-41,60`, `level_manager.py:124-130`.
 - **Objectif** : erreur typée identifiant l'objet et la propriété fautive.
@@ -692,6 +692,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-003 / T-036 | DONE partiel/DONE | 2026-11-29 | validation JSON et Tiled | 3478 passés / 413 skippés | sentinel `inf` préservé |
 | T-019 / T-020 / T-026 / T-029 / T-035 | DONE | 2026-11-29 | miroir projectiles, reset du pool, trace hors tick, cache menu, encapsulation PyTMX | 3475 passés / 413 skippés | oracles inchangés |
 | T-023 / T-005 | DONE partiel | 2026-11-29 | snapshot d'entrées injecté, validation TMX | idem | LRU d'assets à faire |
 | T-001 | DONE partiel | 2026-11-29 | `pyproject.toml` | 3471 passés / 413 skippés ; 5 contrats | Contrat de composition documenté seulement |

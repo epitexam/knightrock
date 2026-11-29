@@ -107,10 +107,21 @@ def _explicit_waypoints(obj: ObjectData) -> list[tuple[float, float]] | None:
         return obj.points
     waypoints_str = obj.properties.get("waypoints", "")
     if waypoints_str:
+        where = f"a {obj.name!r} object at ({obj.x:g}, {obj.y:g})"
         points = []
-        for point in waypoints_str.split(";"):
-            x_str, y_str = point.split(",")
-            points.append((float(x_str), float(y_str)))
+        for point in str(waypoints_str).split(";"):
+            try:
+                x_str, y_str = point.split(",")
+            except ValueError as error:
+                raise props.LevelPropertyError(
+                    f"{where}: waypoint {point!r} must be 'x,y'"
+                ) from error
+            points.append(
+                (
+                    props.number({"x": x_str}, "x", 0.0, where=where),
+                    props.number({"y": y_str}, "y", 0.0, where=where),
+                )
+            )
         return points
     if "end_x" in obj.properties or "end_y" in obj.properties:
         where = f"a {obj.name!r} object at ({obj.x:g}, {obj.y:g})"
