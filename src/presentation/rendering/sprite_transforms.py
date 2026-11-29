@@ -33,16 +33,33 @@ def is_player_dashing(sprite: Entity) -> bool:
     )
 
 
+_DASH_CACHE: dict[tuple[int, int, int, bool], tuple[pygame.Surface, pygame.Surface]] = {}
+_DASH_CACHE_MAX = 128
+
+
 def dash_frame(
     image: pygame.Surface, screen_rect: pygame.Rect, apply_tint: bool = True
 ) -> tuple[pygame.Surface, pygame.Rect]:
-    """Stretch a dash frame wide-and-low, recentered on its screen rect."""
+    """Stretch a dash frame wide-and-low, recentered on its screen rect.
+
+    The stretch and tint are pure functions of the source frame, so they are
+    cached like the shear and flash surfaces instead of being rebuilt on every
+    frame of every dash.
+    """
+    key = (id(image), image.get_width(), image.get_height(), apply_tint)
+    cached = _DASH_CACHE.get(key)
+    if cached is not None and cached[0] is image:
+        stretched = cached[1]
+        return stretched, stretched.get_rect(center=screen_rect.center)
+
     width = max(1, int(image.get_width() * DASH_STRETCH_X))
     height = max(1, int(image.get_height() * DASH_STRETCH_Y))
     stretched = pygame.transform.scale(image, (width, height))
-    # Add energetic cyan tint to dash frame for speed feel
     if apply_tint:
         stretched.fill(FXColors.speed_tint, special_flags=pygame.BLEND_RGB_ADD)
+    if len(_DASH_CACHE) >= _DASH_CACHE_MAX:
+        _evict_half(_DASH_CACHE)
+    _DASH_CACHE[key] = (image, stretched)
     return stretched, stretched.get_rect(center=screen_rect.center)
 
 
@@ -240,5 +257,6 @@ def _evict_half(cache: dict) -> None:
 
 
 def clear_shear_cache() -> None:
-    """Drop sheared surfaces derived from an obsolete display format."""
+    """Drop stretched surfaces derived from an obsolete display format."""
     _SHEAR_CACHE.clear()
+    _DASH_CACHE.clear()

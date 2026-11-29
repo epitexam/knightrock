@@ -177,6 +177,11 @@ class PresentationRenderer:
         if pygame.display.get_surface() is None:
             return
         for sprite in (*static, *foreground):
+            prepare = getattr(sprite, "prepare_surface", None)
+            if prepare is not None:
+                # A draw proxy owns its own conversion; presentation only asks.
+                prepare()
+                continue
             image = sprite.image
             if image is None:
                 continue
