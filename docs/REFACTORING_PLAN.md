@@ -166,7 +166,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : lecture seule du comportement existant.
 
 ### T-009 — Aligner couverture annoncée et gate CI
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : 94 %/84 % annoncés, 91 % mesuré ici, gate à 80 %, branches non gate.
 - **Preuves** : `README.md:7-8,63` ; `docs/guides/testing.md:11,23-25,63-64` ; `.github/workflows/build.yml:50`.
 - **Objectif** : badge = mesure = gate.
@@ -309,7 +309,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **critique** ; comparer l'ensemble des ids avant/après sur un tick témoin.
 
 ### T-018 — Vocabulaire d'états unifié
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : trois vocabulaires et des retours littéraux.
 - **Preuves** : `src/shared/state_names.py:16-41` ; `states/player_states.py:580-605,96-105` ; `states/enemy_states.py:22-41`.
 - **Objectif** : une `StrEnum` pour les clés de transition.
@@ -373,7 +373,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : durées d'arming, decrement et sémantique de `can_contact` strictement identiques.
 
 ### T-022 — `HitResolver` sans effets de bord
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : le resolver appelle directement les fighters (feature envy).
 - **Preuves** : `hit_resolver.py:107-112,183-256,231-245`.
 - **Objectif** : calcul pur retournant `DamageOutcome`.
@@ -403,7 +403,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : bench debug inchangé hors freeze.
 
 ### T-024 — Snapshot rollback complet
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : REQUIRES_INVESTIGATION → à confirmer avant exécution
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-30) · **Complexité** : élevée · **Classification** : IN_SCOPE (validé par le test de rewind des cooldowns)
 - **Problème constaté** : cooldowns et états de producteurs non capturés ; snapshot à chaque tick.
 - **Preuves** : `tick_system.py:34-39`, `level.py:451-503`, `rollback.py:52,68-70,96-100`, `contact_damage.py:79,201-206`, `hazard_damage.py:66,185-190`.
 - **Objectif** : re-simulation déterministe.
@@ -448,7 +448,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mode debug seulement.
 
 ### T-027 — Micro-optimisations des hot paths vérifiées par checksum
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : allocations par tick et copies de `FRect` dans les boucles.
 - **Preuves** : `contact_system.py:386-390,460-466`, `hitbox_manager.py:63-102`, `spatial_hash.py:270-285`, `determinism.py:26-43`, `collisions.py:283,302`.
 - **Objectif** : réduire la pression GC sans changer un résultat.
@@ -467,7 +467,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 6 — Présentation
 
 ### T-028 — Infrastructure de cache UI commune
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : deux vues dupliquent font/text/panel caches.
 - **Preuves** : `menu_view.py:97-124,671-744,774-802`, `grid_view.py:94-125,603-661`, `text_cache.py:1-7`.
 - **Objectif** : un seul mécanisme de cache, deux politiques de layout.
@@ -512,7 +512,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : panneaux debug identiques.
 
 ### T-031 — Réutiliser les surfaces de feedback
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : surfaces créées par frame pour dash, silhouettes, trails, chips et notices.
 - **Preuves** : `sprite_transforms.py:36-46`, `renderer.py:646-649`, `strike_trails.py:545-554,700-725`, `geo.py:235-238`, `hud.py:431-433`.
 - **Objectif** : moins d'allocations par frame.
@@ -527,7 +527,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : effets visuels identiques.
 
 ### T-032 — Panneau debug en lecture seule
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : l'UI re-résout `resolve_move` avec un contexte incomplet.
 - **Preuves** : `ui_manager.py:286-293,308`, `attack_moves.py:99-110,117-139`.
 - **Objectif** : le panneau affiche la décision réelle.
@@ -542,7 +542,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : le rendu du panneau debug peut changer (correctif d'affichage, hors gameplay).
 
 ### T-033 — Propriété explicite des surfaces
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : l'adaptateur assigne `sprite.image` sur des entités simulées ; l'UI introspecte la scène.
 - **Preuves** : `rendering/adapter.py:174-186`, `level.py:272-274,348`, `ecs/presentation.py:32-35`, `ui_manager.py:221-280,642-652`.
 - **Objectif** : aucune écriture de présentation dans la simulation.
@@ -557,7 +557,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes surfaces converties aux mêmes moments.
 
 ### T-034 — Découper les modules de présentation géants
-- **Priorité** : basse · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : basse · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : 4 modules de 800 à 1 378 lignes.
 - **Preuves** : `particles.py` 1 378 L, `strike_trails.py` 908, `panel_renderer.py` 880, `menu_view.py` 803.
 - **Objectif** : modules < 500 lignes, signatures publiques inchangées.
@@ -621,7 +621,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes frames affichées quand les assets existent.
 
 ### T-038 — Éliminer la duplication des fallbacks et corriger les commentaires
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : trois listes de niveaux et promesse « loaded once » contredite.
 - **Preuves** : `provider.py:80-86,91-99`, `levels_manifest.json:2-5`, `game.py:85-87`, `level.py:108-110`, `world_builder.py:372-374`.
 - **Objectif** : une seule source pour les métadonnées de niveaux.
@@ -640,7 +640,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 8 — Vérification finale
 
 ### T-039 — Rendre effectifs la fourniture des assets et le smoke de release
-- **Priorité** : critique · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : critique · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE · **Statut** : DONE (2026-11-30)
 - **Problème constaté** : `assets/data` et `assets/graphics` ignorés ; smoke conditionné à un TMX absent ; banc natif cassé (tuple).
 - **Preuves** : `.gitignore:41-43`, `.github/workflows/build.yml:79-90,120-138`, `tests/benchmarks/native_benchmark.py:101`, `docs/audit/performance-2026-11.md:110-115`.
 - **Objectif** : artefacts vérifiés avant release.
