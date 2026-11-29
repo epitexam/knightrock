@@ -21,7 +21,6 @@ import pygame
 from pygame.math import Vector2
 
 from src.presentation.fx.draw import (
-    ALPHA_STEPS,
     Shape,
     ShapeAt,
     disc,
@@ -46,6 +45,7 @@ from src.presentation.fx.frames import (
 from src.presentation.fx.frames import (
     shard_frames as shard_frames,
 )
+from src.presentation.fx.particle_base import FxParticle as FxParticle
 from src.shared.colors import Color, Colors, FXColors
 from src.simulation.fx_tuning import (
     Corpse,
@@ -58,76 +58,6 @@ from src.simulation.fx_tuning import (
     FxGuard,
     Sweat,
 )
-
-
-class FxParticle(pygame.sprite.Sprite):
-    """One particle: a surface built once, then movement and a stepped fade.
-
-    A subclass declares its physics as class attributes, builds its pixels in
-    :meth:`_paint`, and overrides :meth:`_integrate` only when the motion is
-    not a straight line. The fade is discrete on purpose: it moves through a
-    handful of levels rather than a continuous ramp, and spends the first
-    ``fade_in`` of the life ramping up, so a particle never appears out of
-    nothing at full opacity.
-    """
-
-    gravity: ClassVar[float] = 0.0
-    drag: ClassVar[float] = 0.0
-    fade_in: ClassVar[float] = 0.0
-    alpha_steps: ClassVar[int] = ALPHA_STEPS
-    alpha_ceiling: ClassVar[int] = 255
-    """The most opaque this particle is ever drawn, on a scale of 0 to 255.
-
-    A separate knob from ``alpha_steps`` because a shorter ladder is not a
-    dimmer one. :func:`life_alpha` puts the top of whatever ladder it is given
-    at full opacity, so three steps is three levels ending at 255 -- a coarser
-    fade, not a fainter particle. Dust that has been thrown into the air is a
-    haze, and a haze that reaches 255 is a chip of stone, so the grain family
-    needs a ceiling and the rest of the plane is content with the default.
-    """
-    behind: ClassVar[bool] = False
-    """Painted under the moving plane, so a fighter is never behind its dust."""
-    family: ClassVar[str]
-    """The budget this particle spends from. No default on purpose: a
-    particle with no family spends from one nobody capped."""
-
-    def __init__(self, pos: tuple[float, float] | Vector2, ttl: float) -> None:
-        super().__init__()
-        self.pos = Vector2(pos)
-        self.velocity = Vector2(0.0, 0.0)
-        self.ttl = float(ttl)
-        self.max_ttl = float(ttl) if ttl > 0.0 else 1.0
-        self.image: pygame.Surface = self._paint()
-        self.rect: pygame.FRect = self.image.get_frect(center=self.pos)
-
-    @property
-    def life(self) -> float:
-        """The share of the span elapsed, from 0 to 1."""
-        return 1.0 - self.ttl / self.max_ttl
-
-    def _paint(self) -> pygame.Surface:
-        raise NotImplementedError
-
-    def _integrate(self, delta_time: float) -> None:
-        if self.drag > 0.0:
-            self.velocity.x *= max(0.0, 1.0 - self.drag * delta_time)
-        if self.gravity != 0.0:
-            self.velocity.y += self.gravity * delta_time
-        self.pos += self.velocity * delta_time
-
-    def _fade(self) -> None:
-        self.image.set_alpha(
-            min(self.alpha_ceiling, life_alpha(self.life, self.fade_in, self.alpha_steps))
-        )
-
-    def update(self, delta_time: float) -> None:
-        self.ttl -= delta_time
-        if self.ttl <= 0.0:
-            self.kill()
-            return
-        self._integrate(delta_time)
-        self._fade()
-        self.rect = self.image.get_frect(center=self.pos)
 
 
 class DustParticle(FxParticle):
