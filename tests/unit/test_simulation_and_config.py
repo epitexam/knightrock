@@ -148,7 +148,7 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
 
     level.update(0.016)
 
-    level.spawn_system.process.assert_called_once()  # type: ignore[attr-defined]
+    level.spawn_system.process.assert_not_called()  # type: ignore[attr-defined]
     level.camera_system.process.assert_called_once_with(  # type: ignore[attr-defined]
         0.016, player
     )

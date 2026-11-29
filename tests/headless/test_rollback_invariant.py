@@ -20,6 +20,7 @@ from enum import Enum
 from typing import Any
 
 import pygame
+import pytest
 
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
@@ -30,7 +31,6 @@ from src.simulation.entities.player import Player
 from src.simulation.entities.player_kit import PromptKind
 from src.simulation.level.level import Level
 from src.simulation.level.level_data import LevelConfig, LevelData, ObjectData, ObjectLayerData
-from tests.conftest import requires_assets
 from tests.headless.conftest import make_viewport
 
 #: Attribute names that are not simulation state, and why.
@@ -177,7 +177,6 @@ def _scramble(level: Level) -> None:
             entity.prompt.open(PromptKind.THROW, "e0", random.Random(index))
 
 
-@requires_assets
 def test_a_restore_brings_back_every_simulated_value() -> None:
     level, pad = _level()
     attack, dash = frozenset({InputAction.ATTACK_1}), frozenset({InputAction.DASH})
@@ -213,7 +212,6 @@ def test_a_restore_brings_back_every_simulated_value() -> None:
     )
 
 
-@requires_assets
 def test_a_replay_from_a_restore_ends_where_the_first_run_did() -> None:
     """Restore, replay the same input: the end state is the same, to the last field."""
     level, pad = _level()
@@ -229,3 +227,12 @@ def test_a_replay_from_a_restore_ends_where_the_first_run_did() -> None:
     _play(level, pad, script, axis=1.0)
 
     assert _fingerprint(level) == first
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels_for_scene_tests(monkeypatch) -> None:
+    """These tests exercise orchestration, not the git-ignored TMX files."""
+    from src.simulation.level.level_manager import LevelManager
+    from tests.headless.conftest import make_programmatic_level_data
+
+    monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())

@@ -7,12 +7,14 @@ from time import perf_counter
 import pygame
 from pygame.joystick import JoystickType
 
+from src.application.coordination.input import InputCoordinator
 from src.application.coordination.loop import LoopCoordinator
 from src.application.fatal_screen import show_fatal_error
 from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.application.runtime_config import RuntimeConfig
 from src.application.save_game import SaveGame
 from src.application.scene_manager import SceneManager
+from src.application.scene_navigator import SceneNavigator
 from src.application.scenes.fatal_error_scene import FatalErrorScene
 from src.application.scenes.menu_scene import MenuScene
 from src.application.screen import Screen
@@ -83,6 +85,7 @@ class Game:
         self._loop = LoopCoordinator(
             self, frame_clock if frame_clock is not None else PygameFrameClock()
         )
+        self._input_coordinator = InputCoordinator(self)
         self.input_router = EventRouter(
             self.input_bindings,
             clock=lambda: self._elapsed,
@@ -141,6 +144,11 @@ class Game:
     # The loop's state is owned by LoopCoordinator; these delegating members
     # keep the composition root's public surface unchanged for scenes, tools
     # and tests that drive a frame or inspect the pacing.
+    @property
+    def navigator(self) -> SceneNavigator:
+        """The single place scenes ask to transition."""
+        return self.scene_manager.navigator
+
     @property
     def clock(self) -> FrameClock:
         return self._loop.clock
@@ -639,7 +647,7 @@ class Game:
                 # No display/UI yet: the menu screen cannot be built, so use
                 # the asset-free screen and wait for the player's choice.
                 self._handle_fatal_error(error)
-                choice = show_fatal_error(error)
+                choice = show_fatal_error(error, self.clock)
                 if choice == "retry":
                     try:
                         self.bootstrap()
@@ -650,7 +658,7 @@ class Game:
                         logger.critical(
                             "Fatal error; the game cannot continue", exc_info=retry_error
                         )
-                        choice = show_fatal_error(retry_error)
+                        choice = show_fatal_error(retry_error, self.clock)
                     else:
                         self._fatal_exit_code = 0
                 raise SystemExit(self._fatal_exit_code or 1) from error
@@ -833,48 +841,8 @@ class Game:
         self.screen.present()
 
     def _handle_events(self) -> None:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                self.running = False
-                return
-
-            # Latched before any filtering: the provider reads a per-poll
-            # keyboard snapshot, so a tap shorter than a frame would otherwise
-            # be over before the simulation ever looks at it.
-            self.input_provider.note_event(event)
-
-            if self._is_fullscreen_key(event):
-                self.toggle_fullscreen()
-                continue
-
-            if self._is_window_business(event):
-                continue
-
-            if event.type == pygame.JOYDEVICEADDED:
-                first = self.input_provider.devices.active() is None
-                joy = pygame.joystick.Joystick(event.device_index)
-                logger.info("Connected controller : %s", joy.get_name())
-                self.input_provider.devices.connect(joy)
-                self.input_router.notify_joystick_connected(joy.get_instance_id(), joy)
-                if first:
-                    self.input_provider.connect_joystick(joy)
-
-            elif (
-                event.type == pygame.JOYDEVICEREMOVED
-                and self.input_provider.devices.get(event.instance_id) is not None
-            ):
-                disconnected_joy = self.input_provider.devices.get(event.instance_id)
-                assert disconnected_joy is not None
-                logger.info("Controller disconnected : %s", disconnected_joy.get_name())
-                self.input_provider.devices.disconnect(event.instance_id)
-                self.input_provider.disconnect_joystick(event.instance_id)
-                self.input_router.notify_joystick_removed(event.instance_id)
-                self.input_provider.reassign_joystick(self.joysticks)
-
-            elif not self._is_a_real_pointer_move(event):
-                continue
-
-            self.scene_manager.handle_event(self._to_target_coordinates(event))
+        """Filter and route the platform event queue; policy is in the coordinator."""
+        self._input_coordinator.handle_events()
 
     #: The events a change of window size can arrive as, listed so they are kept
     #: out of the scenes rather than acted on. Which one is delivered depends on
@@ -887,24 +855,8 @@ class Game:
     )
 
     def _is_window_business(self, event: pygame.event.Event) -> bool:
-        """Whether an event is about the window itself and stops here.
-
-        A size change is not scene input, and not the trigger either: the
-        reaction to a resize is read off the window every frame by
-        :meth:`_follow_the_window`, because which of these events a resize
-        arrives as is the platform's business, not the game's.
-        """
-        if event.type in self._WINDOW_SIZE_EVENTS:
-            return True
-        if event.type in self._AWAY_EVENTS:
-            # The game's own doing: rebuilding the window or toggling fullscreen
-            # can take the focus away and hand it straight back, and that must
-            # not read as the player leaving. Otherwise a scene decides.
-            return self.screen.window.settling
-        if event.type == pygame.WINDOWDISPLAYCHANGED:
-            self.screen.window.moved_to_display(int(event.display_index))
-            return True
-        return False
+        """Whether an event is about the window itself; policy is in the coordinator."""
+        return self._input_coordinator._is_window_business(event)  # noqa: SLF001
 
     #: The window lost the keyboard or was minimised. A scene decides what that
     #: means; here they are only held back while the window is settling.

@@ -23,6 +23,7 @@ from typing import Literal
 import pygame
 import pygame.scrap
 
+from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.presentation.display.detection import topology
 from src.presentation.display.monitors import centre_on, fit_size, opening_size
 from src.shared.colors import Colors
@@ -355,8 +356,12 @@ def _draw(
     )
 
 
-def show_fatal_error(error: Exception) -> Choice:
-    """Show the medium error window and wait for the player's choice."""
+def show_fatal_error(error: Exception, clock: FrameClock | None = None) -> Choice:
+    """Show the medium error window and wait for the player's choice.
+
+    The clock is injectable so the grace period and the 30 fps pacing use the
+    same port as the rest of the application instead of a second wall clock.
+    """
     if not pygame.font.get_init():
         pygame.font.init()
     text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
@@ -368,11 +373,18 @@ def show_fatal_error(error: Exception) -> Choice:
     trace = _render_trace(panel, text)
     maximum = max(0, trace.get_height() - panel.text_area.height)
     state = State()
+    pacer = clock if clock is not None else PygameFrameClock()
+    elapsed = 0.0
     started = time.monotonic()
-    clock = pygame.time.Clock()
 
     while True:
-        grace = time.monotonic() - started < GRACE_SECONDS
+        # The injected clock makes the grace period testable without sleeping;
+        # the default path keeps the original wall-clock reading.
+        grace = (
+            elapsed < GRACE_SECONDS
+            if clock is not None
+            else time.monotonic() - started < GRACE_SECONDS
+        )
         for event in pygame.event.get():
             if event.type in _RESIZE_EVENTS:
                 surface = pygame.display.get_surface() or surface
@@ -391,4 +403,4 @@ def show_fatal_error(error: Exception) -> Choice:
 
         _draw(surface, panel, trace, state, summary, maximum)
         pygame.display.flip()
-        clock.tick(30)
+        elapsed += pacer.tick(30)

@@ -26,8 +26,6 @@ from src.simulation.sprite_groups import SpriteGroups
 from tests.conftest import requires_assets
 from tests.fakes import BodyStub
 
-pytestmark = requires_assets
-
 TILE = 64
 
 
@@ -64,6 +62,9 @@ def _hurt(body: BodyStub, hazard: SpanHazard) -> bool:
 
 
 # -- what the art covers -------------------------------------------------------
+
+
+pytestmark = requires_assets
 
 
 def test_the_art_bounds_are_the_opaque_part_of_the_frame() -> None:

@@ -97,3 +97,30 @@ def test_tick_system_still_advances_when_rollback_is_disabled() -> None:
 
     assert rollback.recorded == []
     assert level.tick == 11
+
+
+class _SnapshotLevel:
+    def __init__(self, tick: int) -> None:
+        self.tick = tick
+
+    def save_state(self) -> object:
+        return SimpleNamespace(tick=self.tick)
+
+
+def test_rollback_system_keeps_a_bounded_ring_and_drops_the_future() -> None:
+    from src.simulation.rollback.rollback import RollbackSystem
+
+    system = RollbackSystem(capacity=3)
+    for tick in range(5):
+        system.record(_SnapshotLevel(tick))  # type: ignore[arg-type]
+
+    assert len(system) == 3
+    assert system.oldest_tick == 2
+    assert system.latest_tick == 4
+    assert system.can_rollback_to(3)
+    assert not system.can_rollback_to(1)
+    restored: list[object] = []
+    level = SimpleNamespace(load_state=restored.append)
+    assert system.rollback_to(level, 3)  # type: ignore[arg-type]
+    assert len(restored) == 1
+    assert system.latest_tick == 3

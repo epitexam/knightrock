@@ -25,9 +25,6 @@ from src.simulation.entities.enemies.factory import create_enemy
 from src.simulation.entities.entity import Entity
 from src.simulation.entities.projectile import FIREBOLT_CONFIG
 from src.simulation.level.level import Level
-from tests.conftest import requires_assets
-
-pytestmark = requires_assets
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -261,3 +258,12 @@ def test_rollback_restores_an_in_flight_projectile(build_level) -> None:
     assert shot in level.groups.projectile_sprites
     assert (shot.hitbox.x, shot.hitbox.y) == captured_pos
     assert shot.life == pytest.approx(captured_life)
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels_for_scene_tests(monkeypatch) -> None:
+    """These tests exercise orchestration, not the git-ignored TMX files."""
+    from src.simulation.level.level_manager import LevelManager
+    from tests.headless.conftest import make_programmatic_level_data
+
+    monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())

@@ -51,6 +51,10 @@ def read_levels_file(path: str | Path) -> dict[int, str]:
             raise GameplayDataError(f"{path}: level {level_id} path must end in .tmx")
         if level_id in levels:
             raise GameplayDataError(f"{path}: duplicate level id {level_id}")
+        if str(level_id) != raw_id:
+            raise GameplayDataError(
+                f"{path}: level id {raw_id!r} is not canonical (expected {level_id!r})"
+            )
         levels[level_id] = raw_path
     return levels
 

@@ -235,11 +235,13 @@ class GameplayLoop(CombatLoop):
         """
         for fighter in groups.entity_sprites:
             fighter.render_hints.previous_center = fighter.hitbox.center  # type: ignore[attr-defined]
-        self.spawn_system.process(raw_delta, player, self._held_keys())
         effective_delta = self.begin_tick(raw_delta)
         fighters = self._fighters(groups)
 
         if effective_delta > 0.0:
+            # Debug keys share the gameplay gate: a hit-stop is a still picture,
+            # so no hardware input may act while the simulation is suspended.
+            self.spawn_system.process(raw_delta, player, self._held_keys())
             # The tick frontier: one capture per tick, before any movement or
             # attack start, so a sweep covers the whole tick including the
             # platform carry. Covers sprites spawned this tick too.

@@ -8,12 +8,12 @@ combat, rendering or settings.
 uv run pytest
 ```
 
-> **Current baseline:** 3892 tests collected · 94 % instruction coverage ·
-> 84 % branch coverage · Ruff clean · mypy clean (234 files across
+> **Current baseline:** 3893 tests collected · 94 % instruction coverage ·
+> 84 % branch coverage · Ruff clean · mypy clean (235 files across
 > `src main.py tools`). The passed/skipped split depends on whether the
 > git-ignored `assets/data` and `assets/graphics` are present: a checkout
-> without them runs 3479 tests and skips 413; an assets-present machine ran
-> 3889 and skipped 3 when this baseline was last measured.[^coverage]
+> without them runs 3480 tests and skips 413; an assets-present machine ran
+> 3890 and skipped 3 when this baseline was last measured.[^coverage]
 
 Tests run headless through the `SDL_*_DRIVER=dummy` variables, so they need no
 display. Coverage, from:
@@ -44,8 +44,8 @@ it.[^mypy-tests] The suite pins behaviour, not annotations, and test doubles are
 intentionally loose; Ruff *does* cover `tests/`. Do not add `tests` to the mypy
 command in `build.yml` without treating that debt first.
 
-`pre-commit` runs the lint and format passes locally, auto-fixing rather than
-checking, and does not run coverage:
+`pre-commit` runs Ruff check/format (auto-fixing), then mypy, `lint-imports`
+and pytest. It does not run coverage, which stays a CI-only gate:
 
 ```bash
 uv run pre-commit install   # once

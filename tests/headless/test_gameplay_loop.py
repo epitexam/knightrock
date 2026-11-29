@@ -257,7 +257,9 @@ def test_update_is_a_noop_while_suspended_with_full_wiring() -> None:
 
     loop.update(1 / 60, _empty_groups(), _idle_player(), _noop_level(), _noop_rollback())
 
-    assert calls == ["spawn", "camera", "notifications", "tick"]
+    # The debug spawner shares the gameplay suspension: no input acts on a
+    # frozen tick, so "spawn" is absent while tail bookkeeping still runs.
+    assert calls == ["camera", "notifications", "tick"]
 
 
 def test_a_loop_cannot_be_built_without_its_stages() -> None:

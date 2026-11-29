@@ -1,12 +1,11 @@
 """Level → app event integration tests (Phase 2 #5)."""
 
+import pytest
+
 from src.platform.input.input_manager import InputManager
 from src.shared.events import EventBus, LevelCompleted, LevelStarted, PlayerDied
 from src.simulation.level.level import Level
-from tests.conftest import requires_assets
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
-
-pytestmark = requires_assets
 
 
 def build_level_with_bus(events: EventBus | None) -> Level:
@@ -66,3 +65,12 @@ def test_level_without_bus_does_not_fail() -> None:
     level.update(1 / 60)
 
     assert level.player.is_dead
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels_for_scene_tests(monkeypatch) -> None:
+    """These tests exercise orchestration, not the git-ignored TMX files."""
+    from src.simulation.level.level_manager import LevelManager
+    from tests.headless.conftest import make_programmatic_level_data
+
+    monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())

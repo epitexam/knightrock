@@ -32,8 +32,6 @@ from src.presentation.ui.world_ui import WorldUI
 from src.simulation.settings import Debug
 from tests.conftest import requires_assets
 
-pytestmark = requires_assets
-
 WINDOW = (2176, 1224)
 DENSITY = WINDOW[0] / 1152.0
 
@@ -55,6 +53,9 @@ def _renderer(density: float) -> PanelRenderer:
 # --------------------------------------------------------------------------
 # 1. The cull is in the same space as what it culls.
 # --------------------------------------------------------------------------
+
+
+pytestmark = requires_assets
 
 
 @pytest.mark.parametrize("offset", [(0.0, 0.0), (300.0, 1103.0), (2400.0, 0.0)])

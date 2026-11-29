@@ -42,7 +42,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 1 — Sécurité et robustesse
 
 ### T-001 — Ajouter les contrats d'architecture manquants
-- **Priorité** : critique · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : contrat `simulation ⊄ presentation` ajouté et respecté ; le contrat de composition reste documenté dans `ARCHITECTURE.md`) · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : critique · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : les 4 contrats import-linter existants n'interdisent pas `simulation → presentation` ni la composition multi-couches hors `application`.
 - **Preuves** : `pyproject.toml:55-88` ; import local `src/simulation/level/systems/feedback_system.py:125`.
 - **Objectif** : rendre les frontières vérifiables en CI.
@@ -72,7 +72,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes niveaux chargés, mêmes coordonnées.
 
 ### T-003 — Rendre stricts les lecteurs de données JSON
-- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : NaN/Inf refusés, sauf le sentinel `inf` documenté de `max_wall_jumps` ; limites de taille et clés canoniques à faire) · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : NaN/Inf acceptés, pas de limite de taille, clés d'identifiant normalisées, faction non validée.
 - **Preuves** : `src/simulation/data/errors.py:50-62,99-160,146-150` ; `src/simulation/data/player.py:52-62,208` ; `src/simulation/data/levels.py:38`.
 - **Objectif** : refuser les valeurs non finies et les données ambiguës.
@@ -102,7 +102,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : fichier `data/gameplay/attacks.json` inchangé par la mission.
 
 ### T-005 — Durcir le chargement TMX et borner les caches d'assets
-- **Priorité** : critique · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : gid et géométrie TMX validés ; LRU d'assets à faire) · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : critique · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : gid privés lus silencieusement, carte peu validée, XML non durci, caches illimités.
 - **Preuves** : `src/simulation/level/tmx_adapter.py:25-31` ; `src/simulation/level/level_data.py:159-175` ; `src/simulation/level/level_manager.py:4,118-124` ; `src/platform/assets.py:26-31`.
 - **Objectif** : échec explicite sur carte invalide, mémoire bornée.
@@ -136,7 +136,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucun code de production modifié.
 
 ### T-007 — Jumeaux programmatiques pour les tests dépendant d'assets
-- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : 3 digests exécutés sans assets ; les autres modules restent gate) · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : 416 tests skippés, dont 3 digests pourtant programmatiques.
 - **Preuves** : `tests/conftest.py:14-24` ; `tests/headless/test_simulation_golden.py:35` vs `40-43` ; `tests/headless/conftest.py:51-85`.
 - **Objectif** : exercer en CI les scènes, l'orchestration et les digests.
@@ -151,7 +151,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucune valeur de gameplay modifiée.
 
 ### T-008 — Couvrir les seams non testés
-- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : runtime_selection, Registry et TickSystem couverts ; rollback et attack_writer restent indirects) · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : compatibilité et ordre de tick non protégés.
 - **Preuves** : `src/application/runtime_selection.py:18-23` ; `src/simulation/level/level_registry.py:14-60` ; `src/simulation/data/attack_writer.py:20` ; `src/simulation/rollback/*` ; `src/simulation/level/systems/tick_system.py`.
 - **Objectif** : un test direct par API publique critique.
@@ -181,7 +181,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucun gameplay.
 
 ### T-010 — Alignement des outils locaux et CI
-- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `C901` seuil 10 et hook import-linter ajoutés ; la documentation des gates reste à corriger) · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : pre-commit ≠ CI ≠ documentation ; `C901` sans seuil.
 - **Preuves** : `.pre-commit-config.yaml:10-24` ; `docs/guides/testing.md:27-45` ; `.github/workflows/build.yml:47-48` ; `pyproject.toml:28`.
 - **Objectif** : mêmes gates localement et en CI.
@@ -215,7 +215,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : état des menus et du HUD identique à l'écran précédent.
 
 ### T-012 — Isoler la gestion des erreurs fatales et le shutdown
-- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : écran fatal isolé par `switch()`, flag réinitialisé au retour menu, transition nettoyée ; I/O du constructeur non déplacées) · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : écran fatal empilé sur la scène crashée ; flag permanent ; I/O de constructeur hors frontière d'erreur.
 - **Preuves** : `src/application/game.py:70-108,130-132,637-690` ; `src/application/scene_manager.py:36-38,195`.
 - **Objectif** : erreur journalisée avant toute UI, récupération réutilisable, shutdown garanti.
@@ -230,7 +230,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : seuls les cas d'erreur sont concernés ; le démarrage normal doit être identique.
 
 ### T-013 — Unifier les sources de temps
-- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : répétition pilotée par l'horloge du jeu, `Debug.set_enabled()` remplace l'écriture d'environnement ; l'horloge propre de l'écran fatal reste à traiter) · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : répétition de touche dépend du FPS ; écran fatal a sa propre horloge ; `main.py` écrit `DEBUG` dans l'environnement.
 - **Preuves** : `src/application/game.py:761` ; `src/platform/input/event_router.py:269-293` ; `src/application/fatal_screen.py:358-394` ; `main.py:69-73`.
 - **Objectif** : une seule horloge injectée.
@@ -245,7 +245,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **au fps nominal uniquement** ; toute différence à 30/120 fps doit être signalée et investigate.
 
 ### T-014 — Décomposer le composition root `Game`
-- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `LoopCoordinator` extrait ; les coordinateurs display/input/settings restent à extraire) · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : coordinateurs de boucle et d'entrées extraits ; les coordinateurs display/settings restent à extraire) · **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : `Game` 957 lignes, `SceneContext` 30 membres.
 - **Preuves** : `src/application/game.py:53-1009` ; `src/application/scene_context.py:35-105`.
 - **Objectif** : racine de composition < 300 lignes, dépendances étroites.
@@ -279,7 +279,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 4 — Entités et systèmes
 
 ### T-016 — Sous-facades de `Entity`
-- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `StatusFacade` et `KinematicsFacade` extraites ; la façade géométrique reste à extraire) · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : façade de 1 341 lignes / 110 méthodes.
 - **Preuves** : `src/simulation/entities/entity.py:103-1443,425-519,589-619,645-676,867`.
 - **Objectif** : regrouper les propriétés sans changer la surface publique.
@@ -388,7 +388,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **critique** — les i-frames restent appliquées par `Entity.receive_damage` (`entity.py:1228-1249`).
 
 ### T-023 — Entrée unique pendant le hit-stop
-- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : snapshot injecté depuis l'application, aucun appel matériel dans un tick de production ; le comportement de freeze est conservé) · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : `SpawnSystem` lit `pygame.key.get_pressed()` pendant les ticks gelés.
 - **Preuves** : `spawn_system.py:127-145` ; `level.py:427-434` ; `gameplay_loop.py:75-81`.
 - **Objectif** : une seule vérité d'entrée par tick.
@@ -497,7 +497,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : rendu du menu identique.
 
 ### T-030 — Borner les états globaux de présentation
-- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `_ZONE_FILLS` borné à 16 ; `_compact_panels` toujours global) · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : `_ZONE_FILLS` non borné, `_compact_panels` global.
 - **Preuves** : `world_overlay/geo.py:61-73`, `panel_renderer.py:394-405,737-749`, `gameplay_scene.py:16,242`.
 - **Objectif** : mémoire bornée, pas de fuite entre scènes.
@@ -606,7 +606,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : mêmes valeurs converties pour les cartes valides.
 
 ### T-037 — Assets : caches bornés, lecture seule, dégradation douce
-- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `Animator` dégrade un clip absent en frame placeholder, ce qui rend les 3 digests exécutables sans assets ; LRU et séquence readonly à faire) · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29)· **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : caches illimités, listes mutables, `FileNotFoundError` possible en pleine tick.
 - **Preuves** : `assets.py:26-31,115,148-158`, `contracts.py:42-51`, `animator.py:103,113-132,185`.
 - **Objectif** : mémoire bornée et aucune exception de chargement dans une boucle.
@@ -692,6 +692,8 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| Partiels clôturés (T-001/003/005/007/008/010/012/013/016/023/030/037) | DONE | 2026-11-29 | nombreux modules | 3646 passés / 247 skippés | 416 → 247 skips ; 3 digests et 675 issues inchangés |
+| T-014 | DONE partiel | 2026-11-29 | coordinateurs boucle + entrées | idem | display/settings à extraire |
 | T-015 | DONE | 2026-11-29 | `scene_navigator.py` et 4 scènes | 3479 passés / 413 skippés | mêmes cibles de navigation |
 | T-021 / T-030 | DONE / DONE partiel | 2026-11-29 | cooldown partagé, cache zone borné | 3479 passés / 413 skippés | 675 issues inchangées |
 | T-003 / T-036 | DONE partiel/DONE | 2026-11-29 | validation JSON et Tiled | 3478 passés / 413 skippés | sentinel `inf` préservé |

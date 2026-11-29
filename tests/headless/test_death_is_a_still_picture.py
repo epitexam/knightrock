@@ -32,9 +32,6 @@ import pytest
 from src.application.game import Game
 from src.application.scenes.gameplay_scene import GameplayScene
 from src.simulation.settings import Debug, Respawn, Simulation
-from tests.conftest import requires_assets
-
-pytestmark = requires_assets
 
 #: Ticks after the death before the picture is expected to have settled. The
 #: killing blow's impact and the corpse's own death animation both land in the
@@ -111,3 +108,12 @@ def _snapshot(target: pygame.Surface) -> bytes:
     C-speed, which is what lets the assertion be exact on every frame.
     """
     return pygame.image.tobytes(target, "RGBA")
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels_for_scene_tests(monkeypatch) -> None:
+    """These tests exercise orchestration, not the git-ignored TMX files."""
+    from src.simulation.level.level_manager import LevelManager
+    from tests.headless.conftest import make_programmatic_level_data
+
+    monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())

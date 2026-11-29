@@ -20,12 +20,9 @@ from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.renderer import Renderer
 from src.simulation.level.level import Level
 from src.simulation.sprite_groups import SpriteGroups
-from tests.conftest import requires_assets
 from tests.fakes import FighterSprite
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
 from tests.unit.helpers import make_overlay
-
-pytestmark = requires_assets
 
 
 @pytest.fixture()

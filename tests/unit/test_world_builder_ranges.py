@@ -20,13 +20,14 @@ from src.simulation.settings import World
 from src.simulation.sprite_groups import SpriteGroups
 from tests.conftest import requires_assets
 
-pytestmark = requires_assets
-
 
 def make_obj(name: str, x: float, y: float, w: float, h: float, **props) -> ObjectData:
     return ObjectData(
         name=name, x=x, y=y, width=w, height=h, gid=None, image=None, points=None, properties=props
     )
+
+
+pytestmark = requires_assets
 
 
 def test_rect_path_follows_the_rectangle_centre_line() -> None:
