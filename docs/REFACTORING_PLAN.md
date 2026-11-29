@@ -245,7 +245,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **au fps nominal uniquement** ; toute différence à 30/120 fps doit être signalée et investigate.
 
 ### T-014 — Décomposer le composition root `Game`
-- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : coordinateurs de boucle et d'entrées extraits ; les coordinateurs display/settings restent à extraire) · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : coordinateurs boucle, entrées et réglages extraits ; display restant)· **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : `Game` 957 lignes, `SceneContext` 30 membres.
 - **Preuves** : `src/application/game.py:53-1009` ; `src/application/scene_context.py:35-105`.
 - **Objectif** : racine de composition < 300 lignes, dépendances étroites.

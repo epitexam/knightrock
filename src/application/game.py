@@ -9,6 +9,7 @@ from pygame.joystick import JoystickType
 
 from src.application.coordination.input import InputCoordinator
 from src.application.coordination.loop import LoopCoordinator
+from src.application.coordination.settings import SettingsCoordinator
 from src.application.fatal_screen import show_fatal_error
 from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.application.runtime_config import RuntimeConfig
@@ -86,6 +87,7 @@ class Game:
             self, frame_clock if frame_clock is not None else PygameFrameClock()
         )
         self._input_coordinator = InputCoordinator(self)
+        self._settings_coordinator = SettingsCoordinator(self)
         self.input_router = EventRouter(
             self.input_bindings,
             clock=lambda: self._elapsed,
@@ -144,6 +146,14 @@ class Game:
     # The loop's state is owned by LoopCoordinator; these delegating members
     # keep the composition root's public surface unchanged for scenes, tools
     # and tests that drive a frame or inspect the pacing.
+    @property
+    def _settings_dirty(self) -> bool:
+        return self._settings_coordinator.dirty
+
+    @_settings_dirty.setter
+    def _settings_dirty(self, value: bool) -> None:
+        self._settings_coordinator.dirty = value
+
     @property
     def navigator(self) -> SceneNavigator:
         """The single place scenes ask to transition."""
@@ -449,109 +459,21 @@ class Game:
         return False
 
     def apply_settings(self, settings: UserSettings) -> None:
-        """Apply new settings, doing only what the change touches.
-
-        Size, vsync and fullscreen change the window; the fit changes the target; a
-        frame limit touches neither; the interface scale follows. The file is
-        written last and the in-memory state rolled back on failure, so a refused
-        ``set_mode`` never leaves a file describing a window that does not exist.
-        """
-        self._check_render_scale(settings)
-        previous = self.settings
-        self.settings = settings
-        self.input_bindings = settings.bindings
-        self.input_router.set_bindings(self.input_bindings)
-        self.input_provider.set_bindings(self.input_bindings)
-        self._apply_panel_scale(settings)
-        if self.stage is None or self.presentation is None:
-            # Nothing to change the window, so there is nothing to fail first:
-            # the write is the whole application.
-            self._persist_settings()
-            return
-        # Before anything else, and unconditionally: the letterbox belongs to
-        # the presentation, and a rebuild reads it. Setting it only on the branch
-        # that does not touch the window is how the two drift apart -- a display
-        # change and a sharpness change applied together left the presentation
-        # snapping to whole pixels with the setting saying otherwise, which the
-        # acceptance run caught and nothing else did.
-        previous_fit = self.presentation.fit
-        previous_scale = self.presentation.render_scale
-        self.presentation.fit = self.effective_fit()
-        scale_target_changed = False
-        try:
-            # The scale is not part of the if/elif chain below: a single call can
-            # change it together with the fit (the Video screen's reset does),
-            # and an `elif` would silently leave the picture scaled while the
-            # settings -- and the label on the row -- said otherwise. Applying
-            # it first also means a rebuild or a retarget fits the new target.
-            if previous.render_scale != settings.render_scale:
-                scale_target_changed = self.presentation.set_render_scale(settings.render_scale)
-                if not scale_target_changed:
-                    raise pygame.error("The render scale could not be applied")
-            followed = self._apply_display_changes(previous, settings)
-            if scale_target_changed and not followed:
-                self._follow_the_target()
-            self.scene_manager.set_ui_scale(self.ui_scale)
-        except Exception:
-            self.settings = previous
-            self._apply_panel_scale(previous)
-            self.presentation.fit = previous_fit
-            self.presentation.set_render_scale(previous_scale)
-            # The fit and the scale have to be rolled back in the picture as
-            # well as in the settings: restoring the fields alone leaves the
-            # target fitted for the settings we just refused.
-            if self.screen.is_open and self.screen.refit():
-                self._follow_the_target()
-            self.input_bindings = previous.bindings
-            self.input_router.set_bindings(previous.bindings)
-            self.input_provider.set_bindings(previous.bindings)
-            raise
-        self._persist_settings()
+        """Apply new settings; the policy lives in :class:`SettingsCoordinator`."""
+        self._settings_coordinator.apply(settings)
 
     def _apply_panel_scale(self, settings: UserSettings) -> None:
-        """Hand the debug-panel scale to the overlay, if one has been built.
-
-        Before the ``stage`` guard, because the overlay exists independently of
-        it and can already be holding fonts sized for the old scale. And guarded
-        on ``self.ui`` rather than calling :meth:`world_overlay`, which *builds*
-        the overlay: applying a preference must not be the thing that brings the
-        whole debug UI into existence.
-
-        Not in :meth:`_window_signature` on purpose. A window change rebuilds the
-        display, and the rebuild re-derives the screen scale from the new density
-        -- so putting it there would rebuild the window on every step of the
-        ladder, for a setting that has nothing to do with the window.
-        """
-        if self.ui is not None:
-            self.ui.set_panel_scale(settings.panel_scale)
+        self._settings_coordinator.apply_panel_scale(settings)
 
     def _invalidate_assets(self) -> None:
-        """Drop every surface derived from the old display format, in one place."""
-        self.resources.invalidate_display_format()
+        self._settings_coordinator.invalidate_assets()
 
     @staticmethod
     def _window_signature(settings: UserSettings) -> tuple[object, ...]:
-        """The settings that require a new ``pygame.display.set_mode`` call.
-
-        A chosen window size and a vsync flag, and nothing else. Pixel-perfect art
-        changes the target without the window moving, the frame limit touches
-        neither, and the interface scale is a multiplier on a density the window
-        already decided.
-        """
-        return (
-            settings.vsync,
-            settings.window_size,
-        )
+        return SettingsCoordinator.window_signature(settings)
 
     def _persist_settings(self) -> None:
-        """Queue the settings for a write, coalesced to one per frame.
-
-        The write is a small file replaced atomically, and it used to block the
-        frame on every keypress in the Video menu and on every captured key
-        during rebinding. Marking the state dirty and flushing it from the loop
-        keeps a burst of changes down to a single write.
-        """
-        self._settings_dirty = True
+        self._settings_coordinator.persist()
 
     def render_alpha(self) -> float:
         """How far the presentation sits into the pending simulation tick.
@@ -598,26 +520,11 @@ class Game:
 
     def flush_settings(self) -> None:
         """Write the pending settings immediately, if any."""
-        if not self._settings_dirty:
-            return
-        self._settings_dirty = False
-        try:
-            self.settings_store.save(self.settings)
-        except OSError:
-            logger.exception("Unable to persist the settings")
+        self._settings_coordinator.flush()
 
     def apply_bindings(self, bindings: InputBindings) -> None:
-        """Update the bindings without rebuilding the window (in-game rebinding).
-
-        ``apply_settings`` rebuilds the window (a new size, a vsync flag), which
-        is unacceptable on every key capture in the controls screen. This
-        persists the bindings and re-arms the router and provider only.
-        """
-        self.settings = self.settings.with_bindings(bindings)
-        self.input_bindings = self.settings.bindings
-        self.input_router.set_bindings(self.input_bindings)
-        self.input_provider.set_bindings(self.input_bindings)
-        self._persist_settings()
+        """Persist bindings without rebuilding the window (in-game rebinding)."""
+        self._settings_coordinator.apply_bindings(bindings)
 
     def _poll_displays(self, frame_delta: float) -> None:
         """Notice a screen arriving or leaving, and cope with it.
