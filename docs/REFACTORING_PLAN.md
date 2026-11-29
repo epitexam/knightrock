@@ -692,6 +692,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-009 / T-018 / T-038 / T-039 | DONE | 2026-11-29 | couverture 92 % gate 90, vocabulaire canonical, cache bundle, smoke CI | 3646 passés / 247 skippés | digests inchangés |
 | Partiels clôturés (T-001/003/005/007/008/010/012/013/016/023/030/037) | DONE | 2026-11-29 | nombreux modules | 3646 passés / 247 skippés | 416 → 247 skips ; 3 digests et 675 issues inchangés |
 | T-014 | DONE partiel | 2026-11-29 | coordinateurs boucle + entrées | idem | display/settings à extraire |
 | T-015 | DONE | 2026-11-29 | `scene_navigator.py` et 4 scènes | 3479 passés / 413 skippés | mêmes cibles de navigation |
