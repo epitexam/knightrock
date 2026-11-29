@@ -39,6 +39,8 @@ from src.simulation.entities.components.reaction import (
     ReactionComponent,
     ReactionStatus,
 )
+from src.simulation.entities.facades.kinematics import KinematicsFacade
+from src.simulation.entities.facades.status import StatusFacade
 from src.simulation.entities.hurtbox_zones import HurtboxZoneDef
 from src.simulation.entities.id_factory import IdFactory, shared_id_factory
 from src.simulation.entities.player_controllers import DashController
@@ -256,6 +258,8 @@ class Entity:
         self.spatial_hash: SpatialHash | None = spatial_hash
         # Owns velocity and surface contacts, exposed by the properties below.
         self._movement = MovementComponent(self)
+        self.kinematics = KinematicsFacade(self)
+        self.status = StatusFacade(self)
         self.moving_platforms: Iterable[MovingPlatform] = []
         # The lock that damps the run after a wall jump; only the player has one.
         self.wall_jump_lock: WallJumpLock | None = None
@@ -424,22 +428,22 @@ class Entity:
     @property
     def health(self) -> float:
         """Current health, clamped to [0, max_health]."""
-        return self.vitals.health
+        return self.status.health
 
     @health.setter
     def health(self, value: float) -> None:
         """Set health, clamping to valid range and triggering death if needed."""
-        self.vitals.health = value
+        self.status.health = value
 
     @property
     def max_health(self) -> float:
         """Maximum health cap."""
-        return self.vitals.max_health
+        return self.status.max_health
 
     @max_health.setter
     def max_health(self, value: float) -> None:
         """Set maximum health, ensuring it's at least 1.0."""
-        self.vitals.max_health = value
+        self.status.max_health = value
 
     @property
     def stance(self) -> Stance:
@@ -459,65 +463,65 @@ class Entity:
     @property
     def is_dead(self) -> bool:
         """Whether the entity has been defeated."""
-        return self.vitals.is_dead
+        return self.status.is_dead
 
     @is_dead.setter
     def is_dead(self, value: bool) -> None:
-        self.vitals.is_dead = value
+        self.status.is_dead = value
 
     @property
     def spawn_pos(self) -> Vector2:
         """Position used to reset the entity after death."""
-        return self.vitals.spawn_pos
+        return self.status.spawn_pos
 
     @spawn_pos.setter
     def spawn_pos(self, value: Vector2) -> None:
-        self.vitals.spawn_pos = value
+        self.status.spawn_pos = value
 
     @property
     def invincibility_timer(self) -> float:
         """Remaining invincibility time in seconds."""
-        return self.vitals.invincibility_timer
+        return self.status.invincibility_timer
 
     @invincibility_timer.setter
     def invincibility_timer(self, value: float) -> None:
-        self.vitals.invincibility_timer = value
+        self.status.invincibility_timer = value
 
     @property
     def invincibility_duration(self) -> float:
         """Duration of invincibility frames after taking damage."""
-        return self.vitals.invincibility_duration
+        return self.status.invincibility_duration
 
     @invincibility_duration.setter
     def invincibility_duration(self, value: float) -> None:
-        self.vitals.invincibility_duration = value
+        self.status.invincibility_duration = value
 
     @property
     def stagger_timer(self) -> float:
         """Remaining stagger time in seconds."""
-        return self.vitals.stagger_timer
+        return self.status.stagger_timer
 
     @stagger_timer.setter
     def stagger_timer(self, value: float) -> None:
-        self.vitals.stagger_timer = value
+        self.status.stagger_timer = value
 
     @property
     def super_armor(self) -> bool:
         """Whether the entity currently ignores stagger."""
-        return self.vitals.super_armor
+        return self.status.super_armor
 
     @super_armor.setter
     def super_armor(self, value: bool) -> None:
-        self.vitals.super_armor = value
+        self.status.super_armor = value
 
     @property
     def super_armor_count(self) -> int:
         """Consecutive hits absorbed by super armor."""
-        return self.vitals.super_armor_count
+        return self.status.super_armor_count
 
     @super_armor_count.setter
     def super_armor_count(self, value: int) -> None:
-        self.vitals.super_armor_count = value
+        self.status.super_armor_count = value
 
     # ------------------------------------------------------------------
     # Kinematic state lives in the level's dense movement table for fighters
@@ -588,35 +592,20 @@ class Entity:
     @property
     def velocity(self) -> Vector2:
         """Current velocity, backed by the dense row when bound to a level."""
-        if self.movement_table is not None and self.movement_slot is not None:
-            view, _ = self.movement_table.views_for(self.movement_slot)
-            return cast(Vector2, view)
-        return self._movement.velocity
+        return self.kinematics.velocity
 
     @velocity.setter
     def velocity(self, value: Vector2) -> None:
-        if self.movement_table is not None and self.movement_slot is not None:
-            view, _ = self.movement_table.views_for(self.movement_slot)
-            view.update(value.x, value.y)
-            return
-        self._movement.velocity = value
+        self.kinematics.velocity = value
 
     @property
     def on_surface(self) -> dict[str, bool]:
         """Contact flags, backed by the dense row when bound to a level."""
-        if self.movement_table is not None and self.movement_slot is not None:
-            _, view = self.movement_table.views_for(self.movement_slot)
-            return cast(dict[str, bool], view)
-        return self._movement.on_surface
+        return self.kinematics.on_surface
 
     @on_surface.setter
     def on_surface(self, value: dict[str, bool]) -> None:
-        if self.movement_table is not None and self.movement_slot is not None:
-            _, view = self.movement_table.views_for(self.movement_slot)
-            for flag in ("floor", "left", "right"):
-                view[flag] = value.get(flag, False)
-            return
-        self._movement.on_surface = value
+        self.kinematics.on_surface = value
 
     @property
     def is_dashing(self) -> bool:

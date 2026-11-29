@@ -7,6 +7,7 @@ from time import perf_counter
 import pygame
 from pygame.joystick import JoystickType
 
+from src.application.coordination.loop import LoopCoordinator
 from src.application.fatal_screen import show_fatal_error
 from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.application.runtime_config import RuntimeConfig
@@ -79,8 +80,9 @@ class Game:
         # The clock owns frame pacing, and the router's held-repeat cadence is
         # driven from the same elapsed time. Before this, repeats used a second
         # wall clock and their cadence followed the render rate.
-        self.clock: FrameClock = frame_clock if frame_clock is not None else PygameFrameClock()
-        self._elapsed = 0.0
+        self._loop = LoopCoordinator(
+            self, frame_clock if frame_clock is not None else PygameFrameClock()
+        )
         self.input_router = EventRouter(
             self.input_bindings,
             clock=lambda: self._elapsed,
@@ -123,7 +125,6 @@ class Game:
         #: See :meth:`world_overlay`.
         self.ui: UIManager | None = None
         self.running = True
-        self._accumulator = 0.0
         self._settings_dirty = False
         #: A transient message for the player, with the seconds left on it.
         #: Empty when there is nothing to say. The only user-visible feedback
@@ -136,6 +137,33 @@ class Game:
         #: Set by a terminal action on the fatal screen; ``None`` means the
         #: session ended normally and the process exits with 0.
         self._fatal_exit_code: int | None = None
+
+    # The loop's state is owned by LoopCoordinator; these delegating members
+    # keep the composition root's public surface unchanged for scenes, tools
+    # and tests that drive a frame or inspect the pacing.
+    @property
+    def clock(self) -> FrameClock:
+        return self._loop.clock
+
+    @clock.setter
+    def clock(self, value: FrameClock) -> None:
+        self._loop.clock = value
+
+    @property
+    def _elapsed(self) -> float:
+        return self._loop._elapsed  # noqa: SLF001 - owned state exposed through Game
+
+    @_elapsed.setter
+    def _elapsed(self, value: float) -> None:
+        self._loop._elapsed = value  # noqa: SLF001
+
+    @property
+    def _accumulator(self) -> float:
+        return self._loop._accumulator  # noqa: SLF001
+
+    @_accumulator.setter
+    def _accumulator(self, value: float) -> None:
+        self._loop._accumulator = value  # noqa: SLF001
 
     def quit(self) -> None:
         """Ask the loop to stop; scenes do not write ``running`` themselves."""
@@ -753,33 +781,7 @@ class Game:
         it is looked at.
         """
         frame_started = perf_counter()
-        frame_delta = self._frame_delta()
-        clamped_delta = min(frame_delta, Simulation.MAX_FRAME_TIME)
-        # One monotonic time base for the whole frame: input repeats read it
-        # through the router, the simulation reads it through the accumulator.
-        self._elapsed += clamped_delta
-        self._accumulator += clamped_delta
-
-        # The window before the input: a click is converted through the picture
-        # that is in force now and hit-tested against the rectangles the last draw
-        # produced, so if the window moved between the two the two disagree --
-        # measured, 244px off on the last row of the video menu after a snap, and
-        # the click landed on a neighbour or on nothing. Laying the stack out
-        # first is what makes them one geometry again.
-        if self._follow_the_window():
-            self.scene_manager.draw(self._draw_target())
-
-        self._handle_events()
-        self._poll_displays(frame_delta)
-        self.scene_manager.poll_held_repeats()
-        self.flush_settings()
-
-        self._run_ticks()
-
-        self.scene_manager.draw(self._draw_target())
-
-        self._present()
-
+        self._loop.step()
         if self._notice_ttl > 0.0:
             self._notice_ttl = max(0.0, self._notice_ttl - _elapsed_ms(frame_started) / 1000.0)
             if self._notice_ttl == 0.0:
@@ -802,33 +804,8 @@ class Game:
         return True
 
     def _run_ticks(self) -> None:
-        """Drain the accumulator, but never more than a frame's worth of ticks.
-
-        The accumulator already refuses to believe a frame longer than
-        ``MAX_FRAME_TIME``, which stops one hitch from being replayed forever.
-        It does not stop a *sustained* overload from queueing ticks faster than
-        they can be run: with 20 owed and 6 affordable, the debt grows and every
-        frame after the hitch spends its whole budget trying to catch up, so the
-        game never recovers.
-
-        Dropping the surplus is the decision every engine makes here, and the
-        fixed timestep is what makes it cheap: the ticks that get dropped were
-        never going to be seen. Catching up on a machine that cannot render
-        fast enough to show them only makes the next frame later.
-        """
-        affordable = min(
-            int(self._accumulator / Simulation.TIMESTEP), Simulation.MAX_TICKS_PER_FRAME
-        )
-        if affordable >= Simulation.MAX_TICKS_PER_FRAME:
-            # The surplus is time the player has already lost; carrying it
-            # forward is what turns one hitch into a stall.
-            self._accumulator = 0.0
-        for _ in range(affordable):
-            self.scene_manager.update(Simulation.TIMESTEP)
-            self._accumulator -= Simulation.TIMESTEP
-        # The subtraction above leaves a residue around -1e-17, and a negative
-        # accumulator makes ``render_alpha`` negative for one frame.
-        self._accumulator = max(0.0, self._accumulator)
+        """Drain the accumulator; the policy lives in :class:`LoopCoordinator`."""
+        self._loop.run_ticks()
 
     def notice(self, *lines: str, seconds: float = 4.0) -> None:
         """Say something on screen for a few seconds, replacing what was there.

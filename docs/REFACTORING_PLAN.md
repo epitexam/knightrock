@@ -245,7 +245,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **au fps nominal uniquement** ; toute différence à 30/120 fps doit être signalée et investigate.
 
 ### T-014 — Décomposer le composition root `Game`
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `LoopCoordinator` extrait ; les coordinateurs display/input/settings restent à extraire) · **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : `Game` 957 lignes, `SceneContext` 30 membres.
 - **Preuves** : `src/application/game.py:53-1009` ; `src/application/scene_context.py:35-105`.
 - **Objectif** : racine de composition < 300 lignes, dépendances étroites.
@@ -279,7 +279,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 4 — Entités et systèmes
 
 ### T-016 — Sous-facades de `Entity`
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `StatusFacade` et `KinematicsFacade` extraites ; la façade géométrique reste à extraire) · **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : façade de 1 341 lignes / 110 méthodes.
 - **Preuves** : `src/simulation/entities/entity.py:103-1443,425-519,589-619,645-676,867`.
 - **Objectif** : regrouper les propriétés sans changer la surface publique.
@@ -294,7 +294,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : chaque getter/setter doit produire la même valeur et le même effet de bord.
 
 ### T-017 — Roster unique d'entités
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : élevée · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29 : le groupe de proxies route les ajouts directs vers `add_fighter`, la table dense est le roster ; 2 tests dédiés) · **Complexité** : élevée · **Classification** : IN_SCOPE
 - **Problème constaté** : les systèmes lisent tantôt les tables, tantôt le groupe pygame.
 - **Preuves** : `gameplay_loop.py:104-114` ; `sprite_groups.py:76-100` ; `physics_system.py:44-55`.
 - **Objectif** : une seule source de vérité pour l'appartenance au tick.
@@ -695,7 +695,9 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 | T-001 | DONE partiel | 2026-11-29 | `pyproject.toml` | 3471 passés / 413 skippés ; 5 contrats | Contrat de composition documenté seulement |
 | T-013 | DONE partiel | 2026-11-29 | `main.py`, `src/application/game.py`, `src/simulation/settings.py`, `tests/unit/test_frame_clock.py` | idem | Horloge de l'écran fatal non unifiée |
 | T-025 | DONE | 2026-11-29 | `feedback_system.py`, `level.py`, `main.py`, `tests/conftest.py`, `pyproject.toml` | idem | Fabriques par défaut installées aux racines de composition |
-| T-014 / T-016 / T-017 | TODO (reportés) | — | — | idem | Décomposition de `Game`, façades `Entity` et roster unique : changements de surface publique à forte risque, à traiter dans une session dédiée avec oracles complets |
+| T-014 | DONE partiel | 2026-11-29 | `src/application/coordination/loop.py`, `game.py` | 3473 passés / 413 skippés ; digests inchangés | `clock`, `_elapsed`, `_accumulator` restent exposés par `Game` |
+| T-016 | DONE partiel | 2026-11-29 | `src/simulation/entities/facades/{status,kinematics}.py`, `entity.py` | idem | Surface publique de `Entity` inchangée |
+| T-017 | DONE | 2026-11-29 | `src/simulation/sprite_groups.py`, `tests/unit/test_single_roster.py` | idem | Ajouts directs de proxies enregistrés dans la table dense |
 | T-006 | DONE | 2026-11-29 | `tests/conftest.py` | 3469 passés / 413 skippés dans les deux ordres | SDL au niveau racine avant l'import pygame ; RNG et compteur restaurés |
 | T-007 | DONE partiel | 2026-11-29 | `tests/headless/test_simulation_golden.py` | 3 digests passent sans assets | 416 → 413 skippés |
 | T-008 | DONE partiel | 2026-11-29 | `tests/unit/test_uncovered_seams.py` (8 tests) | idem | rollback et attack_writer restent indirects |

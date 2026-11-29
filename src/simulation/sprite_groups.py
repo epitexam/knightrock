@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import pygame
 
@@ -11,6 +13,30 @@ if TYPE_CHECKING:
     from src.simulation.ecs.movement_table import MovementTable
     from src.simulation.ecs.vitals_table import VitalsTable
     from src.simulation.entities.entity import Entity
+
+
+class _RegisteringGroup(pygame.sprite.Group):
+    """A proxy group that also files fighters through the one registration seam."""
+
+    def __init__(self, owner: SpriteGroups) -> None:
+        # Group.__init__ calls add() on an empty list; the guard must exist
+        # before super() runs.
+        self._owner = owner
+        self._registering = True
+        super().__init__()
+        self._registering = False
+
+    def add(self, *sprites: Any) -> None:
+        super().add(*sprites)
+        if self._registering:
+            return
+        for sprite in sprites:
+            fighter = getattr(sprite, "entity", None)
+            if fighter is None and hasattr(sprite, "bind_movement"):
+                fighter = sprite  # an Entity added directly, not through a proxy
+            if fighter is None or fighter in self._owner.fighters:
+                continue
+            self._owner.add_fighter(fighter)
 
 
 @dataclass
@@ -68,6 +94,17 @@ class SpriteGroups:
     #: snapshots: pygame groups now hold only draw proxies.
     fighters: list[Entity] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        """Make direct additions to the proxy group file the fighter as well.
+
+        Test fixtures and old debug paths used to add a fighter proxy straight
+        to ``entity_sprites``, leaving the dense tables without a row and
+        forcing ``GameplayLoop`` to union two rosters. Routing those additions
+        through :meth:`add_fighter` makes the table the roster for real
+        fighters while still accepting plain stand-in sprites.
+        """
+        self.entity_sprites = _RegisteringGroup(self)
+
     static_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
     """The frozen tile layers that draw *under* the world (``Terrain``,
     ``BG``, ``Platforms``), in Tiled layer order. Excluded from
@@ -80,24 +117,32 @@ class SpriteGroups:
         list the three groups each, and a fourth caller that forgot one would
         build an enemy that is drawn but never hit, or hit but never moved.
         """
-        fighter.sprite_groups = self
-        if fighter not in self.fighters:
-            self.fighters.append(fighter)
-        fighter.ensure_presentation(self)
-        proxy = fighter.presentation
-        assert proxy is not None
-        self.all_sprites.add(proxy)
-        self.entity_sprites.add(proxy)
-        self.combat_sprites.add(proxy)
-        fighter.roster = self.fighters
-        if self.movement_table is not None:
-            fighter.bind_movement(self.movement_table)
-        if self.vitals_table is not None:
-            fighter.bind_vitals(self.vitals_table)
-        if self.geometry_table is not None:
-            fighter.bind_geometry(self.geometry_table)
-        if self.combat_table is not None:
-            fighter.bind_combat(self.combat_table)
+        # The proxy group now forwards direct additions here; suppress that
+        # forwarding while this method files the proxy itself.
+        group = cast("_RegisteringGroup", self.entity_sprites)
+        registering = group._registering  # noqa: SLF001 - the seam's own guard
+        group._registering = True  # noqa: SLF001
+        try:
+            fighter.sprite_groups = self
+            if fighter not in self.fighters:
+                self.fighters.append(fighter)
+            fighter.ensure_presentation(self)
+            proxy = fighter.presentation
+            assert proxy is not None
+            self.all_sprites.add(proxy)
+            self.entity_sprites.add(proxy)
+            self.combat_sprites.add(proxy)
+            fighter.roster = self.fighters
+            if self.movement_table is not None:
+                fighter.bind_movement(self.movement_table)
+            if self.vitals_table is not None:
+                fighter.bind_vitals(self.vitals_table)
+            if self.geometry_table is not None:
+                fighter.bind_geometry(self.geometry_table)
+            if self.combat_table is not None:
+                fighter.bind_combat(self.combat_table)
+        finally:
+            group._registering = registering  # noqa: SLF001
 
     @property
     def every_sprite(self) -> tuple[pygame.sprite.Sprite, ...]:
