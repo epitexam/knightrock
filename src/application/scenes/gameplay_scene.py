@@ -113,6 +113,7 @@ class GameplayScene(Scene):
             camera=camera,
             tuning=self.game.tuning,
             fx_port=PresentationFx(),
+            held_keys=pygame.key.get_pressed,
         )
 
     def update(self, delta_time: float) -> None:

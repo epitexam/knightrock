@@ -5,11 +5,10 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
 
-from pytmx.util_pygame import load_pygame
-
 from src.shared.paths import confined_resource_path
 from src.simulation.level.level_data import LevelData, LevelDataError
 from src.simulation.level.properties import LevelPropertyError
+from src.simulation.level.tmx_adapter import TmxAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -135,8 +134,7 @@ class LevelManager:
                     "the missing file)."
                 )
             try:
-                tmx_map = load_pygame(absolute_path)
-                level_data = LevelData.from_tmx(tmx_map)
+                level_data = LevelData.from_tmx(TmxAdapter.load(absolute_path))
             except LevelDataError, LevelPropertyError:
                 raise
             except ET.ParseError as error:

@@ -782,6 +782,11 @@ class Game:
         """
         frame_started = perf_counter()
         self._loop.step()
+        # Debug trace I/O is drained once per frame, outside the fixed tick.
+        scene = self.scene_manager.current
+        level = getattr(scene, "level", None)
+        if level is not None:
+            level.gameplay_loop.flush_combat_trace()
         if self._notice_ttl > 0.0:
             self._notice_ttl = max(0.0, self._notice_ttl - _elapsed_ms(frame_started) / 1000.0)
             if self._notice_ttl == 0.0:

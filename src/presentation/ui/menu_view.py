@@ -376,9 +376,10 @@ class MenuView:
             description,
             bands.first,
         )
-        if cache_key != self._text_cache_key:
-            self._text_cache.clear()
-            self._text_cache_key = cache_key
+        # The text cache keys on font, text, colour and width, so a selection
+        # change naturally re-renders only the rows whose colour changed.
+        # Clearing it here used to rebuild every label on one arrow press.
+        self._text_cache_key = cache_key
         title_surface = self._render_cached(title_font, title, title_color)
         label_surfaces = [
             self._render_cached(

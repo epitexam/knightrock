@@ -102,7 +102,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : fichier `data/gameplay/attacks.json` inchangé par la mission.
 
 ### T-005 — Durcir le chargement TMX et borner les caches d'assets
-- **Priorité** : critique · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : critique · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : gid et géométrie TMX validés ; LRU d'assets à faire) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : gid privés lus silencieusement, carte peu validée, XML non durci, caches illimités.
 - **Preuves** : `src/simulation/level/tmx_adapter.py:25-31` ; `src/simulation/level/level_data.py:159-175` ; `src/simulation/level/level_manager.py:4,118-124` ; `src/platform/assets.py:26-31`.
 - **Objectif** : échec explicite sur carte invalide, mémoire bornée.
@@ -324,7 +324,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : valeurs de states identiques dans les snapshots et les hints.
 
 ### T-019 — Invariant du miroir projectiles hors `assert`
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : copie par tick et invariant désactivé sous `python -O`.
 - **Preuves** : `projectile_system.py:141-148` ; `projectile_table.py:61-74`.
 - **Objectif** : invariant vérifiable en test, écriture unique au spawn.
@@ -339,7 +339,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : données de projectiles identiques.
 
 ### T-020 — Réinitialisation complète des projectiles poolés
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : six champs seulement réinitialisés.
 - **Preuves** : `src/simulation/entities/projectile.py:138-146` et `launch():87-114`.
 - **Objectif** : instance en attente inerte.
@@ -388,7 +388,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **critique** — les i-frames restent appliquées par `Entity.receive_damage` (`entity.py:1228-1249`).
 
 ### T-023 — Entrée unique pendant le hit-stop
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : snapshot injecté depuis l'application, aucun appel matériel dans un tick de production ; le comportement de freeze est conservé) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : `SpawnSystem` lit `pygame.key.get_pressed()` pendant les ticks gelés.
 - **Preuves** : `spawn_system.py:127-145` ; `level.py:427-434` ; `gameplay_loop.py:75-81`.
 - **Objectif** : une seule vérité d'entrée par tick.
@@ -433,7 +433,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : mêmes FX aux mêmes ticks.
 
 ### T-026 — Trace de debug hors du tick
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : écriture JSONL sur disque dans `GameplayLoop.update`.
 - **Preuves** : `gameplay_loop.py:303-314`, `combat_trace.py`.
 - **Objectif** : aucun I/O disque dans le tick.
@@ -482,7 +482,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : alignement, taille de police et couleurs identiques.
 
 ### T-029 — Ne plus vider le cache texte à la sélection
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : la clé inclut l'index focalisé et force un `clear()`.
 - **Preuves** : `menu_view.py:371-381`, `text_cache.py:81-93`.
 - **Objectif** : re-render uniquement des cellules dont la couleur change.
@@ -576,7 +576,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 7 — Tiled et ressources
 
 ### T-035 — Encapsuler PyTMX dans `TmxAdapter`
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : `import pytmx` et `load_pygame` dans 3 modules.
 - **Preuves** : `tmx_adapter.py:1-8`, `level_data.py:10,151,153`, `level_manager.py:8,118`.
 - **Objectif** : un seul module touche PyTMX.
@@ -692,6 +692,8 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-019 / T-020 / T-026 / T-029 / T-035 | DONE | 2026-11-29 | miroir projectiles, reset du pool, trace hors tick, cache menu, encapsulation PyTMX | 3475 passés / 413 skippés | oracles inchangés |
+| T-023 / T-005 | DONE partiel | 2026-11-29 | snapshot d'entrées injecté, validation TMX | idem | LRU d'assets à faire |
 | T-001 | DONE partiel | 2026-11-29 | `pyproject.toml` | 3471 passés / 413 skippés ; 5 contrats | Contrat de composition documenté seulement |
 | T-013 | DONE partiel | 2026-11-29 | `main.py`, `src/application/game.py`, `src/simulation/settings.py`, `tests/unit/test_frame_clock.py` | idem | Horloge de l'écran fatal non unifiée |
 | T-025 | DONE | 2026-11-29 | `feedback_system.py`, `level.py`, `main.py`, `tests/conftest.py`, `pyproject.toml` | idem | Fabriques par défaut installées aux racines de composition |

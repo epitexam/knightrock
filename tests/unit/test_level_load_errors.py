@@ -62,7 +62,7 @@ def test_an_internal_failure_is_logged_with_its_traceback(
 
     path = tmp_path / "broken.tmx"
     path.write_text("anything", encoding="utf-8")
-    monkeypatch.setattr(level_manager, "load_pygame", lambda _: object())
+    monkeypatch.setattr(level_manager.TmxAdapter, "load", classmethod(lambda cls, _: object()))
 
     def broken(tmx: object) -> LevelData:
         raise RuntimeError("adapter bug")

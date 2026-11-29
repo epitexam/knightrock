@@ -3,7 +3,7 @@ The Level facade: it builds a world and delegates its tick to the systems.
 """
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
@@ -112,6 +112,7 @@ class Level:
         asset_port: AssetPort | None = None,
         tuning: Tuning | None = None,
         fx_port: FxPort | None = None,
+        held_keys: Callable[[], Sequence[bool]] | None = None,
     ) -> None:
         """
         Initialize the level from parsed TMX data and build the world.
@@ -279,6 +280,7 @@ class Level:
             projectile_system=self.projectile_system,
             contact_system=self.contact_system,
             feedback_system=self.feedback_system,
+            held_keys=held_keys,
         )
 
         if self.events is not None:
