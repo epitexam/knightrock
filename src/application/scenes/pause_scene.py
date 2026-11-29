@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from src.application.scenes.menu_page import MenuPage
-from src.application.scenes.menu_scene import MenuScene
 from src.presentation.ui.menu_model import MenuAction, MenuItem
 from src.presentation.ui.styles import TEXT_WARN
 from src.presentation.ui.text import t
@@ -39,7 +38,7 @@ class PauseScene(MenuPage):
         if action is InputAction.UI_BACK:
             self.game.scene_manager.pop()
         else:
-            self.game.scene_manager.switch(MenuScene(self.game))
+            self.game.navigator.switch_to_menu()
         return MenuAction.BACK
 
     def on_pause_key(self) -> str | None:
@@ -51,6 +50,6 @@ class PauseScene(MenuPage):
         if action == "resume":
             self.game.scene_manager.pop()
         elif action == "menu":
-            self.game.scene_manager.switch(MenuScene(self.game))
+            self.game.navigator.switch_to_menu()
         elif action == "options":
             self.game.scene_manager.navigator.push_options()

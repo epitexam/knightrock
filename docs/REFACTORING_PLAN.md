@@ -260,7 +260,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation du comportement** : **critique** — chaque étape doit être vérifiée séparément ; ne pas réordonner les appels.
 
 ### T-015 — Centraliser la navigation entre scènes
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29 : toutes les transitions passent par `SceneNavigator`) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : quatre scènes importent concrètement leur cible.
 - **Preuves** : `src/application/scene_navigator.py:22-65` ; `menu_scene.py:79,97` ; `gameover_scene.py:41` ; `victory_scene.py:51` ; `pause_scene.py:42`.
 - **Objectif** : une seule table de transitions.
@@ -692,6 +692,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-015 | DONE | 2026-11-29 | `scene_navigator.py` et 4 scènes | 3479 passés / 413 skippés | mêmes cibles de navigation |
 | T-021 / T-030 | DONE / DONE partiel | 2026-11-29 | cooldown partagé, cache zone borné | 3479 passés / 413 skippés | 675 issues inchangées |
 | T-003 / T-036 | DONE partiel/DONE | 2026-11-29 | validation JSON et Tiled | 3478 passés / 413 skippés | sentinel `inf` préservé |
 | T-019 / T-020 / T-026 / T-029 / T-035 | DONE | 2026-11-29 | miroir projectiles, reset du pool, trace hors tick, cache menu, encapsulation PyTMX | 3475 passés / 413 skippés | oracles inchangés |
