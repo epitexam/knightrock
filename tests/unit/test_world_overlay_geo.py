@@ -519,3 +519,17 @@ def test_every_layer_off_draws_nothing_at_all(world_ui: WorldUI, camera: Camera)
     finally:
         for name in world_ui.layers:
             world_ui.layers[name] = name != "statics"
+
+
+def test_zone_fill_cache_is_bounded() -> None:
+    from src.presentation.ui.world_overlay import geo
+
+    old = dict(geo._ZONE_FILLS)  # noqa: SLF001 - cache bound under test
+    try:
+        geo._ZONE_FILLS.clear()  # noqa: SLF001
+        for size in range(20):
+            geo._zone_fill(size + 1, size + 2, (size, 0, 0))  # noqa: SLF001
+        assert len(geo._ZONE_FILLS) <= geo._ZONE_FILLS_MAX  # noqa: SLF001
+    finally:
+        geo._ZONE_FILLS.clear()  # noqa: SLF001
+        geo._ZONE_FILLS.update(old)  # noqa: SLF001

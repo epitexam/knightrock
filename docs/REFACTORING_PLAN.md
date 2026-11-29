@@ -358,7 +358,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 ## Phase 5 — Physique et combat
 
 ### T-021 — Composant `PairCooldown` partagé
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : moyenne · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29 : politique unique partagée par contact et hazard, surface `_cooldowns` conservée) · **Complexité** : moyenne · **Classification** : IN_SCOPE
 - **Problème constaté** : cooldowns de contact et de danger dupliqués.
 - **Preuves** : `contact_damage.py:84-112,185-206` ; `hazard_damage.py:71-92,173-190`.
 - **Objectif** : un seul composant `can/record/tick/save/load`.
@@ -497,7 +497,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : rendu du menu identique.
 
 ### T-030 — Borner les états globaux de présentation
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `_ZONE_FILLS` borné à 16 ; `_compact_panels` toujours global) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : `_ZONE_FILLS` non borné, `_compact_panels` global.
 - **Preuves** : `world_overlay/geo.py:61-73`, `panel_renderer.py:394-405,737-749`, `gameplay_scene.py:16,242`.
 - **Objectif** : mémoire bornée, pas de fuite entre scènes.
@@ -692,6 +692,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-021 / T-030 | DONE / DONE partiel | 2026-11-29 | cooldown partagé, cache zone borné | 3479 passés / 413 skippés | 675 issues inchangées |
 | T-003 / T-036 | DONE partiel/DONE | 2026-11-29 | validation JSON et Tiled | 3478 passés / 413 skippés | sentinel `inf` préservé |
 | T-019 / T-020 / T-026 / T-029 / T-035 | DONE | 2026-11-29 | miroir projectiles, reset du pool, trace hors tick, cache menu, encapsulation PyTMX | 3475 passés / 413 skippés | oracles inchangés |
 | T-023 / T-005 | DONE partiel | 2026-11-29 | snapshot d'entrées injecté, validation TMX | idem | LRU d'assets à faire |
