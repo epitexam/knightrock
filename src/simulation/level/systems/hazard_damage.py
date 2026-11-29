@@ -68,6 +68,14 @@ class HazardDamageSystem:
         #: Pairs whose contact landed this tick; their cooldown starts once the
         #: tick is resolved.
 
+    def save_state(self) -> object:
+        """Partner-side snapshot hook for rollback."""
+        return self._pair_cooldown.save_state()
+
+    def load_state(self, state: object) -> None:
+        """Partner-side restore hook for rollback."""
+        self._pair_cooldown.load_state(state)
+
     @property
     def _cooldowns(self) -> dict[tuple[int, str], int]:
         """The shared policy's waits, exposed under the historical name."""

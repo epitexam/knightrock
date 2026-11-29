@@ -515,13 +515,16 @@ class ContactSystem:
         self, box: OffensiveBox, target: Combatant, zone_index: int, zone_mult: float
     ) -> None:
         """Melee hit: shared resolver, per-zone damage, global hit-stop."""
-        result = HitResolver.resolve(
+        # Decide and apply as two explicit stages: a caller that needs the
+        # outcome before the world reacts reads `DamageOutcome` directly.
+        outcome = HitResolver.decide(
             attacker=box.attacker,
             target=target,
             hit=box.hit,
             charge_multiplier=box.charge_mult,
             zone_mult=zone_mult,
         )
+        result = HitResolver.apply(outcome)
         if result.evaded:
             self._record_perfect_dodge(target)
         if not (result.applied or result.guarded):

@@ -237,6 +237,10 @@ class Level:
         self.hazard_system = HazardSystem(self.groups)
         self.contact_damage_system = ContactDamageSystem(contact_system=self.contact_system)
         self.hazard_damage_system = HazardDamageSystem(contact_system=self.contact_system)
+        # Both producers own state that survives a tick: capture it with the
+        # level snapshot so a rewind replays the same damage decisions.
+        self.register_snapshot_provider("contact_cooldowns", self.contact_damage_system)
+        self.register_snapshot_provider("hazard_cooldowns", self.hazard_damage_system)
         self.respawn_system = PlayerRespawnSystem(self.player, level_data)
         self.progression_system = ProgressionSystem(self.groups.exit_sprites)
         self.camera_system = CameraSystem(self.camera)

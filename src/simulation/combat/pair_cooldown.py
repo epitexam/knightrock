@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import cast
 
 type Pair = tuple[int, str]
 
@@ -47,3 +48,12 @@ class PairCooldown:
         """Drop pairs whose producer is no longer in the world."""
         for pair in [pair for pair in self.cooldowns if not keep(pair[0])]:
             del self.cooldowns[pair]
+
+    def save_state(self) -> tuple[tuple[Pair, int], ...]:
+        """Snapshot the waits so a rewind cannot replay a different cooldown."""
+        return tuple(self.cooldowns.items())
+
+    def load_state(self, state: object) -> None:
+        """Restore a snapshot captured by :meth:`save_state`."""
+        self.cooldowns = dict(cast("tuple[tuple[Pair, int], ...]", state))
+        self.armed = set()

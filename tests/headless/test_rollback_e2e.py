@@ -267,3 +267,29 @@ def _programmatic_levels_for_scene_tests(monkeypatch) -> None:
     from tests.headless.conftest import make_programmatic_level_data
 
     monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())
+
+
+def test_rollback_restores_contact_and_hazard_cooldowns(build_level) -> None:
+    """A rewind must replay the same damage gates, not just the same positions."""
+    level = build_level()
+    level.rollback_enabled = True
+    level.rollback = type(level.rollback)(capacity=64)
+
+    contact = level.contact_damage_system._pair_cooldown  # noqa: SLF001 - under test
+    hazard = level.hazard_damage_system._pair_cooldown  # noqa: SLF001
+    contact.record(7, "player")
+    hazard.record(11, "player")
+    contact.commit()
+    hazard.commit()
+    before_contact = dict(contact.cooldowns)
+    before_hazard = dict(hazard.cooldowns)
+
+    snapshot = level.save_state()
+    contact.record(99, "player")
+    contact.commit()
+    hazard.cooldowns.clear()
+
+    level.load_state(snapshot)
+
+    assert contact.cooldowns == before_contact
+    assert hazard.cooldowns == before_hazard
