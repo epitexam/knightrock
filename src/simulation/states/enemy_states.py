@@ -1,8 +1,9 @@
 """State machine states for enemies (AI)."""
 
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import move_id
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
@@ -19,26 +20,22 @@ if TYPE_CHECKING:
     from src.simulation.entities.enemies.enemy import Enemy
 
 
-class EnemyState(str, Enum):
-    """Enemy-facing subset of the canonical state vocabulary.
+class EnemyState(StrEnum):
+    """Enemy-facing subset, with every value taken from the canonical enum."""
 
-    Literals keep ``.value`` typed as ``str`` by mypy; ``test_state_names``
-    checks every one against :class:`~src.shared.state_names.StateName`.
-    """
-
-    IDLE = "idle"
-    PATROL = "patrol"
-    CHASE = "chase"
-    TURN = "turn"
-    ATTACK = "attack"
-    CHARGE = "charge"
-    HURT = "hurt"
-    KNOCKBACK = "knockback"
-    STAGGER = "stagger"
-    DIZZY = "dizzy"
-    DOWNED = "downed"
-    DOOMED = "doomed"
-    LEDGE = "ledge"
+    IDLE = StateName.IDLE.value
+    PATROL = StateName.PATROL.value
+    CHASE = StateName.CHASE.value
+    TURN = StateName.TURN.value
+    ATTACK = StateName.ATTACK.value
+    CHARGE = StateName.CHARGE.value
+    HURT = StateName.HURT.value
+    KNOCKBACK = StateName.KNOCKBACK.value
+    STAGGER = StateName.STAGGER.value
+    DIZZY = StateName.DIZZY.value
+    DOWNED = StateName.DOWNED.value
+    DOOMED = StateName.DOOMED.value
+    LEDGE = StateName.LEDGE.value
 
 
 class EnemyTurnState(TurnState["Enemy"]):

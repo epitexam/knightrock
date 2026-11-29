@@ -88,12 +88,24 @@ def load_gameplay_data(root: str | Path | None = None) -> GameplayData:
     return GameplayData(attack_sets=attack_sets, enemies=enemies, player=player, levels=levels)
 
 
-def shipped_gameplay_data() -> GameplayData:
-    """The gameplay data under :func:`gameplay_data_root`, loaded once.
+_SHIPPED_CACHE: GameplayData | None = None
 
-    For the code that builds a fighter without being handed a bundle -- a
-    ``Player`` or an enemy made outside a level, the tests -- so that what it
-    gets is the files and not a copy of them. ``Game`` loads its own bundle
-    from the same place.
+
+def shipped_gameplay_data() -> GameplayData:
+    """The shipped JSON bundle, cached after its first read.
+
+    A ``Player`` built outside a level (notably in tests) used to re-parse all
+    four JSON files for every construction. The bundle is immutable in
+    practice; :func:`clear_shipped_cache` is the explicit invalidation point
+    for a caller that swapped the files at runtime (tests of the loader).
     """
-    return load_gameplay_data()
+    global _SHIPPED_CACHE  # noqa: PLW0603 - one explicit process-wide cache
+    if _SHIPPED_CACHE is None:
+        _SHIPPED_CACHE = load_gameplay_data()
+    return _SHIPPED_CACHE
+
+
+def clear_shipped_cache() -> None:
+    """Forget the cached bundle (for loaders that changed the files on disk)."""
+    global _SHIPPED_CACHE  # noqa: PLW0603
+    _SHIPPED_CACHE = None

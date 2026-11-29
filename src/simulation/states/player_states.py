@@ -1,6 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import PhaseState
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.settings import Locomotion, Physics
@@ -70,8 +71,8 @@ def player_ground_return(entity: Player) -> str:
     if entity.on_surface["floor"]:
         if entity.left_held or entity.right_held:
             return resolve_locomotion_state(entity)
-        return "idle"
-    return "fall"
+        return StateName.IDLE
+    return StateName.FALL
 
 
 class PlayerBaseState(State["Player"]):
@@ -97,9 +98,9 @@ class PlayerIdleState(PlayerBaseState):
         """Update the current state."""
         self.entity.handle_jump()
         if self.entity.velocity.y < 0:
-            return "jump"
+            return StateName.JUMP
         if not self.entity.on_surface["floor"]:
-            return "fall"
+            return StateName.FALL
         if self.entity.left_held or self.entity.right_held:
             return resolve_locomotion_state(self.entity)
         return None
@@ -113,14 +114,14 @@ class PlayerGroundLocomotionState(PlayerBaseState):
         self.entity.apply_horizontal_movement(delta_time)
         self.entity.handle_jump()
         if self.entity.velocity.y < 0:
-            return "jump"
+            return StateName.JUMP
         if not self.entity.on_surface["floor"]:
-            return "fall"
+            return StateName.FALL
         if (
             not (self.entity.left_held or self.entity.right_held)
             and abs(self.entity.velocity.x) < Locomotion.RUN_STOP_SPEED_PX_S
         ):
-            return "idle"
+            return StateName.IDLE
         return resolve_locomotion_state(self.entity)
 
 
@@ -167,12 +168,12 @@ class PlayerTurnState(TurnState["Player"]):
         """A jump leaves the hold for the air states."""
         self.entity.handle_jump()
         if self.entity.velocity.y < 0:
-            return "jump"
+            return StateName.JUMP
         return None
 
     def _lost_the_ground(self) -> str:
         """Walked off an edge mid-pivot."""
-        return "fall"
+        return StateName.FALL
 
 
 class PlayerJumpState(PlayerBaseState):
@@ -183,9 +184,9 @@ class PlayerJumpState(PlayerBaseState):
         self.entity.handle_jump()
         self.entity.apply_horizontal_movement(delta_time)
         if self.entity.velocity.y >= 0:
-            return "fall"
+            return StateName.FALL
         if self.entity.is_wall_sliding():
-            return "wall_slide"
+            return StateName.WALL_SLIDE
         return None
 
 
@@ -197,9 +198,9 @@ class PlayerFallState(PlayerBaseState):
         self.entity.handle_jump()
         self.entity.apply_horizontal_movement(delta_time)
         if self.entity.velocity.y < 0:
-            return "jump"
+            return StateName.JUMP
         if self.entity.is_wall_sliding():
-            return "wall_slide"
+            return StateName.WALL_SLIDE
         return self.ground_return()
 
 
@@ -210,12 +211,12 @@ class PlayerWallSlideState(PlayerBaseState):
         """Update the current state."""
         self.entity.handle_jump()
         if self.entity.velocity.y < 0:
-            return "jump"
+            return StateName.JUMP
         self.entity.apply_horizontal_movement(delta_time)
         if self.entity.on_surface["floor"]:
-            return "idle"
+            return StateName.IDLE
         if not self.entity.is_wall_sliding():
-            return "fall"
+            return StateName.FALL
         return None
 
 
@@ -234,7 +235,7 @@ class PlayerChargeState(PlayerBaseState):
 
         if not self.entity.combat.charging.is_charging:
             if self.entity.combat.is_attacking:
-                return "attack"
+                return StateName.ATTACK
             return self.ground_return()
         return None
 
@@ -317,7 +318,7 @@ class PlayerAttackState(PlayerBaseState):
         state's.
         """
         if self._jump_cancel():
-            return "jump"
+            return StateName.JUMP
         started = self.entity.combat.attacks_started
         if started != self._started:
             self._started = started
@@ -355,7 +356,7 @@ class PlayerGuardState(PlayerBaseState):
     def update(self, delta_time: float) -> str | None:
         self.entity.handle_jump()
         if self.entity.velocity.y < 0:
-            return "jump"
+            return StateName.JUMP
         saved_axis = self.entity.move_axis
         self.entity.move_axis = saved_axis * GUARD_MOVE_MULT
         self.entity.apply_horizontal_movement(delta_time)
@@ -398,7 +399,7 @@ class PlayerPromptState(PlayerBaseState):
         if self.entity.prompt.active:
             return None
         if self.entity.combat.is_attacking:
-            return "attack"
+            return StateName.ATTACK
         return self.ground_return()
 
 
@@ -425,7 +426,7 @@ class PlayerHurtState(HurtState["Player"]):
     def _hurt_exit(self) -> str | None:
         """Transition to stagger if pending, otherwise to the ground state."""
         if self.entity.stagger_timer > 0:
-            return "stagger"
+            return StateName.STAGGER
         return player_ground_return(self.entity)
 
 
@@ -447,7 +448,7 @@ class PlayerKnockbackState(KnockbackState["Player"]):
     def _knockback_exit(self) -> str:
         """Recover through hurt if still hurt, otherwise to the ground state."""
         if self.entity.combat.is_hurt:
-            return "hurt"
+            return StateName.HURT
         return player_ground_return(self.entity)
 
 
@@ -577,32 +578,31 @@ class PlayerDizzyState(State["Player"]):
         return None
 
 
-class PlayerState(str, Enum):
-    """Player-facing subset of the canonical state vocabulary.
+class PlayerState(StrEnum):
+    """Player-facing subset, its values taken from the canonical vocabulary.
 
-    Values are literals because mypy types ``.value`` as ``str`` only for
-    literal enum values. ``test_state_names`` checks every one against
-    :class:`~src.shared.state_names.StateName`, so they cannot drift.
+    The members stay a subset because callers iterate them, but no literal is
+    repeated here: ``test_state_names`` pins each value to :class:`StateName`.
     """
 
-    IDLE = "idle"
-    WALK_SLOW = "walk_slow"
-    WALK = "walk"
-    RUN = "run"
-    TURN = "turn"
-    JUMP = "jump"
-    FALL = "fall"
-    WALL_SLIDE = "wall_slide"
-    ATTACK = "attack"
-    GUARD = "guard"
-    HURT = "hurt"
-    DASH = "dash"
-    STAGGER = "stagger"
-    CHARGE = "charge"
-    RECHARGE = "recharge"
-    PROMPT = "prompt"
-    KNOCKBACK = "knockback"
-    DIZZY = "dizzy"
+    IDLE = StateName.IDLE.value
+    WALK_SLOW = StateName.WALK_SLOW.value
+    WALK = StateName.WALK.value
+    RUN = StateName.RUN.value
+    TURN = StateName.TURN.value
+    JUMP = StateName.JUMP.value
+    FALL = StateName.FALL.value
+    WALL_SLIDE = StateName.WALL_SLIDE.value
+    ATTACK = StateName.ATTACK.value
+    GUARD = StateName.GUARD.value
+    HURT = StateName.HURT.value
+    DASH = StateName.DASH.value
+    STAGGER = StateName.STAGGER.value
+    CHARGE = StateName.CHARGE.value
+    RECHARGE = StateName.RECHARGE.value
+    PROMPT = StateName.PROMPT.value
+    KNOCKBACK = StateName.KNOCKBACK.value
+    DIZZY = StateName.DIZZY.value
 
 
 def dash_cancel_open(player: Player) -> bool:
