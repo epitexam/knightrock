@@ -7,11 +7,27 @@ from pathlib import Path
 
 from pytmx.util_pygame import load_pygame
 
-from src.shared.paths import resource_path
+from src.shared.paths import confined_resource_path
 from src.simulation.level.level_data import LevelData, LevelDataError
 from src.simulation.level.properties import LevelPropertyError
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_level_path(path: str) -> str:
+    """Resolve a registered level path, confining data-supplied relative paths.
+
+    An absolute path is supplied by programmatic callers (tests, benchmarks and
+    tools build temporary maps in ``tmp_path``); it is already trusted and is
+    left unchanged. A relative path may come from ``levels.json``, so it goes
+    through the symlink-aware trust boundary instead of the permissive
+    resolver. Both forms produce the same string for the shipped levels.
+    """
+    candidate = Path(path)
+    if candidate.is_absolute():
+        return str(candidate.resolve())
+    return confined_resource_path(path)
+
 
 LEVEL_PATHS: dict[int, str] = {
     0: "assets/data/levels/1.tmx",
@@ -76,7 +92,11 @@ class LevelManager:
         Args:
             level_id: Numeric identifier for the level.
             path: File system path to the .tmx file.
+
+        Raises:
+            ValueError: A relative path escapes the application root.
         """
+        _resolve_level_path(path)  # validate at the trust boundary
         self.level_paths[level_id] = path
 
     def invalidate(self) -> None:
@@ -106,7 +126,7 @@ class LevelManager:
         if level_id not in self._cache:
             if level_id not in self.level_paths:
                 raise UnknownLevelError(level_id, sorted(self.level_paths))
-            absolute_path = resource_path(self.level_paths[level_id])
+            absolute_path = _resolve_level_path(self.level_paths[level_id])
             if not Path(absolute_path).exists():
                 raise FileNotFoundError(
                     f"Level file not found: {absolute_path}. "

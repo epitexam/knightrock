@@ -35,6 +35,11 @@ ignore = [
     "UP046",
 ]
 
+[tool.ruff.lint.mccabe]
+# C901 is in the select list; make its threshold explicit instead of relying
+# on the ruff default, which can change between versions.
+max-complexity = 10
+
 [tool.ruff.format]
 quote-style = "double"
 

@@ -8,9 +8,12 @@ combat, rendering or settings.
 uv run pytest
 ```
 
-> **Current baseline:** 3870 tests collected (3867 passed, 3 skipped) · 94 % instruction
-> coverage · 84 % branch coverage · Ruff clean · mypy clean (228 files across
-> `src main.py tools`; `mypy src` alone is 212).[^coverage]
+> **Current baseline:** 3873 tests collected · 94 % instruction coverage ·
+> 84 % branch coverage · Ruff clean · mypy clean (228 files across
+> `src main.py tools`). The passed/skipped split depends on whether the
+> git-ignored `assets/data` and `assets/graphics` are present: a checkout
+> without them runs 3457 tests and skips 416; an assets-present machine ran
+> 3870 and skipped 3 when this baseline was last measured.[^coverage]
 
 Tests run headless through the `SDL_*_DRIVER=dummy` variables, so they need no
 display. Coverage, from:

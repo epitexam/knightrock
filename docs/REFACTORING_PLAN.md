@@ -57,7 +57,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucun code de gameplay modifié.
 
 ### T-002 — Confiner tous les chemins de données externes
-- **Priorité** : haute · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : haute · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : `LevelManager` utilise le résolveur permissif, malgré l'existence d'un résolveur sûr.
 - **Preuves** : `src/shared/paths.py:8-12,15-34` ; `src/simulation/level/level_manager.py:72-80,109` ; `src/simulation/level/world_builder.py:188-189`.
 - **Objectif** : aucune donnée externe ne peut charger un fichier hors racine.
@@ -87,7 +87,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : **toutes les valeurs de gameplay livrées restent identiques** — comparer les dataclasses chargées avant/après.
 
 ### T-004 — Unifier l'écriture atomique des fichiers de données
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE (2026-11-29) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : l'export d'attaques réimplémente une écriture plus faible que le helper existant.
 - **Preuves** : `src/simulation/atomic_json.py:32-55` ; `src/simulation/data/attack_writer.py:176-198`.
 - **Objectif** : un seul protocole d'écriture avec fsync, backup et nettoyage.
@@ -181,7 +181,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 - **Préservation** : aucun gameplay.
 
 ### T-010 — Alignement des outils locaux et CI
-- **Priorité** : moyenne · **Statut initial** : TODO · **Complexité** : faible · **Classification** : IN_SCOPE
+- **Priorité** : moyenne · **Statut initial** : TODO · **Statut** : DONE partiel (2026-11-29 : `C901` seuil 10 et hook import-linter ajoutés ; la documentation des gates reste à corriger) · **Complexité** : faible · **Classification** : IN_SCOPE
 - **Problème constaté** : pre-commit ≠ CI ≠ documentation ; `C901` sans seuil.
 - **Preuves** : `.pre-commit-config.yaml:10-24` ; `docs/guides/testing.md:27-45` ; `.github/workflows/build.yml:47-48` ; `pyproject.toml:28`.
 - **Objectif** : mêmes gates localement et en CI.
@@ -692,4 +692,8 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
-| T-001…T-039 | TODO | — | — | — | Aucune tâche exécutée pendant l'audit |
+| T-002 | DONE | 2026-11-29 | `src/simulation/level/level_manager.py`, `tests/unit/test_path_confinement.py` | 3457 passés / 416 skippés (normal et `DEBUG=1`) | Les chemins absolus programmatiques restent autorisés ; les relatifs sont confinés |
+| T-004 | DONE | 2026-11-29 | `src/simulation/atomic_json.py`, `src/simulation/data/attack_writer.py`, `tests/unit/test_attack_authoring.py` | idem | Format d'export identique, backup ajouté, aucun `.tmp` résiduel |
+| T-010 | DONE partiel | 2026-11-29 | `pyproject.toml`, `.pre-commit-config.yaml` | idem | Seuil `mccabe` 10 et hook import-linter ; doc des gates à corriger |
+| T-009 | TODO | — | `README.md`, `docs/guides/testing.md` mis à jour pour le nombre de tests | idem | Alignement de couverture/gate non traité |
+| Toutes les autres | TODO | — | — | — | Aucune tâche exécutée pendant l'audit |
