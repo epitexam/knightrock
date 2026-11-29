@@ -692,6 +692,7 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 
 | Tâche | Statut | Date | Fichiers modifiés | Tests | Notes |
 |---|---|---|---|---|---|
+| T-027 / T-028 / T-034 | DONE partiel / DONE / DONE | 2026-11-29 | `fblits`, cache panneaux partagé, `ScenePanelSnapshot` | 3647 passés / 247 skippés | goldens inchangés |
 | T-022 / T-024 / T-031 / T-032 | DONE | 2026-11-29 | `DamageOutcome`, cooldowns snapshots, caches dash/proxy | 3647 passés / 247 skippés | 675 issues et 3 digests inchangés |
 | T-009 / T-018 / T-038 / T-039 | DONE | 2026-11-29 | couverture 92 % gate 90, vocabulaire canonical, cache bundle, smoke CI | 3646 passés / 247 skippés | digests inchangés |
 | Partiels clôturés (T-001/003/005/007/008/010/012/013/016/023/030/037) | DONE | 2026-11-29 | nombreux modules | 3646 passés / 247 skippés | 416 → 247 skips ; 3 digests et 675 issues inchangés |

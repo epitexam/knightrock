@@ -24,6 +24,7 @@ from src.presentation.ui.metrics import (
     Metrics,
 )
 from src.presentation.ui.pixel import line_step, pixel_frame
+from src.presentation.ui.shared_cache import PanelSurfaceCache
 from src.presentation.ui.styles import (
     SELECTION_BG,
     SELECTION_FLASH,
@@ -112,10 +113,10 @@ class GridView:
         #: ``row_rects`` is: a screen that wants to place something against the
         #: panel would otherwise have to re-derive the layout it just asked for.
         self._last_panel_rect: pygame.Rect | None = None
-        self._panel_cache: pygame.Surface | None = None
-        self._panel_size: tuple[int, ...] = (0, 0)
-        self._strip_cache: pygame.Surface | None = None
-        self._strip_size: tuple[int, int] = (0, 0)
+        self._panel_surface = PanelSurfaceCache(pixel_frame)
+        self._strip_surface = PanelSurfaceCache(
+            lambda width, height, _unit: GridView._selection_strip((width, height))
+        )
         self._text_cache = TextCache(
             self.TEXT_CACHE_LIMIT,
             lambda font, text, color, width: self._fit(font, text, width, color),
@@ -600,6 +601,12 @@ class GridView:
             self._size_cache[key] = width
         return width
 
+    @staticmethod
+    def _selection_strip(size: tuple[int, int]) -> pygame.Surface:
+        strip = pygame.Surface(size, pygame.SRCALPHA)
+        strip.fill((*SELECTION_BG[:3], ROW_BAND_ALPHA))
+        return strip
+
     def _ensure_fonts(self) -> None:
         """The three faces at the settled text scale, rebuilt only when it changes.
 
@@ -620,19 +627,11 @@ class GridView:
 
     def _panel_for(self, size: tuple[int, int], unit: int = 1) -> pygame.Surface:
         """The menus' pixel-art panel, rebuilt only when its size changes."""
-        if self._panel_cache is None or self._panel_size != (*size, unit):
-            self._panel_cache = pixel_frame(size[0], size[1], unit)
-            self._panel_size = (*size, unit)
-        return self._panel_cache
+        return self._panel_surface.get(size[0], size[1], unit)
 
     def _strip_for(self, size: tuple[int, int]) -> pygame.Surface:
         """The focused row's faint band, rebuilt only when resized."""
-        if self._strip_cache is None or self._strip_size != size:
-            strip = pygame.Surface(size, pygame.SRCALPHA)
-            strip.fill((*SELECTION_BG[:3], ROW_BAND_ALPHA))
-            self._strip_cache = strip
-            self._strip_size = size
-        return self._strip_cache
+        return self._strip_surface.get(size[0], size[1], 1)
 
     def _render_cached(
         self, font: pygame.font.Font, text: str, color: tuple[int, int, int], max_width: int

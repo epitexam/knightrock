@@ -42,7 +42,9 @@ class PresentationSprite(pygame.sprite.Sprite):
         with the simulation-side proxy.
         """
         image = self.image
-        self.image = image.convert_alpha() if image.get_flags() & pygame.SRCALPHA else image.convert()
+        self.image = (
+            image.convert_alpha() if image.get_flags() & pygame.SRCALPHA else image.convert()
+        )
 
     @property
     def rect(self) -> pygame.FRect:

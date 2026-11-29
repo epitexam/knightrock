@@ -9,6 +9,7 @@ from src.presentation.ui.menu_model import MenuItem, MenuModel
 from src.presentation.ui.metrics import Metrics
 from src.presentation.ui.pixel import line_step, pixel_frame
 from src.presentation.ui.scale import FONT_CACHE_ENTRIES, checked_ui_scale
+from src.presentation.ui.shared_cache import PanelSurfaceCache
 from src.presentation.ui.styles import (
     GOLD,
     PANEL_BORDER,
@@ -100,8 +101,7 @@ class MenuView:
         self._scale = self._metrics.scale
         self._item_rects: list[pygame.Rect] = []
         self._fonts: dict[tuple[int, int, int], tuple[pygame.font.Font, ...]] = {}
-        self._panel_cache: pygame.Surface | None = None
-        self._panel_cache_size: tuple[int, ...] = (0, 0)
+        self._panel_surface = PanelSurfaceCache(pixel_frame)
         self._surface_size: tuple[int, int] = (0, 0)
         # The scroll rail's geometry from the last draw, or None when
         # the list fit and nothing scrolls. Kept rather than painted
@@ -779,11 +779,7 @@ class MenuView:
         thick as a stroke of a letter: corners cut by one unit, a dark outline,
         and a light rim just inside it. Reused until the size changes.
         """
-        key = (width, height, unit)
-        if self._panel_cache is None or self._panel_cache_size != key:
-            self._panel_cache = pixel_frame(width, height, unit)
-            self._panel_cache_size = key
-        return self._panel_cache
+        return self._panel_surface.get(width, height, unit)
 
     @staticmethod
     def _valid_scale(scale: float) -> float:
@@ -792,8 +788,7 @@ class MenuView:
     def reset_cache(self) -> None:
         """Drop the cached fonts and surfaces (display changed)."""
         self._fonts.clear()
-        self._panel_cache = None
-        self._panel_cache_size = (0, 0)
+        self._panel_surface.clear()
         self._text_cache.clear()
         self._text_cache_key = None
         # The rects from the last draw describe rows that are gone: a click
