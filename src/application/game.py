@@ -10,6 +10,7 @@ from src.application.coordination.display import DisplayCoordinator
 from src.application.coordination.input import InputCoordinator
 from src.application.coordination.loop import LoopCoordinator
 from src.application.coordination.settings import SettingsCoordinator
+from src.application.error_report import ErrorReport
 from src.application.fatal_screen import show_fatal_error
 from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.application.runtime_config import RuntimeConfig
@@ -709,8 +710,9 @@ class Game:
 
     def _paint_fatal_error(self, error: Exception) -> None:
         """Put the failure on screen, on whichever surface is still alive."""
-        # An exception with an empty str() would otherwise paint a blank panel.
-        message = f"{type(error).__name__}: {error}".strip(": ")
+        # The shared report is the source of the summary, so the static panel,
+        # the scene and the standalone window always name the same error.
+        message = ErrorReport.from_exception(error).summary
         if self.presentation is not None:
             target = self.presentation.surface
             self._paint_error_panel(target, message)

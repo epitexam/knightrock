@@ -17,11 +17,12 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from src.application.error_report import ErrorReport
 from src.application.scene import Scene
 from src.platform.input.event_router import RoutedInput
 from src.presentation.ui.fonts import menu_font, menu_font_size
 from src.presentation.ui.menu_model import MenuAction, MenuItem, MenuModel
-from src.presentation.ui.menu_view import DESIGN_ITEM, DESIGN_TITLE, MenuView
+from src.presentation.ui.menu_view import DESIGN_ITEM, DESIGN_SMALL, DESIGN_TITLE, MenuView
 from src.presentation.ui.pixel import line_step
 from src.presentation.ui.styles import PANEL_BG, TEXT_CRIT, TEXT_MUTED
 from src.presentation.ui.text import t
@@ -52,16 +53,21 @@ class FatalErrorScene(Scene):
         grace: float = 0.0,
     ) -> None:
         super().__init__(game)
-        self.text = text.expandtabs(4)
+        self.report = ErrorReport.from_text(text)
+        self.text = self.report.traceback.expandtabs(4)
+        self.notice = ""
         self._on_quit = on_quit
         self._on_menu = on_menu
         # The key that caused the crash may still be repeating when the screen
         # opens. Ignore a brief moment of input so it cannot press "quit" for us.
         self._grace = grace
+        # The safe choices come first and the destructive one last: a stray
+        # Enter during the grace period must never close the game.
         self.model = MenuModel(
             (
-                MenuItem("quit", t("row.quit_game")),
+                MenuItem("copy", t("row.copy_report")),
                 MenuItem("menu", t("row.back_to_main_menu")),
+                MenuItem("quit", t("row.quit_game")),
             )
         )
         self.view: MenuView = MenuView(game.ui_scale)
@@ -119,11 +125,17 @@ class FatalErrorScene(Scene):
         action, _ = self.model.handle_routed(
             routed.action, routed.position, self.view.item_rects, routed.variant
         )
-        if action == "quit":
+        if action == "copy":
+            self.notice = self.copy_report()
+        elif action == "quit":
             self._on_quit()
         elif action == "menu":
             self._on_menu()
         return action
+
+    def copy_report(self) -> str:
+        """Copy the error report; overridable by tests to avoid real clipboard I/O."""
+        return self.report.copy()
 
     def _scroll_by(self, routed: RoutedInput) -> str:
         step = line_step(self._font())
@@ -162,6 +174,13 @@ class FatalErrorScene(Scene):
         title = title_font.render(t("title.fatal_error"), False, TEXT_CRIT)
         surface.blit(title, (box.x + margin, box.y + margin))
         title_bottom = box.y + margin + title.get_height()
+        small = menu_font(menu_font_size(DESIGN_SMALL, self.game.ui_scale))
+        for index, line in enumerate((self.report.summary, *self.report.hints, self.notice)):
+            if not line:
+                continue
+            rendered = small.render(line, False, TEXT_MUTED if index else TEXT_CRIT)
+            surface.blit(rendered, (box.x + margin, title_bottom + index * small.get_linesize()))
+        title_bottom += (2 + (1 if self.notice else 0)) * small.get_linesize()
 
         # The action rows sit inside the box, not at the bottom of the window.
         buttons_top = box.bottom - max(margin + 60, round(surface.get_height() * 0.16))

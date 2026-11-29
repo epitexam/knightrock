@@ -13,16 +13,15 @@ the decision to rebuild the game.
 from __future__ import annotations
 
 import contextlib
-import tempfile
+import tempfile  # noqa: F401 - patch point for the copy-to-file test
 import time
-import traceback
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Literal
 
 import pygame
 import pygame.scrap
 
+from src.application.error_report import ErrorReport
 from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.presentation.display.detection import topology
 from src.presentation.display.monitors import centre_on, fit_size, opening_size
@@ -262,23 +261,7 @@ def _handle_event(
 
 def _copy_error(text: str) -> str:
     """Put the whole traceback on the clipboard and save it as a file."""
-    path = Path(tempfile.gettempdir()) / ERROR_FILE
-    try:
-        path.write_text(text, encoding="utf-8")
-    except OSError:
-        return "Could not save the error to a file"
-    try:
-        put_text = getattr(pygame.scrap, "put_text", None)
-        if put_text is not None:
-            # pygame-ce 2.2+: one call, no explicit scrap init.
-            put_text(text)
-        else:
-            if not pygame.scrap.get_init():
-                pygame.scrap.init()
-            pygame.scrap.put(pygame.SCRAP_TEXT, text.encode("utf-8"))
-    except AttributeError, pygame.error, TypeError:
-        return f"Error saved to {path}"
-    return f"Copied to clipboard · saved to {path}"
+    return ErrorReport.from_text(text).copy(tempfile.gettempdir())
 
 
 def _button(
@@ -364,8 +347,9 @@ def show_fatal_error(error: Exception, clock: FrameClock | None = None) -> Choic
     """
     if not pygame.font.get_init():
         pygame.font.init()
-    text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
-    summary = _summary(text)
+    report = ErrorReport.from_exception(error)
+    text = report.traceback
+    summary = report.summary
     size, position = _window_geometry()
     surface = pygame.display.set_mode(size, pygame.RESIZABLE)
     _place_window(position)

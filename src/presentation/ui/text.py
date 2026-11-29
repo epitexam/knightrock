@@ -51,6 +51,7 @@ ENGLISH: dict[str, str] = {
     "row.quit_no": "No, go back",
     "row.quit_game": "Quit the game",
     "row.back_to_main_menu": "Back to main menu",
+    "row.copy_report": "Copy error report",
     "row.quit_yes": "Yes, quit",
     # -- the Video screen
     "section.window": "WINDOW",
