@@ -9,10 +9,10 @@ uv run pytest
 ```
 
 > **Current baseline:** 3906 tests collected · 92 % instruction coverage ·
-> 84 % branch coverage · Ruff clean · mypy clean (243 files across
-> `src main.py tools`). The passed/skipped split depends on whether the
+> 84 % branch coverage · Ruff clean (491 files) · mypy clean (258 files
+> across `src main.py tools`). The passed/skipped split depends on whether the
 > git-ignored `assets/data` and `assets/graphics` are present: a checkout
-> without them runs 3490 tests and skips 247; with the git-ignored assets
+> without them runs 3884 tests and skips 22; with the git-ignored assets
 > present this checkout runs 3905 and skips 1. Synthetic PNG fixtures are
 > generated in `tmp_path` and never committed.[^coverage]
 
@@ -25,7 +25,8 @@ uv run pytest --cov=src --cov-branch --cov-report=term-missing
 ```
 
 Branch coverage is measured but **not gated**: CI compares the instruction
-percentage against 80 % and nothing else. There is no `[tool.coverage]` section,
+percentage against 90 % (`--cov-fail-under=90` in `.github/workflows/build.yml`)
+and nothing else. There is no `[tool.coverage]` section,
 so `--cov-branch` is opt-in per command.
 
 Static analysis — every check below is **blocking in CI**
@@ -38,7 +39,7 @@ uv run mypy src main.py tools                         # types
 ```
 
 `C901` has no standalone CI step — it is enforced because it sits in the ruff
-`select` list consumed by the lint step. Ruff covers all four paths, 442 files.
+`select` list consumed by the lint step. Ruff covers all four paths, 491 files.
 
 `tests/` is **deliberately not type-checked**, which is why the mypy command omits
 it.[^mypy-tests] The suite pins behaviour, not annotations, and test doubles are
@@ -68,6 +69,5 @@ numbers in sync when they move.
     that the figures agree with each other, not that they agree with a run.
 
 [^mypy-tests]: Adding `tests/` to the mypy gate means first paying down the
-    intentionally loose test doubles. At the time of writing `uv run mypy tests`
-    reports **1733 errors in 152 files**; re-measure rather than trusting that
-    number, as it grows with every new test module.
+    intentionally loose test doubles; re-measure `uv run mypy tests` rather than
+    trusting any number quoted here, as it grows with every new test module.

@@ -32,8 +32,10 @@ def _headless_display() -> None:
     pygame.display.set_mode((320, 240))
 
 
-@pytest.fixture(scope="module")
-def level_data():
+@pytest.fixture
+def level_data(synthetic_assets):
+    # Function-scoped: the synthetic root is patched per test, and a module
+    # cache would read the git-ignored TMX before the patch is installed.
     return LevelManager(LEVEL_PATHS).get(0)
 
 

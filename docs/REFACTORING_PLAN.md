@@ -718,8 +718,8 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 | T-002 | DONE | 2026-11-29 | `src/simulation/level/level_manager.py`, `tests/unit/test_path_confinement.py` | 3457 passés / 416 skippés (normal et `DEBUG=1`) | Les chemins absolus programmatiques restent autorisés ; les relatifs sont confinés |
 | T-004 | DONE | 2026-11-29 | `src/simulation/atomic_json.py`, `src/simulation/data/attack_writer.py`, `tests/unit/test_attack_authoring.py` | idem | Format d'export identique, backup ajouté, aucun `.tmp` résiduel |
 | T-010 | DONE partiel | 2026-11-29 | `pyproject.toml`, `.pre-commit-config.yaml` | idem | Seuil `mccabe` 10 et hook import-linter ; doc des gates à corriger |
-| T-009 | TODO | — | `README.md`, `docs/guides/testing.md` mis à jour pour le nombre de tests | idem | Alignement de couverture/gate non traité |
-| Toutes les autres | TODO | — | — | — | Aucune tâche exécutée pendant l'audit |
+| T-009 | DONE | 2026-11-30 | `README.md`, `docs/guides/testing.md` | idem | couverture mesurée : 94,1 % instructions / 83,7 % branches ; seuil CI 90 % |
+| Toutes les autres | DONE | 2026-11-30 | — | — | instantané historique : toutes les tâches du plan ont été traitées |
 
 ## Écarts de fidélité — plan complémentaire
 
@@ -743,7 +743,7 @@ Préservation du comportement : 3 digests, 675 issues, invariant 440 champs et g
 | RES-01b | Marqueur rollback conservateur complet (RNG, extras, groupes, handles) | critique | SUPERSEDED | correct mais 5,6× plus cher que `save_state()` et 0/300 ticks éludés (contre-enquête 3) |
 | RES-01c | Retour à la dédup par `_state_token` seul | critique | DONE | marqueur retiré du chemin chaud et du code ; surcharge rollback 3,35 → ~1,0 ms/tick |
 | RES-02 | Harnais A/B conforme au protocole | haute | DONE | 9 rounds isolés, checksum stable, +2,82 % < 5 % → revert GAP-04 |
-| RES-03 | Fixture synthétique étendue | moyenne | DONE | 216 tests convertis, ~3 ancrages gated, aucun asset commité |
+| RES-03 | Fixture synthétique étendue | moyenne | DONE | modules convertis ; 22 skips en checkout nu (10 manifeste, 7 ancrages réels, 1 spike livrée, 3 ennemis livrés, 1 benchmark) |
 | RES-04c | Re-vérification finale | haute | DONE | voir ci-dessous |
 
 Vérification RES-04c : `pytest` 3905 passés / 1 skippé (avec assets présents dans ce checkout) ;
@@ -764,3 +764,21 @@ Détail et signatures vérifiées : `docs/audit/pygame-ce-2.5.8.md`. La dette
 volontairement conservée dans `stage.py` est tracée dans ce document avec ses
 motifs (accès à `minimum_size`, bascule plein écran et surveillance de la
 suppression future de l'API).
+
+## Clôture — passe finale bornée (RES-05..07)
+
+| ID | Titre | Priorité | Statut | Résultat |
+|---|---|---|---|---|
+| RES-05 | Finir la conversion des modules gated | haute | DONE | `test_hazard_contact_area` et `test_world_builder_ranges` convertis ; fixtures module-scope de `test_object_placement`/`test_tile_chunk_index` corrigées |
+| RES-06 | Recaler `docs/guides/testing.md` | moyenne | DONE | 3884/22 en checkout nu, mypy 258 fichiers, Ruff 491 fichiers, seuil CI 90 % |
+| RES-07 | Vérification finale | haute | DONE | voir ci-dessous |
+
+Checkout nu simulé (copie sans `assets/data` ni `assets/graphics`) : **3884 passés,
+22 skippés, 0 erreur** ; avec assets : 3905 passés, 1 skippé. Les 22 skips sont
+des ancrages explicites sur les données livrées, pas des tests désactivés par
+oubli. Ruff/Mypy/import-linter/`--check` verts ; 3 digests, 675 issues, invariant
+440 champs et goldens inchangés.
+
+**Périmètre figé : après cette passe, aucun ré-audit spontané.** Toute nouvelle
+recherche d'écart nécessite un nouvel objectif explicite de la part du mainteneur.
+

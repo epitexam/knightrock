@@ -9,6 +9,7 @@ C2 made the first contact land on its tick.
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pygame
@@ -23,10 +24,11 @@ from src.simulation.level.systems.contact_system import ContactSystem, Offensive
 from src.simulation.level.systems.hazard_damage import HazardDamageSystem
 from src.simulation.level.world_builder import _build_static_hazard
 from src.simulation.sprite_groups import SpriteGroups
-from tests.conftest import requires_assets
 from tests.fakes import BodyStub
 
 TILE = 64
+#: Captured at import, before the synthetic fixture repatches ``PROJECT_ROOT``.
+REAL_ROOT = PROJECT_ROOT
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -64,7 +66,7 @@ def _hurt(body: BodyStub, hazard: SpanHazard) -> bool:
 # -- what the art covers -------------------------------------------------------
 
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 
 def test_the_art_bounds_are_the_opaque_part_of_the_frame() -> None:
@@ -153,8 +155,21 @@ def test_a_round_box_is_judged_on_its_shape_and_not_its_rectangle() -> None:
 # -- the shipped art --------------------------------------------------------------
 
 
+@pytest.fixture
+def _shipped_assets(monkeypatch: pytest.MonkeyPatch, synthetic_assets: Path) -> None:
+    """Undo the module-wide synthetic root for the one shipped-art assertion."""
+    from src.platform.assets import shared_library
+    from src.shared import paths
+
+    monkeypatch.setattr(paths, "PROJECT_ROOT", PROJECT_ROOT)
+    shared_library().clear()
+    yield
+    shared_library().clear()
+
+
+@pytest.mark.usefixtures("_shipped_assets")
 @pytest.mark.skipif(
-    not (PROJECT_ROOT / "assets" / "graphics" / "enemies" / "floor_spikes").is_dir(),
+    not (REAL_ROOT / "assets" / "graphics" / "enemies" / "floor_spikes").is_dir(),
     reason="needs the untracked assets/graphics tree",
 )
 def test_the_shipped_floor_spikes_hurt_through_their_bottom_half_only() -> None:

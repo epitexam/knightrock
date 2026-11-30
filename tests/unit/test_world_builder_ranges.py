@@ -18,7 +18,6 @@ from src.simulation.level.world_builder import (
 )
 from src.simulation.settings import World
 from src.simulation.sprite_groups import SpriteGroups
-from tests.conftest import requires_assets
 
 
 def make_obj(name: str, x: float, y: float, w: float, h: float, **props) -> ObjectData:
@@ -27,7 +26,7 @@ def make_obj(name: str, x: float, y: float, w: float, h: float, **props) -> Obje
     )
 
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 
 def test_rect_path_follows_the_rectangle_centre_line() -> None:
