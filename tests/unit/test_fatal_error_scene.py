@@ -133,8 +133,11 @@ def test_the_opening_key_cannot_quit_immediately(tmp_path: Path) -> None:
     quit_game.assert_not_called(), "the key that crashed the game must not press quit for us"
 
     scene.update(1.0)
+    # The default row is now the safe one: copying the report.
+    copied = Mock(return_value="copied")
+    scene.copy_report = copied  # type: ignore[method-assign]
     scene.handle_routed(RoutedInput(action=InputAction.UI_CONFIRM, device=InputDevice.KEYBOARD))
-    quit_game.assert_called_once_with()
+    quit_game.assert_not_called()
 
 
 def test_a_short_trace_has_no_rail(tmp_path: Path) -> None:
@@ -142,3 +145,30 @@ def test_a_short_trace_has_no_rail(tmp_path: Path) -> None:
 
     assert scene._rail is None
     assert scene._scroll == 0
+
+
+def test_the_copy_row_reports_its_result_without_touching_the_actions(tmp_path) -> None:
+    _game, scene, quit_game, to_menu = _scene(tmp_path, "RuntimeError: boom")
+    copied = Mock(return_value="Copied")
+    scene.copy_report = copied  # type: ignore[method-assign]
+
+    scene.handle_routed(RoutedInput(action=InputAction.UI_CONFIRM, device=InputDevice.KEYBOARD))
+
+    copied.assert_called_once_with()
+    assert scene.notice == "Copied"
+    quit_game.assert_not_called()
+    to_menu.assert_not_called()
+
+
+def test_small_window_keeps_the_actions_inside_the_panel(tmp_path) -> None:
+    game, scene, _, _ = _scene(tmp_path, "RuntimeError: boom")
+    surface = pygame.Surface((640, 360))
+    scene.set_surface(surface)
+
+    scene.draw(surface)
+
+    assert scene._area is not None and scene._area.height > 0
+    band = scene._action_band
+    assert band is not None
+    for rect in scene.view.item_rects:
+        assert band.contains(rect)

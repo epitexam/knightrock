@@ -17,11 +17,12 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from src.application.error_report import ErrorReport
 from src.application.scene import Scene
 from src.platform.input.event_router import RoutedInput
 from src.presentation.ui.fonts import menu_font, menu_font_size
 from src.presentation.ui.menu_model import MenuAction, MenuItem, MenuModel
-from src.presentation.ui.menu_view import DESIGN_ITEM, DESIGN_TITLE, MenuView
+from src.presentation.ui.menu_view import DESIGN_ITEM, DESIGN_SMALL, DESIGN_TITLE, MenuView
 from src.presentation.ui.pixel import line_step
 from src.presentation.ui.styles import PANEL_BG, TEXT_CRIT, TEXT_MUTED
 from src.presentation.ui.text import t
@@ -33,6 +34,42 @@ if TYPE_CHECKING:
 
 #: Gap between the box's edges and its contents, in target pixels.
 GAP = 8
+
+
+def _fit_line(text: str, font: pygame.font.Font, width: int) -> str:
+    """Ellipsize a single header line so it never runs outside the panel."""
+    if font.size(text)[0] <= width:
+        return text
+    while text and font.size(text + "…")[0] > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def _wrap_lines(text: str, font: pygame.font.Font, width: int, limit: int = 2) -> list[str]:
+    """Greedy word wrap, capped at ``limit`` lines with an ellipsis on the last."""
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if font.size(candidate)[0] <= width:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+            current = word
+        else:
+            current = word
+        if len(lines) == limit:
+            break
+    if current and len(lines) < limit:
+        lines.append(current)
+    if len(lines) == limit and len(" ".join(lines)) < len(text):
+        last = lines[-1]
+        while last and font.size(last + "…")[0] > width:
+            last = last[:-1]
+        lines[-1] = last.rstrip() + "…"
+    return lines[:limit] or [""]
 
 
 class FatalErrorScene(Scene):
@@ -52,16 +89,21 @@ class FatalErrorScene(Scene):
         grace: float = 0.0,
     ) -> None:
         super().__init__(game)
-        self.text = text.expandtabs(4)
+        self.report = ErrorReport.from_text(text)
+        self.text = self.report.traceback.expandtabs(4)
+        self.notice = ""
         self._on_quit = on_quit
         self._on_menu = on_menu
         # The key that caused the crash may still be repeating when the screen
         # opens. Ignore a brief moment of input so it cannot press "quit" for us.
         self._grace = grace
+        # The safe choices come first and the destructive one last: a stray
+        # Enter during the grace period must never close the game.
         self.model = MenuModel(
             (
-                MenuItem("quit", t("row.quit_game")),
+                MenuItem("copy", t("row.copy_report")),
                 MenuItem("menu", t("row.back_to_main_menu")),
+                MenuItem("quit", t("row.quit_game")),
             )
         )
         self.view: MenuView = MenuView(game.ui_scale)
@@ -70,6 +112,7 @@ class FatalErrorScene(Scene):
         self._trace_key: tuple[int, int] | None = None
         self._area: pygame.Rect | None = None
         self._rail: pygame.Rect | None = None
+        self._action_band: pygame.Rect | None = None
 
     # ----------------------------------------------------------- scaling
 
@@ -119,11 +162,17 @@ class FatalErrorScene(Scene):
         action, _ = self.model.handle_routed(
             routed.action, routed.position, self.view.item_rects, routed.variant
         )
-        if action == "quit":
+        if action == "copy":
+            self.notice = self.copy_report()
+        elif action == "quit":
             self._on_quit()
         elif action == "menu":
             self._on_menu()
         return action
+
+    def copy_report(self) -> str:
+        """Copy the error report; overridable by tests to avoid real clipboard I/O."""
+        return self.report.copy()
 
     def _scroll_by(self, routed: RoutedInput) -> str:
         step = line_step(self._font())
@@ -158,33 +207,67 @@ class FatalErrorScene(Scene):
         pygame.draw.rect(surface, PANEL_BG, box)
         pygame.draw.rect(surface, TEXT_CRIT, box, width=2)
 
+        # Header: title, one-line summary, one-line hints, optional copy notice.
         title_font = menu_font(menu_font_size(DESIGN_TITLE / 2, self.game.ui_scale))
+        small = menu_font(menu_font_size(DESIGN_SMALL, self.game.ui_scale))
         title = title_font.render(t("title.fatal_error"), False, TEXT_CRIT)
-        surface.blit(title, (box.x + margin, box.y + margin))
-        title_bottom = box.y + margin + title.get_height()
+        x = box.x + margin
+        y = box.y + margin
+        surface.blit(title, (x, y))
+        y += title.get_height() + 2
+        text_width_header = box.width - margin * 2
+        summary_lines = _wrap_lines(self.report.summary, small, text_width_header, 2)
+        hint_lines = _wrap_lines(
+            self.report.hints[0] if self.report.hints else "", small, text_width_header, 2
+        )
+        for text, color in (
+            *((line, TEXT_CRIT) for line in summary_lines),
+            *((line, TEXT_MUTED) for line in hint_lines),
+            *(((self.notice, Colors.gold),) if self.notice else ()),
+        ):
+            surface.blit(small.render(text, False, color), (x, y))
+            y += small.get_linesize()
+        pygame.draw.line(surface, Colors.panel_border, (x, y + 2), (box.right - margin, y + 2))
 
-        # The action rows sit inside the box, not at the bottom of the window.
-        buttons_top = box.bottom - max(margin + 60, round(surface.get_height() * 0.16))
-        for _ in range(3):
-            placed = self.view.layout(
-                surface,
-                "",
-                self.model,
-                top=self.view.design_y(buttons_top, surface),
-                highlight_color=TEXT_CRIT,
+        # Action bar: a full-width band at the bottom; the menu view draws the
+        # three rows inside it and owns the hit rectangles.
+        action_height = max(margin + 120, round(surface.get_height() * 0.30))
+        band = pygame.Rect(box.x + 2, box.bottom - action_height, box.width - 4, action_height - 2)
+        self._action_band = band
+        pygame.draw.rect(surface, (24, 26, 32), band)
+        pygame.draw.line(surface, Colors.panel_border, (band.x, band.y), (band.right, band.y))
+        # Three equal columns fill the band; the selected one is gold. The hit
+        # rects are published through the view so pointer routing stays exact.
+        font = menu_font(menu_font_size(DESIGN_ITEM, self.game.ui_scale))
+        pad, gap = 8, 6
+        button_h = min(48, band.height - 2 * pad)
+        button_y = band.y + (band.height - button_h) // 2
+        button_w = max(1, (band.width - 2 * pad - 2 * gap) // 3)
+        rects: list[pygame.Rect] = []
+        selected = self.model.current_index
+        for index, item in enumerate(self.model.items):
+            rect = pygame.Rect(
+                band.x + pad + index * (button_w + gap), button_y, button_w, button_h
             )
-            buttons = placed.panel
-            if buttons.bottom <= box.bottom - margin:
-                break
-            buttons_top -= buttons.bottom - (box.bottom - margin)
-        self.view.paint(surface, placed)
+            rects.append(rect)
+            active = index == selected
+            pygame.draw.rect(surface, (48, 40, 16) if active else (30, 32, 38), rect)
+            pygame.draw.rect(surface, Colors.gold if active else Colors.panel_border, rect, 2)
+            label = font.render(item.label, False, Colors.gold if active else TEXT_MUTED)
+            surface.blit(label, label.get_rect(center=rect.center))
+        self.view._item_rects = rects  # noqa: SLF001 - hit rects for routed pointers
 
-        text_width = max(1, box.width - margin * 2 - 6)
+        # The trace gets everything between the labelled header and the band.
+        line = line_step(self._font())
+        label = small.render("TRACEBACK", False, Colors.panel_border)
+        surface.blit(label, (x, y + 2))
+        y += label.get_height() + 2
+        text_width = max(1, box.width - margin * 2 - 12)
         area = pygame.Rect(
-            box.x + margin,
-            title_bottom + GAP,
+            x,
+            y + GAP,
             text_width,
-            max(line_step(self._font()), buttons.top - GAP - title_bottom - GAP),
+            max(line, band.y - GAP - y - GAP),
         )
         self._area = area
         pygame.draw.rect(surface, (28, 14, 18), area)
