@@ -47,7 +47,7 @@ jobs:
       - name: Architecture contracts (import-linter)
         run: uv run lint-imports
       - name: Run tests with coverage
-        run: uv run pytest --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=80
+        run: uv run pytest --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=90
       - name: Run tests with DEBUG enabled
         env:
           DEBUG: "1"
@@ -86,7 +86,8 @@ jobs:
       # final art and TMX files land, say so instead of pretending the check
       # ran; once they do, this becomes a real gate on every packaged build.
       - name: Smoke test executable
-        if: hashFiles('assets/data/levels/1.tmx') != ''
+        # A packaged build must boot and draw a frame even without the
+        # git-ignored art/TMX: the menu path is part of the shipped product.
         shell: bash
         run: |
           python - <<'PY'

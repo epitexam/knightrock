@@ -29,19 +29,54 @@ over the last frames join into a ribbon that fades as it ages.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from collections.abc import Callable
 
 import pygame
 
 from src.presentation.rendering.camera import Camera
-from src.shared.colors import Color
-from src.simulation.combat.combat_component import CombatComponent, NullCombatComponent
-from src.simulation.combat.frame_data import Height, PhaseState
-from src.simulation.combat.shapes import ShapeKind, ShapePose
-from src.simulation.entities.entity import Entity
-from src.simulation.entities.projectile import Projectile
-from src.simulation.states import state_names
+from src.presentation.rendering.strike_look import (  # noqa: F401 - public re-export
+    _RUSH_TINT_CACHE_MAX,
+    BLADE,
+    BODY,
+    CHARGE_COLORS,
+    CHARGED,
+    CHARGED_BODY,
+    CHARGED_FULL,
+    DASH_LINGER,
+    DEATH,
+    ENEMY,
+    ENEMY_BLADE,
+    ENEMY_RING,
+    ENEMY_UNBLOCKABLE,
+    HEAVY_BLADE,
+    IMPACT_TTL,
+    NAMED_LOOKS,
+    RUSH_COLOR,
+    RUSH_FADE,
+    RUSH_RING_TTL,
+    RUSH_TINT,
+    SHOT_COLORS,
+    SHOT_TTL,
+    SPEED_LINE_COLOR,
+    SPEED_LINE_ROWS,
+    THROW,
+    WARN_COLOR,
+    WARN_FRAMES,
+    WARN_UNBLOCKABLE,
+    Look,
+    _enemy_look,
+    look_for,
+)
+from src.presentation.rendering.strike_sampling import StrikeSampler
+from src.presentation.rendering.strike_state import (
+    _Charge,
+    _Dash,
+    _Impact,
+    _segment,
+    _Shot,
+    _Trail,
+    _Warning,
+)
 
 #: A sample is taken only if the tip moved at least this far (world px).
 MIN_STEP = 1.0
@@ -52,469 +87,7 @@ Point = tuple[float, float]
 Screen = Callable[[Point], Point]
 
 
-@dataclass(frozen=True)
-class Look:
-    """How one family of strike is drawn."""
-
-    core: Color
-    """The body of the swath."""
-    edge: Color
-    """Its leading edge, and the blade or the tip."""
-    ttl: float
-    """How long a sample stays, in seconds: how long the swath lingers."""
-    alpha: int
-    """Opacity of the newest part of the swath."""
-    rim: int
-    """Width of the leading edge, in screen px."""
-    live: str
-    """What marks the live shape: ``"blade"`` a bright edge along it, ``"limb"`` a
-    short streak and a tip, ``"ring"`` a widening shock."""
-    glow: int = 0
-    """A soft halo this wide around the edge, in screen px."""
-    samples: int = 10
-    """How many samples the swath keeps: more is a longer wake."""
-    impact: str = "cut"
-    """What a landed blow leaves at the tip: ``"cut"`` a sharp slash mark,
-    ``"burst"`` a shock of lines, ``"flash"`` a cut with a white flash."""
-
-
-BLADE = Look((180, 220, 255), (250, 252, 255), 0.09, 150, 2, "blade")
-HEAVY_BLADE = Look((165, 205, 255), (255, 255, 255), 0.14, 175, 3, "blade", glow=4)
-CHARGED = Look(
-    (255, 205, 110), (255, 248, 215), 0.18, 185, 3, "blade", glow=6, samples=12, impact="flash"
-)
-CHARGED_FULL = Look(
-    (255, 236, 170), (255, 255, 255), 0.26, 215, 4, "blade", glow=10, samples=16, impact="flash"
-)
-DEATH = Look((70, 0, 18), (255, 50, 70), 0.32, 220, 3, "blade", glow=8, samples=16, impact="flash")
-BODY = Look((255, 170, 90), (255, 235, 200), 0.10, 150, 3, "limb", impact="burst")
-CHARGED_BODY = Look(
-    (255, 140, 50), (255, 235, 190), 0.16, 185, 4, "limb", glow=6, samples=12, impact="burst"
-)
-THROW = Look((255, 225, 190), (255, 255, 255), 0.22, 160, 3, "ring", impact="burst")
-ENEMY = Look((255, 95, 75), (255, 205, 180), 0.10, 160, 2, "limb", impact="burst")
-ENEMY_BLADE = Look((255, 95, 75), (255, 205, 180), 0.10, 160, 2, "blade")
-ENEMY_UNBLOCKABLE = Look(
-    (190, 110, 255), (240, 215, 255), 0.14, 180, 3, "limb", glow=5, impact="burst"
-)
-ENEMY_RING = Look((255, 95, 75), (255, 205, 180), 0.14, 150, 3, "ring", impact="burst")
-
-#: Charge colours: gathering, then full.
-CHARGE_COLORS: dict[str, tuple[Color, Color]] = {
-    "slash": ((150, 210, 255), (255, 225, 130)),
-    "kick": ((255, 170, 90), (255, 225, 150)),
-    "shot": ((110, 230, 255), (220, 255, 255)),
-}
-#: The warning's colours: a guard stops it, nothing does.
-WARN_COLOR: Color = (255, 70, 60)
-WARN_UNBLOCKABLE: Color = (200, 120, 255)
-#: How many frames before the blow the warning shows.
-WARN_FRAMES = 14
-#: The shots' colours: body, core.
-SHOT_COLORS: dict[str, tuple[Color, Color]] = {
-    "bolt": ((100, 215, 255), (240, 255, 255)),
-    "charged_bolt": ((140, 235, 255), (255, 255, 255)),
-    "crescent": ((255, 225, 150), (255, 255, 240)),
-    "glob": ((110, 200, 80), (190, 245, 150)),
-}
-#: How long a shot's trail lingers, in seconds.
-SHOT_TTL = 0.12
-#: How long an impact shows, in seconds.
-IMPACT_TTL = 0.16
-#: Speed lines behind a dashing fighter: their heights on the body (from the
-#: hitbox centre, y down), and their colour.
-SPEED_LINE_ROWS = (-12.0, -4.0, 4.0, 12.0)
-SPEED_LINE_COLOR: Color = (215, 240, 255)
-#: How long the speed lines outlast the dash, fading, in seconds.
-DASH_LINGER = 0.14
-#: The dark step: the ring it throws out, and the world's tint while it lasts.
-RUSH_RING_TTL = 0.45
-RUSH_COLOR: Color = (170, 110, 255)
-RUSH_TINT: tuple[int, int, int, int] = (60, 20, 110, 55)
-#: How long the tint takes to come in and go out, in seconds of the rush.
-RUSH_FADE = 0.2
-
-#: A 0.2s fade at 60fps visits ~12 distinct alphas; 16 leaves headroom without
-#: pinning a full-screen surface per possible alpha (56 of them at 1080p).
-_RUSH_TINT_CACHE_MAX = 16
-
-
-#: The player's moves drawn their own way; the rest follow their shape.
-NAMED_LOOKS: dict[str, Look] = {
-    "death_blow": DEATH,
-    "charged_slash_full": CHARGED_FULL,
-    "crescent_wave": CHARGED_FULL,
-    "charged_slash": CHARGED,
-    "charged_kick": CHARGED_BODY,
-    "stab": HEAVY_BLADE,
-    "slash_high_4": HEAVY_BLADE,
-    "slash_low_4": HEAVY_BLADE,
-}
-
-
-def _enemy_look(shape: ShapePose, unblockable: bool) -> Look:
-    if shape.kind is ShapeKind.CIRCLE:
-        return ENEMY_RING
-    if unblockable:
-        return ENEMY_UNBLOCKABLE
-    return ENEMY_BLADE if shape.kind is ShapeKind.OBB else ENEMY
-
-
-def look_for(enemy: bool, move: str, shape: ShapePose, unblockable: bool) -> Look:
-    """The look of a live strike: who throws it, which move, what shape."""
-    if enemy:
-        return _enemy_look(shape, unblockable)
-    named = NAMED_LOOKS.get(move)
-    if named is not None:
-        return named
-    if shape.kind is ShapeKind.CIRCLE:
-        return THROW
-    return BODY if shape.kind is ShapeKind.CAPSULE else BLADE
-
-
-@dataclass
-class _Sample:
-    inner: Point
-    outer: Point
-    radius: float
-    age: float = 0.0
-
-
-@dataclass
-class _Trail:
-    look: Look
-    strength: float = 1.0
-    """A charged cut's opacity grows with the charge it was thrown at."""
-    samples: list[_Sample] = field(default_factory=list)
-    live: ShapePose | None = None
-    hits: int = 0
-    """Targets the strike had hit when last sampled: a new one is an impact."""
-
-
-@dataclass
-class _Impact:
-    point: Point
-    angle: float
-    kind: str
-    color: Color
-    size: float
-    """1 for a plain blow; a charged one is bigger."""
-    age: float = 0.0
-
-
-@dataclass
-class _Charge:
-    hand: Point
-    ratio: float
-    family: str
-    full_for: float = 0.0
-    """How long the charge has been full: a flash on the first instant."""
-
-
-@dataclass
-class _Dash:
-    back: Point
-    """The middle of the fighter's trailing edge."""
-    direction: float
-    """+1 moving right, -1 moving left."""
-    speed: float
-    age: float = 0.0
-    """Time since the dash was last seen: the lines fade out over ``DASH_LINGER``."""
-
-
-@dataclass
-class _Warning:
-    point: Point
-    facing: float
-    progress: float
-    unblockable: bool
-
-
-@dataclass
-class _Shot:
-    look: str
-    trail: list[tuple[Point, float]] = field(default_factory=list)
-    head: Point = (0.0, 0.0)
-    heading: Point = (1.0, 0.0)
-    size: tuple[float, float] = (8.0, 8.0)
-    live: bool = False
-
-
-def _impact_ttl(impact: _Impact) -> float:
-    return RUSH_RING_TTL if impact.kind == "rush" else IMPACT_TTL
-
-
-def _segment(shape: ShapePose) -> tuple[Point, Point]:
-    """The inner end and the tip of a box's or a capsule's long axis."""
-    half = shape.size[0] / 2.0
-    radians = math.radians(shape.angle)
-    dx, dy = half * math.cos(radians), half * math.sin(radians)
-    x, y = shape.position
-    return (x - dx, y - dy), (x + dx, y + dy)
-
-
-def _charge_family(move: str | None) -> str:
-    if move is None:
-        return "slash"
-    if "kick" in move:
-        return "kick"
-    if "shot" in move:
-        return "shot"
-    return "slash"
-
-
-#: Where a warning sits on the attacker's front, by the height of the blow
-#: (from the hitbox centre, y down).
-_WARN_HEIGHT: dict[Height, float] = {
-    Height.HIGH: -14.0,
-    Height.OVERHEAD: -14.0,
-    Height.MID: 0.0,
-    Height.LOW: 18.0,
-}
-
-
-class StrikeTrails:
-    """The strikes in flight, the charges building, the warnings and the shots."""
-
-    def __init__(self) -> None:
-        self._trails: dict[tuple[int, int, int, int], _Trail] = {}
-        self._charges: dict[int, _Charge] = {}
-        self._warnings: list[_Warning] = []
-        self._shots: dict[int, _Shot] = {}
-        self._impacts: list[_Impact] = []
-        self._dashes: dict[int, _Dash] = {}
-        self._rushing: dict[int, float] = {}
-        """The fighters in a dark step, and how much of it is left (seconds)."""
-        self._rush_tints: dict[tuple[tuple[int, int], int], pygame.Surface] = {}
-        """Rush tints, bounded: a 0.2s fade uses ~12 of the 56 possible alphas."""
-        self._clock = 0.0
-
-    def __len__(self) -> int:
-        return len(self._trails)
-
-    # -- sampling ---------------------------------------------------------------
-
-    @staticmethod
-    def _retain_keys[V](mapping: dict[int, V], live: set[int]) -> None:
-        for key in tuple(mapping):
-            if key not in live:
-                del mapping[key]
-
-    @staticmethod
-    def _retain_values[K, V](mapping: dict[K, V], keep: Callable[[V], bool]) -> None:
-        for key in tuple(mapping):
-            if not keep(mapping[key]):
-                del mapping[key]
-
-    def update(
-        self, fighters: Iterable[Entity], dt: float, shots: Iterable[Projectile] = ()
-    ) -> None:
-        """Age every sample, then sample the fighters and the shots in flight."""
-        self._clock += dt
-        for impact in self._impacts:
-            impact.age += dt
-        self._impacts = [i for i in self._impacts if i.age < _impact_ttl(i)]
-        for trail in self._trails.values():
-            trail.live = None
-            for sample in trail.samples:
-                sample.age += dt
-            trail.samples = [s for s in trail.samples if s.age < trail.look.ttl]
-        self._warnings.clear()
-        for dash in self._dashes.values():
-            dash.age += dt
-        self._retain_values(self._dashes, lambda dash: dash.age < DASH_LINGER)
-        rushing: dict[int, float] = {}
-        charging: set[int] = set()
-        for fighter in fighters:
-            self._sample(fighter)
-            self._sample_dash(fighter, dt)
-            self._sample_rush(fighter, rushing)
-            if self._sample_charge(fighter, dt):
-                charging.add(id(fighter))
-            self._sample_warning(fighter)
-        self._retain_keys(self._charges, charging)
-        self._rushing = rushing
-        self._retain_values(
-            self._trails, lambda trail: bool(trail.samples) or trail.live is not None
-        )
-        self._sample_shots(shots, dt)
-
-    def _sample(self, fighter: Entity) -> None:
-        combat = fighter.combat
-        if isinstance(combat, NullCombatComponent) or fighter.is_dead:
-            return
-        state = combat.state
-        if not state.is_active:
-            self._late_impacts(fighter, combat)
-            return
-        shapes = combat.attack_shapes
-        phase = combat.current_phase
-        if not shapes or phase is None or phase.launches:
-            return
-        enemy = fighter.faction != "player"
-        move = str(state.attack_name or "")
-        for index, shape in enumerate(shapes):
-            key = (id(fighter), int(combat.attacks_started), int(state.phase_index), index)
-            trail = self._trails.get(key)
-            if trail is None:
-                look = look_for(enemy, move, shape, phase.hit.unblockable)
-                charge = float(combat.charge_multiplier)
-                trail = _Trail(look, strength=min(1.0, 0.55 + 0.45 * (charge - 1.0)))
-                if look is not CHARGED:
-                    trail.strength = 1.0
-                self._trails[key] = trail
-            trail.live = shape
-            hits = len(state.targets_hit)
-            if hits > trail.hits:
-                self._impact(trail, shape)
-            trail.hits = hits
-            inner, outer = _segment(shape)
-            radius = shape.size[1] / 2.0
-            if shape.kind is ShapeKind.CIRCLE:
-                inner = outer = shape.position
-                radius = shape.size[0] / 2.0
-            last = trail.samples[-1] if trail.samples else None
-            if (
-                last is not None
-                and math.dist(last.outer, outer) < MIN_STEP
-                and math.dist(last.inner, inner) < MIN_STEP
-                and abs(last.radius - radius) < MIN_STEP
-            ):
-                continue
-            trail.samples.append(_Sample(inner, outer, radius))
-            del trail.samples[: -trail.look.samples]
-
-    def _late_impacts(self, fighter: Entity, combat: CombatComponent) -> None:
-        """A hit counted after the last live frame -- a two-frame jab -- still leaves its mark."""
-        state = combat.state
-        if not state.is_attacking:
-            return
-        hits = len(state.targets_hit)
-        prefix = (id(fighter), int(combat.attacks_started), int(state.phase_index))
-        for key, trail in self._trails.items():
-            if key[:3] != prefix or hits <= trail.hits or not trail.samples:
-                continue
-            last = trail.samples[-1]
-            angle = math.degrees(
-                math.atan2(last.outer[1] - last.inner[1], last.outer[0] - last.inner[0])
-            )
-            self._impact(trail, ShapePose(ShapeKind.CAPSULE, (0.0, 0.0), last.outer, angle))
-            trail.hits = hits
-
-    def _impact(self, trail: _Trail, shape: ShapePose) -> None:
-        """A blow landed: mark it at the tip, the way its family hits."""
-        look = trail.look
-        point = shape.position if shape.kind is ShapeKind.CIRCLE else _segment(shape)[1]
-        size = 1.0
-        if look in (CHARGED, CHARGED_FULL, CHARGED_BODY, DEATH):
-            size = 1.6
-        self._impacts.append(_Impact(point, shape.angle, look.impact, look.edge, size))
-        del self._impacts[:-12]
-
-    def _sample_charge(self, fighter: Entity, dt: float) -> bool:
-        combat = fighter.combat
-        combat = fighter.combat
-        if isinstance(combat, NullCombatComponent):
-            return False
-        charging = combat.charging
-        if charging is None or not charging.is_charging or fighter.is_dead:
-            return False
-        side = 1.0 if fighter.facing_right else -1.0
-        hand = (fighter.hitbox.centerx + 14.0 * side, fighter.hitbox.centery + 6.0)
-        ratio = float(charging.ratio)
-        charge = self._charges.get(id(fighter))
-        if charge is None:
-            charge = _Charge(hand, ratio, _charge_family(charging.attack_name))
-            self._charges[id(fighter)] = charge
-        charge.hand, charge.ratio = hand, ratio
-        charge.full_for = charge.full_for + dt if ratio >= 1.0 else 0.0
-        return True
-
-    def _sample_dash(self, fighter: Entity, dt: float) -> None:
-        if fighter.faction != "player":
-            return
-        machine = fighter.state_machine
-        if machine is None or machine.current_state_name != state_names.DASH:
-            return
-        velocity = fighter.velocity
-        speed = 0.0 if velocity is None else float(velocity.x)
-        if abs(speed) < 1.0:
-            return
-        direction = 1.0 if speed > 0.0 else -1.0
-        back_x = fighter.hitbox.centerx - direction * fighter.hitbox.width / 2.0
-        back = (back_x, fighter.hitbox.centery)
-        record = self._dashes.get(id(fighter))
-        # New only if it was not dashing on the last update: a live dash has
-        # aged by exactly this update's dt when it is sampled again.
-        if record is None or record.age > dt + 1e-9:
-            # A dash begins: the air it leaves claps shut behind it.
-            angle = 0.0 if direction > 0.0 else 180.0
-            self._impacts.append(_Impact(back, angle, "whoosh", SPEED_LINE_COLOR, 1.0))
-        self._dashes[id(fighter)] = _Dash(back, direction, abs(speed))
-
-    def _sample_rush(self, fighter: Entity, rushing: dict[int, float]) -> None:
-        """A dark step: a ring the moment it starts, and the world tinted while it lasts."""
-        left = float(fighter.rush_timer)
-        if left <= 0.0:
-            return
-        if id(fighter) not in self._rushing:
-            center = (fighter.hitbox.centerx, fighter.hitbox.centery)
-            self._impacts.append(_Impact(center, 0.0, "rush", RUSH_COLOR, 1.0))
-        rushing[id(fighter)] = left
-
-    def _sample_warning(self, fighter: Entity) -> None:
-        if fighter.faction == "player" or fighter.is_dead:
-            return
-        combat = fighter.combat
-        if combat is None:
-            return
-        combat = fighter.combat
-        if isinstance(combat, NullCombatComponent):
-            return
-        state = combat.state
-        phase = state.current_phase_def
-        if phase is None or state.sub_state is not PhaseState.STARTUP:
-            return
-        left = phase.startup_frames - state.frame_counter
-        if left > WARN_FRAMES:
-            return
-        side = 1.0 if fighter.facing_right else -1.0
-        y = fighter.hitbox.centery + _WARN_HEIGHT.get(phase.hit.height, 0.0)
-        x = fighter.hitbox.centerx + side * (fighter.hitbox.width / 2.0 + 6.0)
-        self._warnings.append(
-            _Warning((x, y), side, 1.0 - left / WARN_FRAMES, phase.hit.unblockable)
-        )
-
-    def _sample_shots(self, shots: Iterable[Projectile], dt: float) -> None:
-        alive: set[int] = set()
-        for shot in shots:
-            if not shot.active:
-                continue
-            key = id(shot)
-            alive.add(key)
-            record = self._shots.get(key)
-            look = str(shot.config.look)
-            if record is None or record.look != look or not record.live:
-                record = _Shot(look)
-                self._shots[key] = record
-            head = (shot.hitbox.centerx, shot.hitbox.centery)
-            speed = math.hypot(shot.velocity.x, shot.velocity.y) or 1.0
-            record.head = head
-            record.heading = (shot.velocity.x / speed, shot.velocity.y / speed)
-            record.size = tuple(shot.config.size)  # type: ignore[assignment]
-            record.live = True
-            record.trail = [(p, age + dt) for p, age in record.trail if age + dt < SHOT_TTL]
-            record.trail.append((head, 0.0))
-        for key, record in list(self._shots.items()):
-            if key in alive:
-                continue
-            record.live = False
-            record.trail = [(p, age + dt) for p, age in record.trail if age + dt < SHOT_TTL]
-            if not record.trail:
-                del self._shots[key]
-
-    # -- drawing ------------------------------------------------------------------
-
+class StrikeTrails(StrikeSampler):
     def draw(self, surface: pygame.Surface, camera: Camera) -> None:
         """Paint the swaths, the live strikes, the charges, the warnings and the shots."""
         density = camera.density

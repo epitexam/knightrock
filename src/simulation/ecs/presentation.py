@@ -34,6 +34,18 @@ class PresentationSprite(pygame.sprite.Sprite):
         self._image = value
         self.entity.image = value
 
+    def prepare_surface(self) -> None:
+        """Convert this proxy's frame to the current display format.
+
+        The presentation adapter asks for the conversion instead of assigning
+        ``sprite.image`` itself; ownership of the entity's draw surface stays
+        with the simulation-side proxy.
+        """
+        image = self.image
+        self.image = (
+            image.convert_alpha() if image.get_flags() & pygame.SRCALPHA else image.convert()
+        )
+
     @property
     def rect(self) -> pygame.FRect:
         return self.entity.rect

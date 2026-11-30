@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from src.application.runtime_clock import FrameClock
     from src.application.save_game import SaveGame
     from src.application.scene_manager import SceneManager
+    from src.application.scene_navigator import SceneNavigator
     from src.application.settings_store import UserSettings
     from src.platform.input.event_router import EventRouter
     from src.platform.input.input_bindings import InputBindings
@@ -43,6 +44,9 @@ class SceneContext(Protocol):
 
     @property
     def scene_manager(self) -> SceneManager: ...
+
+    @property
+    def navigator(self) -> SceneNavigator: ...
 
     @property
     def presentation(self) -> Presentation | None: ...

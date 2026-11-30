@@ -14,7 +14,6 @@ the surface, the predicates reach for nothing."""
 from __future__ import annotations
 
 import pygame
-import pygame.gfxdraw
 from pygame.math import Vector2
 
 from src.presentation.rendering.camera import Camera
@@ -110,7 +109,7 @@ class VelocityLayer:
         )
         pygame.draw.polygon(self.surface, VELOCITY_OUTLINE, points, width=VELOCITY_OUTLINE_WIDTH)
         pygame.draw.polygon(self.surface, color, points)
-        pygame.gfxdraw.aapolygon(self.surface, points, color)
+        pygame.draw.aalines(self.surface, color, True, points)
 
         pivot = (round(start.x), round(start.y))
         pygame.draw.circle(
@@ -120,7 +119,7 @@ class VelocityLayer:
             VELOCITY_TAIL_RADIUS + VELOCITY_OUTLINE_WIDTH // 2,
         )
         pygame.draw.circle(self.surface, color, pivot, VELOCITY_TAIL_RADIUS)
-        pygame.gfxdraw.aacircle(self.surface, *pivot, VELOCITY_TAIL_RADIUS, color)
+        pygame.draw.aacircle(self.surface, color, pivot, VELOCITY_TAIL_RADIUS, width=1)
 
 
 def arrow_outline(

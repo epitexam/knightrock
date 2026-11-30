@@ -658,8 +658,11 @@ class Renderer:
         return flashes
 
     def _draw_flashes(self, flashes: list[tuple[pygame.Surface, pygame.Rect]]) -> None:
-        for overlay, screen_rect in flashes:
-            self.surface.blit(overlay, screen_rect)
+        if not flashes:
+            return
+        # No special flags in this pass: fblits hands the whole list to the C
+        # layer instead of crossing the Python boundary once per flash.
+        self.surface.fblits(flashes)
 
     def _update_afterimages(
         self, groups: SpriteGroups, dt: float

@@ -4,10 +4,27 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 from typing import cast
 
 logger = logging.getLogger(__name__)
+
+MAX_JSON_BYTES = 4 * 1024 * 1024
+MAX_JSON_DEPTH = 64
+
+
+def _check_depth(value: JsonValue, path: str | Path, depth: int) -> None:
+    """Refuse a pathologically nested document before the readers walk it."""
+    if depth > MAX_JSON_DEPTH:
+        raise GameplayDataError(f"{path}: JSON nesting exceeds {MAX_JSON_DEPTH} levels")
+    if isinstance(value, dict):
+        for item in value.values():
+            _check_depth(item, path, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            _check_depth(item, path, depth + 1)
+
 
 type JsonValue = None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
 """A value as ``json.loads`` can produce, before any gameplay validation."""
@@ -47,10 +64,14 @@ def read_json_object(path: str | Path, version: int | tuple[int, ...]) -> dict[s
         The JSON is invalid, is not an object, or carries an unsupported
         version.
     """
+    source = Path(path)
     try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if source.stat().st_size > MAX_JSON_BYTES:
+            raise GameplayDataError(f"{path}: file is too large (limit {MAX_JSON_BYTES} bytes)")
+        raw = json.loads(source.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise GameplayDataError(f"{path}: invalid JSON: {exc}") from exc
+    _check_depth(raw, path, 0)
     if not isinstance(raw, dict):
         raise GameplayDataError(f"{path}: top-level value must be an object")
     supported = (version,) if isinstance(version, int) else version
@@ -144,18 +165,21 @@ def read_bool(value: JsonValue, where: str) -> bool:
 
 
 def read_number(value: JsonValue, where: str) -> float:
-    """A JSON number at ``where``; numeric strings and booleans are refused."""
+    """A finite JSON number at ``where``; strings, bools and NaN/Inf are refused."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GameplayDataError(f"{where}: expected a number, got {value!r}")
-    return float(value)
+    number = float(value)
+    if not math.isfinite(number):
+        raise GameplayDataError(f"{where}: expected a finite number, got {value!r}")
+    return number
 
 
 def read_int(value: JsonValue, where: str) -> int:
-    """A JSON integer at ``where``; integral floats are accepted, strings are not."""
+    """A finite JSON integer at ``where``; integral floats are accepted."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GameplayDataError(f"{where}: expected an integer, got {value!r}")
     number = float(value)
-    if not number.is_integer():
+    if not math.isfinite(number) or not number.is_integer():
         raise GameplayDataError(f"{where}: expected an integer, got {value!r}")
     return int(number)
 

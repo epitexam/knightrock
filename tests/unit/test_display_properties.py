@@ -46,9 +46,8 @@ from src.presentation.rendering.renderer import Renderer
 from src.simulation.level.level import Level
 from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager
 from src.simulation.settings import Simulation
-from tests.conftest import requires_assets
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 #: Window shapes worth surviving: the common ones, the awkward aspect ratios,
 #: and sizes below the framing, which is where a "fit" calculation goes

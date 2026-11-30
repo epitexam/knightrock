@@ -2,13 +2,24 @@
 
 import logging
 import logging.config
-import os
 import sys
 from dataclasses import replace
+from typing import cast
 
+from src.application.fatal_screen import show_fatal_error
 from src.application.game import Game
 from src.application.runtime_config import RuntimeConfig
 from src.application.runtime_selection import game_class
+from src.presentation.fx.adapter import PresentationFx
+from src.presentation.rendering.adapter import build_presentation_renderer
+from src.simulation.level.level import install_default_renderer
+from src.simulation.level.systems.feedback_system import install_default_fx
+from src.simulation.settings import Debug
+
+# The application bootstrap is the composition root for these seams too: a
+# Level built without explicit ports still uses the shipped producers.
+install_default_fx(PresentationFx)
+install_default_renderer(build_presentation_renderer)
 
 LOGGING_CONFIG: dict = {
     "version": 1,
@@ -34,10 +45,26 @@ def _setup_logging() -> None:
     logging.config.dictConfig(LOGGING_CONFIG)
 
 
+def _build_game(config: RuntimeConfig) -> Game:
+    """Construct the composition root inside the error boundary.
+
+    Settings, save and gameplay JSON are read in ``Game.__init__``. A corrupt
+    file must reach the same fatal path as a crash during the loop instead of
+    producing a bare traceback before ``Game.run`` can install its handler.
+    """
+    return cast(Game, game_class(Game)(config=config))
+
+
 def main() -> None:
     """Run the game with INFO console logging."""
     _setup_logging()
-    game_class(Game)(config=RuntimeConfig.from_environment()).run()
+    try:
+        game = _build_game(RuntimeConfig.from_environment())
+    except Exception as error:
+        logger.critical("Fatal error; the game cannot continue", exc_info=error)
+        show_fatal_error(error)
+        raise SystemExit(1) from error
+    game.run()
 
 
 logger = logging.getLogger(__name__)
@@ -53,24 +80,32 @@ def check() -> None:
     to stderr and the exit code says whether the build is sound.
     """
     _setup_logging()
-    game = game_class(Game)(config=RuntimeConfig.from_environment())
+    game: Game | None = None
     try:
+        game = _build_game(RuntimeConfig.from_environment())
         game.bootstrap()
         game.step()
     except Exception as error:
         logger.critical("Fatal error; the game cannot continue", exc_info=error)
         raise SystemExit(1) from error
     finally:
-        game.shutdown()
+        if game is not None:
+            game.shutdown()
 
 
 def main_debug() -> None:
     """Run the game with the debug overlay enabled."""
-    # The overlay's leaf helpers still read DEBUG at call time; keep the env
-    # write for them while the application layer uses the explicit config.
-    os.environ["DEBUG"] = "1"
+    # The overlay's leaf helpers ask Debug.is_enabled(); an explicit override
+    # keeps them in step with config.debug without mutating os.environ.
+    Debug.set_enabled(True)
     _setup_logging()
-    game_class(Game)(config=replace(RuntimeConfig.from_environment(), debug=True)).run()
+    try:
+        game = _build_game(replace(RuntimeConfig.from_environment(), debug=True))
+    except Exception as error:
+        logger.critical("Fatal error; the game cannot continue", exc_info=error)
+        show_fatal_error(error)
+        raise SystemExit(1) from error
+    game.run()
 
 
 def _run_from_argv(argv: list[str]) -> None:

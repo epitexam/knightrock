@@ -9,10 +9,7 @@ import pytest
 
 from src.presentation.display.framing import DEFAULT_FRAMING
 from src.simulation.sprites import Sprite
-from tests.conftest import requires_assets
 from tests.headless.conftest import make_programmatic_level_data
-
-pytestmark = requires_assets
 
 
 def test_level_builds_player_and_world(build_level) -> None:
@@ -218,3 +215,11 @@ def test_the_facade_state_is_the_systems_state(build_level) -> None:
     assert level.deaths is level.respawn_system.deaths
     assert level.respawn_timer == level.respawn_system.respawn_timer
     assert level.exit_reached is level.progression_system.exit_reached
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels_for_orchestration(monkeypatch) -> None:
+    from src.simulation.level.level_manager import LevelManager
+    from tests.headless.conftest import make_programmatic_level_data
+
+    monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())

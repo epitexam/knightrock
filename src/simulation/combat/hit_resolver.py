@@ -30,7 +30,7 @@ The pins for all of it are in ``tests/golden/hit_outcomes.json``.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from src.simulation.combat.combatant_protocol import AttackerPort, Combatant, DamageResult, Finish
@@ -172,31 +172,40 @@ def _doom(attacker: AttackerPort, target: Combatant, was_airborne: bool) -> Dama
     return result
 
 
-class HitResolver:
-    """Static utility for resolving a hit between an attacker and a target.
+@dataclass(frozen=True)
+class DamageOutcome:
+    """What a hit decided, before the post-hit side effects are applied."""
 
-    All methods are stateless; the resolver holds no mutable state and can
-    be used as a namespace or called via class methods.
+    result: DamageResult
+    attacker: AttackerPort
+    target: Combatant
+    hit: HitProperties
+    charge_multiplier: float
+    was_airborne: bool
+    juggle_scale: float
+    final_damage: float
+    absorbs_reaction: bool
+    post_effects: bool
+
+
+class HitResolver:
+    """Stateless hit calculation, with effects applied in a separate step.
+
+    ``decide`` reads the combatants and returns a :class:`DamageOutcome`;
+    ``apply`` writes the post-hit effects through the ports. ``resolve`` keeps
+    the historical one-call API for callers that do not need the split. The
+    order of every effect is unchanged and pinned by ``hit_outcomes.json``.
     """
 
     @staticmethod
-    def resolve(
+    def decide(
         attacker: AttackerPort,
         target: Combatant,
         hit: HitProperties,
         charge_multiplier: float = 1.0,
         zone_mult: float = 1.0,
-    ) -> DamageResult:
-        """Decide whether the hit lands, then apply damage, knockback and stun.
-
-        ``charge_multiplier`` scales the damage, the knockback and the stun: a
-        charged slash, or a slash thrown on an empty battery. ``zone_mult`` is
-        the damage multiplier of the hurtbox zone hit; it scales damage only.
-
-        A helpless target -- stunned, on the ground -- takes the blows without
-        being pushed or interrupted, until it recovers or an ``execute`` hit
-        kills it.
-        """
+    ) -> DamageOutcome:
+        """Calculate one hit and return the outcome, without post effects."""
         type_mult = target.get_damage_modifier(hit.damage_type)
         grounded_before = _is_grounded(target)
         was_airborne = not grounded_before
@@ -211,11 +220,33 @@ class HitResolver:
 
         missed = _misses(target, hit, final_damage, grounded_before)
         if missed is not None:
-            return missed
+            return DamageOutcome(
+                missed,
+                attacker,
+                target,
+                hit,
+                charge_multiplier,
+                was_airborne,
+                juggle_scale,
+                final_damage,
+                False,
+                False,
+            )
 
         source_x: float = attacker.hitbox.centerx
         if not helpless and target.guards_against(hit.height, hit.unblockable, source_x):
-            return DamageResult(guarded=True)
+            return DamageOutcome(
+                DamageResult(guarded=True),
+                attacker,
+                target,
+                hit,
+                charge_multiplier,
+                was_airborne,
+                juggle_scale,
+                final_damage,
+                False,
+                False,
+            )
 
         final_damage = _finisher_damage(hit, target, final_damage)
         executes = hit.execute and helpless
@@ -223,7 +254,18 @@ class HitResolver:
         if executes or finish is Finish.KILL:
             final_damage = max(final_damage, target.health)
         elif finish is Finish.DOOM and target.doomable and final_damage >= target.health:
-            return _doom(attacker, target, was_airborne)
+            return DamageOutcome(
+                _doom(attacker, target, was_airborne),
+                attacker,
+                target,
+                hit,
+                charge_multiplier,
+                was_airborne,
+                juggle_scale,
+                final_damage,
+                False,
+                False,
+            )
         effective_knockback = _flinched(
             _scaled_knockback(hit, charge_multiplier, juggle_scale), hit, grounded_before
         )
@@ -234,23 +276,62 @@ class HitResolver:
         applied_knockback = None if absorbs_reaction else effective_knockback
         result = target.receive_damage(final_damage, source_x, applied_knockback)
 
-        # Invincibility frames, death, or any future immunity is authoritative.
         if not result.applied:
-            return result
+            return DamageOutcome(
+                result,
+                attacker,
+                target,
+                hit,
+                charge_multiplier,
+                was_airborne,
+                juggle_scale,
+                final_damage,
+                absorbs_reaction,
+                False,
+            )
 
         result = replace(
             result,
             stunned=not result.killed and target.add_stun(hit.stun * charge_multiplier),
             executed=executes and result.killed,
         )
-        _apply_post_effects(
+        return DamageOutcome(
+            result,
             attacker,
             target,
             hit,
+            charge_multiplier,
             was_airborne,
             juggle_scale,
             final_damage,
             absorbs_reaction,
-            result,
+            True,
         )
-        return result
+
+    @staticmethod
+    def apply(outcome: DamageOutcome) -> DamageResult:
+        """Apply the post-hit effects of a decided outcome, in the pinned order."""
+        if outcome.post_effects:
+            _apply_post_effects(
+                outcome.attacker,
+                outcome.target,
+                outcome.hit,
+                outcome.was_airborne,
+                outcome.juggle_scale,
+                outcome.final_damage,
+                outcome.absorbs_reaction,
+                outcome.result,
+            )
+        return outcome.result
+
+    @staticmethod
+    def resolve(
+        attacker: AttackerPort,
+        target: Combatant,
+        hit: HitProperties,
+        charge_multiplier: float = 1.0,
+        zone_mult: float = 1.0,
+    ) -> DamageResult:
+        """Decide then apply; the historical single-call entry point."""
+        outcome = HitResolver.decide(attacker, target, hit, charge_multiplier, zone_mult)
+        return HitResolver.apply(outcome)

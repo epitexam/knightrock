@@ -13,7 +13,6 @@ from src.presentation.fx.adapter import PresentationFx
 from src.presentation.rendering.adapter import build_presentation_renderer
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.menu_model import MenuAction
-from src.presentation.ui.panel_renderer import compact_panels, set_compact_panels
 from src.presentation.ui.ui_manager import UIManager
 from src.shared.colors import Colors
 from src.shared.input_actions import InputAction
@@ -113,6 +112,7 @@ class GameplayScene(Scene):
             camera=camera,
             tuning=self.game.tuning,
             fx_port=PresentationFx(),
+            held_keys=pygame.key.get_pressed,
         )
 
     def update(self, delta_time: float) -> None:
@@ -239,8 +239,10 @@ class GameplayScene(Scene):
                 ui.cycle_compact_panel()
             return True
         if key == _PANEL_LAYOUT_KEY:
-            set_compact_panels(not compact_panels())
-            logger.info("Debug panels: %s layout", "compact" if compact_panels() else "full")
+            ui = self.game.ui
+            if ui is not None:
+                ui.compact_panels = not ui.compact_panels
+                logger.info("Debug panels: %s layout", "compact" if ui.compact_panels else "full")
             return True
         return False
 

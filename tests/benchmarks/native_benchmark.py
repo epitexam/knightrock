@@ -98,7 +98,9 @@ class Platform:
         self.hitbox = pygame.Rect(self.rect)
         self.old_rect = pygame.Rect(self.rect)
         self.old_hitbox = pygame.Rect(self.rect)
-        self.waypoints = (Vector2(float(index * 40), 100.0), Vector2(600.0, 200.0))
+        # A list, because the compiled MovingPlatform mutates waypoints in
+        # place; mypyc makes the declared tuple read-only at runtime.
+        self.waypoints = [Vector2(float(index * 40), 100.0), Vector2(600.0, 200.0)]
         self.current_target = 1
         self.direction = 1
         self.speed = 60.0

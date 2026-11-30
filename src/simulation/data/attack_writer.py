@@ -179,20 +179,14 @@ def write_attacks_file(
     version: int = ATTACKS_VERSION,
 ) -> Path:
     """Write a complete attack bundle atomically and return its destination."""
-    import json
+    from src.simulation.atomic_json import write_json_atomic
 
     destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(f".{destination.name}.tmp")
-    temporary.write_text(
-        json.dumps(
-            attacks_document(attack_sets, version),
-            indent=2,
-            ensure_ascii=False,
-            allow_nan=False,
-        )
-        + "\n",
-        encoding="utf-8",
+    write_json_atomic(
+        destination,
+        attacks_document(attack_sets, version),
+        ensure_ascii=False,
+        allow_nan=False,
+        trailing_newline=True,
     )
-    temporary.replace(destination)
     return destination

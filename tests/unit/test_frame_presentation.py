@@ -6,6 +6,7 @@ the presented area, and converted surfaces surviving the display teardown they
 depend on. They count operations rather than timing, so they stay deterministic.
 """
 
+import importlib
 import os
 from dataclasses import replace
 
@@ -15,17 +16,15 @@ import pytest
 from src.application.game import Game
 from src.presentation.display.framing import DEFAULT_FRAMING
 from src.presentation.display.viewport import Viewport
-from src.presentation.fx import particles
 from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.renderer import Renderer
 from src.simulation.level.level import Level
 from src.simulation.sprite_groups import SpriteGroups
-from tests.conftest import requires_assets
 from tests.fakes import FighterSprite
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
 from tests.unit.helpers import make_overlay
 
-pytestmark = requires_assets
+particle_frames = importlib.import_module("src.presentation.fx.particle_frames")
 
 
 @pytest.fixture()
@@ -177,15 +176,15 @@ def test_a_display_change_drops_the_converted_art(game_runtime) -> None:
     library = shared_library()
     library._cache["sentinel"] = pygame.Surface((1, 1), pygame.SRCALPHA)
     library._frame_cache["sentinel"] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
-    particles._puff_cache[(3, 0.0)] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
-    particles._vortex_cache = [pygame.Surface((1, 1), pygame.SRCALPHA)]
+    particle_frames._puff_cache[(3, 0.0)] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
+    particle_frames._vortex_cache = [pygame.Surface((1, 1), pygame.SRCALPHA)]
 
     game.apply_settings(replace(game.settings, window_size=(1400, 900)))
 
     assert library._cache == {}
     assert library._frame_cache == {}
-    assert particles._puff_cache == {}
-    assert particles._vortex_cache == []
+    assert particle_frames._puff_cache == {}
+    assert particle_frames._vortex_cache == []
 
 
 def test_a_ui_scale_change_keeps_the_converted_art(game_runtime) -> None:
@@ -243,10 +242,10 @@ def test_the_fx_ladders_are_dropped_when_the_display_format_changes(game_runtime
     """
     game = game_runtime
     game.initialize_display()
-    particles._puff_cache[(3, 0.0)] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
-    particles._vortex_cache = [pygame.Surface((1, 1), pygame.SRCALPHA)]
+    particle_frames._puff_cache[(3, 0.0)] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
+    particle_frames._vortex_cache = [pygame.Surface((1, 1), pygame.SRCALPHA)]
 
     game.apply_settings(replace(game.settings, window_size=(1400, 900)))
 
-    assert particles._puff_cache == {}
-    assert particles._vortex_cache == []
+    assert particle_frames._puff_cache == {}
+    assert particle_frames._vortex_cache == []

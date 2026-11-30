@@ -6,6 +6,7 @@ from typing import Any
 from src.simulation.combat.combatant_protocol import Combatant
 from src.simulation.combat.frame_data import HitProperties
 from src.simulation.combat.knockback import NULL_KNOCKBACK
+from src.simulation.combat.pair_cooldown import PairCooldown
 from src.simulation.combat.shapes import ShapeKind
 from src.simulation.level.systems.contact_system import ContactSystem, OffensiveBox
 from src.simulation.physics.entity_grid import EntityGrid
@@ -76,10 +77,22 @@ class ContactDamageSystem:
         )
         #: ``(id(entity), target_id) -> ticks left before that entity may
         #: damage that target again``.
-        self._cooldowns: dict[tuple[int, str], int] = {}
+        self._pair_cooldown = PairCooldown(self.CONTACT_COOLDOWN_TICKS)
         #: Pairs whose contact landed this tick; their cooldown starts once the
         #: tick is resolved, however many boxes touched them.
-        self._armed: set[tuple[int, str]] = set()
+
+    def save_state(self) -> object:
+        """Partner-side snapshot hook for rollback."""
+        return self._pair_cooldown.save_state()
+
+    def load_state(self, state: object) -> None:
+        """Partner-side restore hook for rollback."""
+        self._pair_cooldown.load_state(state)
+
+    @property
+    def _cooldowns(self) -> dict[tuple[int, str], int]:
+        """The shared policy's waits, exposed under the historical name."""
+        return self._pair_cooldown.cooldowns
 
     def _can_contact(self, entity_key: int) -> Callable[[str], bool]:
         """The contact gate for one entity: closed while its cooldown runs.
@@ -99,7 +112,7 @@ class ContactDamageSystem:
         """
 
         def can_contact(target_id: str) -> bool:
-            return self._cooldowns.get((entity_key, target_id), 0) <= 0
+            return self._pair_cooldown.can(entity_key, target_id)
 
         return can_contact
 
@@ -107,7 +120,7 @@ class ContactDamageSystem:
         """Arm the cooldown of a pair whose contact just landed."""
 
         def record_contact(target: Combatant) -> None:
-            self._armed.add((entity_key, target.id))
+            self._pair_cooldown.record(entity_key, target.id)
 
         return record_contact
 
@@ -141,8 +154,7 @@ class ContactDamageSystem:
         if len(self._boxes) != len(live):
             for key in [known for known in self._boxes if known not in live]:
                 del self._boxes[key]
-            for pair in [pair for pair in self._cooldowns if pair[0] not in live]:
-                del self._cooldowns[pair]
+            self._pair_cooldown.prune(lambda key: key in live)
         return tuple(boxes)
 
     def _build_box(self, entity: Combatant) -> OffensiveBox:
@@ -196,11 +208,6 @@ class ContactDamageSystem:
         just slower.
         """
         entities = tuple(entity_sprites)
-        self._armed = set()
+        self._pair_cooldown.begin_tick()
         self.contact_system.resolve(self.produce_boxes(entities), entities, entity_grid)
-        for pair in self._armed:
-            self._cooldowns[pair] = self.CONTACT_COOLDOWN_TICKS
-        for pair in [pair for pair, left in self._cooldowns.items() if left <= 1]:
-            del self._cooldowns[pair]
-        for pair in self._cooldowns:
-            self._cooldowns[pair] -= 1
+        self._pair_cooldown.commit()

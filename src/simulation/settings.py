@@ -765,15 +765,28 @@ class Debug:
     WORLD_TITLE_FONT_SIZE = 8
     WORLD_LABEL_FONT_SIZE = 8
 
+    _override: bool | None = None
+
+    @classmethod
+    def set_enabled(cls, enabled: bool | None) -> None:
+        """Enable the overlay explicitly, without writing to ``os.environ``.
+
+        ``None`` restores the environment-driven behaviour used by tests and by
+        a normal launch. An explicit flag keeps ``config.debug`` and the leaf
+        helpers that ask ``is_enabled()`` in agreement without a global env
+        write that can outlive the launch path that needed it.
+        """
+        cls._override = enabled
+
     @staticmethod
     def is_enabled(environ: Mapping[str, str] | None = None) -> bool:
         """Return True when the debug overlay is enabled.
 
-        The environment is read at call time (not at import time) so that
-        ``main_debug()`` can enable the overlay after the modules are imported.
-        Passing ``environ`` gives tests an explicit injection point without
-        changing the default for existing callers.
+        An explicit override wins; otherwise the environment is read at call
+        time, as before. Passing ``environ`` gives tests an injection point.
         """
+        if Debug._override is not None:
+            return Debug._override
         env = os.environ if environ is None else environ
         return env.get("DEBUG", "0") == "1"
 

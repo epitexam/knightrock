@@ -7,6 +7,7 @@ a screenshot and invisible in a frame time, and the mistake is easy to
 reintroduce by "tidying" an update method.
 """
 
+import importlib
 import os
 from collections.abc import Iterator
 
@@ -23,6 +24,7 @@ from src.presentation.fx import (
     SweatParticle,
     clear_frame_cache,
     dash_frames,
+    particle_frames,
     puff_frames,
     spawn_dash_dust,
     spawn_footstep_dust,
@@ -32,6 +34,8 @@ from src.presentation.fx import (
 )
 from src.presentation.fx import particles as particles
 from src.simulation.fx_tuning import DashDust, Dust, FootstepDust, FxDizzy, FxGuard
+
+dash_frame_module = importlib.import_module("src.presentation.fx.dash_frames")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -224,8 +228,8 @@ def test_a_hard_landing_does_not_paint_a_new_puff_surface() -> None:
         spawn_landing_dust(pygame.sprite.Group(), lander, Dust.MIN_FALL_SPEED * 2.0)
 
     grid = len(Dust.PUFF_BUCKETS) * len(Dust.SIZE_PROFILE) * Dust.PUFF_VARIANTS
-    assert 0 < len(particles._puff_cache) <= grid, (
-        f"twelve landings painted {len(particles._puff_cache)} ladders, over a grid of {grid}"
+    assert 0 < len(particle_frames._puff_cache) <= grid, (
+        f"twelve landings painted {len(particle_frames._puff_cache)} ladders, over a grid of {grid}"
     )
     clear_frame_cache()
 
@@ -237,7 +241,7 @@ def test_two_puffs_of_one_size_and_tone_share_their_ladder() -> None:
     two = DustParticle((0.0, 0.0), (0.0, 0.0), radius=5.4, tint=0.0)
 
     assert one.ladder is two.ladder, "5.0 and 5.4 are the same bucket"
-    assert len(particles._puff_cache) == 1
+    assert len(particle_frames._puff_cache) == 1
     clear_frame_cache()
 
 
@@ -298,8 +302,8 @@ def test_a_dash_trail_does_not_paint_a_new_surface_per_puff() -> None:
         spawn_dash_dust(pygame.sprite.Group(), dasher)
 
     grid = len(DashDust.BUCKETS) * (DashDust.BURST_COUNT + 1) * DashDust.VARIANTS
-    assert 0 < len(particles._dash_cache) <= grid, (
-        f"twenty dashes painted {len(particles._dash_cache)} ladders, over a grid of {grid}"
+    assert 0 < len(particle_frames._dash_cache) <= grid, (
+        f"twenty dashes painted {len(particle_frames._dash_cache)} ladders, over a grid of {grid}"
     )
     clear_frame_cache()
 
@@ -330,8 +334,8 @@ def test_a_footstep_cannot_grow_the_ladder_cache() -> None:
         )
 
     grid = FootstepDust.TONES * min(FootstepDust.COUNT, DashDust.VARIANTS)
-    assert 0 < len(particles._dash_cache) <= grid, (
-        f"twenty seconds of walking painted {len(particles._dash_cache)} ladders, "
+    assert 0 < len(particle_frames._dash_cache) <= grid, (
+        f"twenty seconds of walking painted {len(particle_frames._dash_cache)} ladders, "
         f"over a grid of {grid}"
     )
     clear_frame_cache()
@@ -375,7 +379,7 @@ def test_two_trail_puffs_of_one_size_and_tone_share_their_ladder() -> None:
     tick = DashDustParticle((0.0, 0.0), (0.0, 0.0), radius=DashDust.TICK_RADIUS, tint=0.0)
 
     assert burst.ladder is not tick.ladder, "two sizes, two ladders"
-    assert len(particles._dash_cache) == 2
+    assert len(particle_frames._dash_cache) == 2
     clear_frame_cache()
 
 
@@ -406,11 +410,11 @@ def test_a_display_format_change_forgets_the_trail_ladders() -> None:
     """
     clear_frame_cache()
     DashDustParticle((0.0, 0.0), (0.0, 0.0), radius=DashDust.BURST_RADIUS)
-    assert particles._dash_cache
+    assert particle_frames._dash_cache
 
     clear_frame_cache()
 
-    assert particles._dash_cache == {}
+    assert particle_frames._dash_cache == {}
 
 
 def test_a_footstep_steps_the_trails_ladder_and_paints_nothing() -> None:
@@ -426,13 +430,13 @@ def test_a_footstep_steps_the_trails_ladder_and_paints_nothing() -> None:
     clear_frame_cache()
     step = FootstepDustParticle((0.0, 0.0), (0.0, 0.0), tint=0.05, variant=1)
     trail = DashDustParticle((0.0, 0.0), (0.0, 0.0), tint=0.05, variant=1)
-    ladders_after_two = len(particles._dash_cache)
+    ladders_after_two = len(particle_frames._dash_cache)
 
     for _ in range(60):
         step.update(1 / 60)
 
     assert step.ladder is trail.ladder, "the footstep holds a reference, not a copy"
-    assert len(particles._dash_cache) == ladders_after_two, (
+    assert len(particle_frames._dash_cache) == ladders_after_two, (
         "and sixty ticks of walking added no frame to the table"
     )
     assert len({id(frame) for frame in step.ladder}) == len(step.ladder), (
@@ -475,15 +479,15 @@ def test_every_particle_paints_its_first_surface_exactly_once() -> None:
         return once
 
     painted = {
-        "_grain_surface": particles._grain_surface,
-        "_puff_step": particles._puff_step,
-        "_dash_step": particles._dash_step,
+        "_grain_surface": particle_frames._grain_surface,
+        "_puff_step": particle_frames._puff_step,
+        "_dash_step": dash_frame_module._dash_step,
     }
     sweat_paint = SweatParticle._paint
     try:
-        particles._grain_surface = count("grain", painted["_grain_surface"])  # type: ignore[assignment]
-        particles._puff_step = count("landing", painted["_puff_step"])  # type: ignore[assignment]
-        particles._dash_step = count("trail", painted["_dash_step"])  # type: ignore[assignment]
+        particle_frames._grain_surface = count("grain", painted["_grain_surface"])  # type: ignore[assignment]
+        particle_frames._puff_step = count("landing", painted["_puff_step"])  # type: ignore[assignment]
+        dash_frame_module._dash_step = count("trail", painted["_dash_step"])  # type: ignore[assignment]
         SweatParticle._paint = count("sweat", sweat_paint)  # type: ignore[method-assign]
 
         clear_frame_cache()

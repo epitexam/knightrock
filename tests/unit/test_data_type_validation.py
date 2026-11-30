@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from src.simulation.data.errors import GameplayDataError
+from src.simulation.data.errors import GameplayDataError, read_int, read_number
 from src.simulation.data.provider import load_gameplay_data
 from src.simulation.data.roots import GAMEPLAY_SUBDIR
 
@@ -95,3 +95,12 @@ def test_a_numeric_string_in_player_is_refused(tmp_path: Path) -> None:
 
     with pytest.raises(GameplayDataError, match="number"):
         load_gameplay_data(_copy_and_mutate(tmp_path, mutate))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_numbers_are_refused(value: float) -> None:
+    with pytest.raises(GameplayDataError, match="finite"):
+        read_number(value, "health")
+
+    with pytest.raises(GameplayDataError, match="integer"):
+        read_int(value, "level")

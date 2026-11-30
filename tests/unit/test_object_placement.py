@@ -20,9 +20,8 @@ from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager
 from src.simulation.level.world_builder import WorldBuilder
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.sprites import LevelExit
-from tests.conftest import requires_assets
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -33,8 +32,10 @@ def _headless_display() -> None:
     pygame.display.set_mode((320, 240))
 
 
-@pytest.fixture(scope="module")
-def level_data():
+@pytest.fixture
+def level_data(synthetic_assets):
+    # Function-scoped: the synthetic root is patched per test, and a module
+    # cache would read the git-ignored TMX before the patch is installed.
     return LevelManager(LEVEL_PATHS).get(0)
 
 

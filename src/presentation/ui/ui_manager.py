@@ -8,6 +8,7 @@ from src.presentation.rendering.camera import Camera
 from src.presentation.ui.hud import HUD
 from src.presentation.ui.panel_renderer import PanelLayout, PanelRenderer, compact_panels
 from src.presentation.ui.player_ui import PlayerUI
+from src.presentation.ui.scene_snapshot import ScenePanelSnapshot
 from src.presentation.ui.styles import TEXT_CRIT, TEXT_MUTED, TEXT_OK, TEXT_WARN
 from src.presentation.ui.world_overlay.metrics import COMBAT_PANEL_TITLE
 from src.presentation.ui.world_ui import WorldUI
@@ -111,6 +112,17 @@ class UIManager:
         self.world_ui = WorldUI(self.renderer)
         self.hud = HUD(self.renderer)
         self._compact_panel_focus = PANEL_STATE
+        # Owned by the UI, not by a module global shared with every scene.
+        self._compact_panels: bool | None = None
+
+    @property
+    def compact_panels(self) -> bool:
+        """The developer's layout choice, defaulting to the module setting."""
+        return compact_panels() if self._compact_panels is None else self._compact_panels
+
+    @compact_panels.setter
+    def compact_panels(self, value: bool) -> None:
+        self._compact_panels = value
 
     #: The panels F10 steps through in the compact layout, in order.
     COMPACT_ORDER = (PANEL_COMBAT, PANEL_STATE, PANEL_STATS, PANEL_SCENE, PANEL_KEYS, PANEL_LEGEND)
@@ -131,7 +143,7 @@ class UIManager:
         In the compact layout that is the one panel shown, with where it sits in
         the F10 cycle; with every panel shown it is said once, on PERFORMANCE.
         """
-        if not compact_panels():
+        if not self.compact_panels:
             return {PANEL_PERFORMANCE: "F11 one at a time"}
         focus = self._compact_panel_focus
         position = self.COMPACT_ORDER.index(focus) + 1
@@ -225,6 +237,7 @@ class UIManager:
         scene_host: SceneHost | None,
         layout: PanelLayout | None = None,
         compact: bool = False,
+        snapshot: ScenePanelSnapshot | None = None,
     ) -> int:
         """Show active scene, current level, deaths and live entity counts.
 
@@ -235,18 +248,12 @@ class UIManager:
         """
         if self.renderer.interaction.is_closed(PANEL_SCENE):
             return 0
-        current = None if scene_host is None else scene_host.scene_manager.current
-        scene_name = type(current).__name__ if current else "None"
-
-        level_id = getattr(current, "level_id", None)
-        deaths = getattr(current, "level", None)
-        deaths_n = deaths.deaths if deaths is not None else 0
-        level_str = str(level_id) if level_id is not None else "-"
+        facts = snapshot if snapshot is not None else ScenePanelSnapshot.from_host(scene_host)
 
         surface = self.renderer.surface
         lines = [
-            f"Scene   {scene_name}",
-            f"Level   {level_str}   deaths {deaths_n}",
+            f"Scene   {facts.scene_name}",
+            f"Level   {facts.level_str}   deaths {facts.deaths}",
             f"View    {surface.get_width()}x{surface.get_height()}",
             f"Panels  {'on' if self.world_ui.layers['panels'] else 'off'}",
             f"Cache   {self.renderer.text_cache_stats['entries']}",
@@ -263,17 +270,11 @@ class UIManager:
             )
 
         # Entity counts are only meaningful while a level is live.
-        level = getattr(current, "level", None) if current is not None else None
-        if level is not None:
-            enemy_count = sum(
-                getattr(entity, "faction", None) == "enemy"
-                for entity in level.groups.entity_sprites
-            )
-            lines.append(f"Entities {len(level.groups.entity_sprites)}  enemies {enemy_count}")
-            lines.append(f"Hazards  {len(level.groups.hazard_sprites)}")
-            projectiles = getattr(level.groups, "projectile_sprites", None)
-            if projectiles is not None:
-                lines.append(f"Shots    {len(projectiles)}")
+        if facts.entity_count:
+            lines.append(f"Entities {facts.entity_count}  enemies {facts.enemy_count}")
+            lines.append(f"Hazards  {facts.hazard_count}")
+            if facts.shot_count:
+                lines.append(f"Shots    {facts.shot_count}")
 
         return self.renderer.draw_panel(
             x, y, lines, title="SCENE", layout=layout, panel_id=PANEL_SCENE
@@ -456,12 +457,12 @@ class UIManager:
             f"Hit Stop   {hit_stop:.3f}",
             f"Spawn CD   {spawn_cooldown:.3f}",
         ]
-        if compact_panels():
+        if self.compact_panels:
             # FPS and frame time; the way around the panels is on the panel
             # being looked at, not here.
             lines = lines[:2]
 
-        if compact_panels():
+        if self.compact_panels:
             primary_ui_ms = world_ms + panels_ms
             secondary_ui_ms = panel_p95
         else:
@@ -489,7 +490,7 @@ class UIManager:
             if primary_ui_ms <= 8.0
             else TEXT_CRIT,
         }
-        if not compact_panels():
+        if not self.compact_panels:
             line_colors[3] = (
                 TEXT_OK
                 if secondary_ui_ms <= 4.0
@@ -624,7 +625,7 @@ class UIManager:
             layout=layout,
             debug_stats=debug_stats or {},
         )
-        if compact_panels():
+        if self.compact_panels:
             self.draw_compact_panel(cast("Player", player), layout, scene_host)
             return
         self.draw_combat_panel(layout)

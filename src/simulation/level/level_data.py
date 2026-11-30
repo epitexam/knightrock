@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import pygame
-import pytmx
 
 from src.simulation.level.tmx_adapter import TmxAdapter
 from src.simulation.settings import World
@@ -138,36 +137,33 @@ class LevelData:
         tile_layers: dict[str, TileLayerData] = {}
         object_layers: dict[str, ObjectLayerData] = {}
         config = LevelConfig()
-        adapter = TmxAdapter(tmx_map)
+        adapter = tmx_map if isinstance(tmx_map, TmxAdapter) else TmxAdapter(tmx_map)
 
-        for layer in tmx_map.layers:
-            if not getattr(layer, "visible", True) and layer.name != DATA_LAYER_NAME:
+        for name, kind, layer in adapter.layers():
+            if not getattr(layer, "visible", True) and name != DATA_LAYER_NAME:
                 logger.warning(
                     "'%s' is hidden in Tiled, so it is not built: it is neither "
                     "drawn nor collided with",
-                    layer.name,
+                    name,
                 )
                 continue
-            if isinstance(layer, pytmx.TiledTileLayer):
-                tile_layers[layer.name] = TileLayerData(name=layer.name, tiles=list(layer.tiles()))
-            elif isinstance(layer, pytmx.TiledObjectGroup):
+            if kind == "tile":
+                tile_layers[name] = TileLayerData(name=name, tiles=list(layer.tiles()))
+            elif kind == "object":
                 objects = [_object_from_tmx(obj, adapter) for obj in layer]
-                object_layers[layer.name] = ObjectLayerData(name=layer.name, objects=objects)
-                if layer.name == DATA_LAYER_NAME and objects:
+                object_layers[name] = ObjectLayerData(name=name, objects=objects)
+                if name == DATA_LAYER_NAME and objects:
                     config = _config_from_properties(objects[0].properties)
 
-        tile_size = tmx_map.tilewidth
-        if tile_size != World.TILE_SIZE:
-            raise LevelDataError(
-                f"map tiles are {tile_size}px, the world is built on "
-                f"{World.TILE_SIZE}px. Every placement in the builder multiplies "
-                "by the world's size, so the camera, the tile index and the "
-                "sprites would disagree about where anything is."
-            )
+        try:
+            adapter.validate(World.TILE_SIZE)
+        except ValueError as error:
+            raise LevelDataError(str(error)) from error
+        tile_size = adapter.tile_width
 
         return cls(
-            width=tmx_map.width,
-            height=tmx_map.height,
+            width=adapter.width,
+            height=adapter.height,
             tile_size=tile_size,
             tile_layers=tile_layers,
             object_layers=object_layers,
@@ -210,11 +206,14 @@ def _config_from_properties(props: dict) -> LevelConfig:
     # sentinel here is what lets the renderer tell "no background" apart from
     # a colour somebody typed.
     bg = props.get("bg", "")
+    from src.simulation.level.properties import number
+
+    where = "the Data object"
     return LevelConfig(
         bg="" if bg is None else str(bg),
-        top_limit=float(props.get("top_limit", 0)),
-        bottom_limit=float(props.get("bottom_limit", 0)),
-        horizon_line=float(props.get("horizon_line", 0)),
-        death_border_bottom=float(props.get("death_border_bottom", 0)),
-        level_unlock=int(props.get("level_unlock", 0)),
+        top_limit=number(props, "top_limit", 0.0, where=where),
+        bottom_limit=number(props, "bottom_limit", 0.0, where=where),
+        horizon_line=number(props, "horizon_line", 0.0, where=where),
+        death_border_bottom=number(props, "death_border_bottom", 0.0, where=where),
+        level_unlock=int(number(props, "level_unlock", 0.0, where=where)),
     )

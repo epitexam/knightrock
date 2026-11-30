@@ -32,10 +32,9 @@ from src.presentation.display.letterbox import picture
 from src.presentation.display.viewport import Viewport
 from src.simulation.level.level import Level
 from src.simulation.settings import Simulation
-from tests.conftest import requires_assets
 from tests.headless.conftest import make_programmatic_level_data
 
-pytestmark = [pytest.mark.usefixtures("_independence_display"), requires_assets]
+pytestmark = [pytest.mark.usefixtures("_independence_display")]
 
 #: Deliberately spans a 16:9 panel, a 16:10 one and a small window, and both
 #: render scales: none of them may reach the world.

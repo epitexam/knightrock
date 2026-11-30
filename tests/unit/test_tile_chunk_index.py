@@ -23,11 +23,15 @@ from src.presentation.rendering.tile_chunk_index import CHUNK_TILES, TileChunkIn
 from src.simulation.level.level import Level
 from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager
 from src.simulation.settings import World
-from tests.conftest import requires_assets
+from tests.conftest import ASSETS_PRESENT
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 TILE = World.TILE_SIZE
+#: The block below asserts properties of the shipped level, not of a synthetic map.
+needs_real_level = pytest.mark.skipif(
+    not ASSETS_PRESENT, reason="the real registered level lives in git-ignored assets/data"
+)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -267,6 +271,7 @@ def real_level() -> Level:
     return Level(surface, LevelManager(LEVEL_PATHS).get(0), InputManager())
 
 
+@needs_real_level
 def test_the_real_level_installs_an_index(real_level: Level) -> None:
     """A level that silently fell back to the scan would look identical and
     cost four times as much at 22 000 tiles, which is why this is asserted.
@@ -280,6 +285,7 @@ def test_the_real_level_installs_an_index(real_level: Level) -> None:
     assert level.renderer._static_index is not None
 
 
+@needs_real_level
 def test_the_draw_planes_partition_the_real_level(real_level: Level) -> None:
     """No sprite in two planes (drawn twice) and none in none (never drawn)."""
     level = real_level
@@ -297,6 +303,7 @@ def test_the_draw_planes_partition_the_real_level(real_level: Level) -> None:
     assert len(groups.every_sprite) > 900, "the shipped level's sprite count moved"
 
 
+@needs_real_level
 def test_nothing_that_moves_is_in_the_frozen_plane(real_level: Level) -> None:
     """The check ``Level`` runs before installing, asserted on real data."""
     level = real_level
@@ -306,6 +313,7 @@ def test_nothing_that_moves_is_in_the_frozen_plane(real_level: Level) -> None:
         assert not any(id(sprite) in static_ids for sprite in plane)
 
 
+@needs_real_level
 def test_background_props_are_frozen_not_moving(real_level: Level) -> None:
     """``BG details`` sits *between* the BG and the Terrain in Tiled.
 
@@ -329,6 +337,7 @@ def test_background_props_are_frozen_not_moving(real_level: Level) -> None:
     assert not (placed & moving), "a background prop is still in the moving plane"
 
 
+@needs_real_level
 def test_a_refused_index_falls_back_to_the_linear_scan(real_level: Level) -> None:
     """The level promises the linear cull when it refuses the index.
 
@@ -346,6 +355,7 @@ def test_a_refused_index_falls_back_to_the_linear_scan(real_level: Level) -> Non
     )
 
 
+@needs_real_level
 def test_the_frozen_plane_still_answers_collision_queries(real_level: Level) -> None:
     """Moving the tiles out of ``all_sprites`` must not have moved them out of
     the physics: a level that cannot be collided with is not a level.

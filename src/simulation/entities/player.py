@@ -651,8 +651,14 @@ class Player(Entity):
         snapshot = super().save_state()
         # Added to the entity's own extras, never in place of them: replacing the
         # dict dropped the juggle and OTG state (audit C3).
+        snapshot.extra = self.state_extras()
+        return snapshot
+
+    def state_extras(self) -> dict[str, Any]:
+        """Player-owned scalar state, shared by snapshots and the rollback marker."""
+        extra = super().state_extras()
         handler = self.input_handler
-        snapshot.extra |= {
+        extra |= {
             "jump": self.jump.save_state(),
             "dash": self.dash.save_state(),
             "battery": self.battery.amount,
@@ -677,7 +683,7 @@ class Player(Entity):
             "guard_held": self.guard_held,
             "fast_fall": self.fast_fall,
         }
-        return snapshot
+        return extra
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
         super().load_state(snapshot)

@@ -144,6 +144,14 @@ class Projectile(Sprite):
         self.targets_hit.clear()
         self._previous_contact_shape = None
         self._previous_contact_rect = None
+        self.faction = "neutral"
+        self.facing_right = True
+        self.hitbox = pygame.FRect(0, 0, 8, 8)
+        self.contact_shape = ShapePose(ShapeKind.AABB, (8.0, 8.0))
+        self.config = ProjectileConfig()
+        from src.simulation.combat.combat_component import NullCombatComponent
+
+        self.combat = NullCombatComponent()
 
     def sync_rects(self) -> None:
         """Keep the integer ``rect`` (render/cull) on the float ``hitbox``."""

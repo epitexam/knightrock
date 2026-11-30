@@ -13,7 +13,7 @@ player sees moved: :meth:`after_movement` right after the entities moved,
 :meth:`after_combat` once melee and projectiles are resolved.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -32,6 +32,26 @@ from src.simulation.settings import Rush as RushSettings
 from src.simulation.settings import Stun as StunSettings
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.states import state_names
+
+#: Default FX producer, installed by the composition root (application or test
+#: bootstrap). The simulation must not import `src.presentation` to build one;
+#: a factory hook keeps the dependency explicit until every call site can pass
+#: a port directly.
+_fx_factory: Callable[[], FxPort] | None = None
+
+
+def install_default_fx(factory: Callable[[], FxPort]) -> None:
+    """Install the FX implementation used when no port is injected."""
+    global _fx_factory  # noqa: PLW0603 - one composition-root hook
+    _fx_factory = factory
+
+
+def default_fx() -> FxPort:
+    """Return the installed default FX port, or fail loudly if none is set."""
+    if _fx_factory is None:
+        raise RuntimeError("No FxPort factory installed; install one at the composition root")
+    return _fx_factory()
+
 
 if TYPE_CHECKING:
     from src.simulation.entities.player import Player
@@ -121,11 +141,7 @@ class FeedbackSystem:
 
     def __init__(self, groups: SpriteGroups, fx: FxPort | None = None) -> None:
         self.groups = groups
-        if fx is None:
-            from src.presentation.fx.adapter import PresentationFx
-
-            fx = PresentationFx()
-        self.fx = fx
+        self.fx = fx if fx is not None else default_fx()
         # Per-entity sweat emission countdown (droplets every SPAWN_EVERY).
         self._sweat_timers: dict[int, float] = {}
         # Per-entity dash trail countdown; also marks that the burst is spent.
@@ -450,8 +466,6 @@ def _spawn_guard_fx(
 ) -> None:
     """The ring of a guard that stopped a blow; a stun has its own swirl, drawn while it lasts."""
     if fx is None:
-        from src.presentation.fx.adapter import PresentationFx
-
-        fx = PresentationFx()
+        fx = default_fx()
     if event.kind == "guard":
         fx.spawn_guard_arc(fx_group, event.target, contact=event.point)

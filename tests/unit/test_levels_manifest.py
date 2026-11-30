@@ -30,7 +30,7 @@ _MAP_ATTRIBUTES = {
     "tileheight": re.compile(r'\btileheight="(\d+)"'),
 }
 
-pytestmark = requires_assets
+pytestmark = [requires_assets]
 
 
 def _tmx_files() -> list[Path]:

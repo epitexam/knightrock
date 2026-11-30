@@ -20,7 +20,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pygame
-import pygame.gfxdraw
 from pygame.math import Vector2
 
 from src.presentation.rendering.camera import Camera
@@ -59,16 +58,24 @@ __all__ = ["GeoLayer"]
 #: Zone fills are pure functions of their size and colour; caching them keeps
 #: the DEBUG overlay from allocating a fresh surface per zone per frame.
 _ZONE_FILLS: dict[tuple[int, int, Color, int], pygame.Surface] = {}
+_ZONE_FILLS_MAX = 16
 
 
 def _zone_fill(width: int, height: int, color: Color) -> pygame.Surface:
-    """A translucent SRCALPHA fill, keyed on everything that shapes it."""
+    """A translucent SRCALPHA fill, keyed on everything that shapes it.
+
+    The cache is bounded like the panel-surface cache: repeated density
+    changes in the debug overlay used to leave a surface per distinct size
+    behind for the rest of the session.
+    """
     key = (width, height, color, ZONE_FILL_ALPHA)
     cached = _ZONE_FILLS.get(key)
     if cached is not None:
         return cached
     surface = pygame.Surface((width, height), pygame.SRCALPHA)
     surface.fill((*color, ZONE_FILL_ALPHA))
+    if len(_ZONE_FILLS) >= _ZONE_FILLS_MAX:
+        _ZONE_FILLS.pop(next(iter(_ZONE_FILLS)))
     _ZONE_FILLS[key] = surface
     return surface
 

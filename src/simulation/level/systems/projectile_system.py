@@ -157,10 +157,14 @@ class ProjectileSystem:
     def _swept_geometry(self, slot: int) -> tuple[pygame.FRect, tuple[SweptShape, ...]]:
         """The current tick's flight geometry, read from the dense row."""
         table = self.table
-        rect: pygame.FRect = table.column("hitbox")[slot]
-        previous_rect: pygame.FRect | None = table.column("previous_rect")[slot]
-        shape = table.column("contact_shape")[slot]
-        previous_shape = table.column("previous_shape")[slot]
+        hitboxes = table.column("hitbox")
+        previous_rects = table.column("previous_rect")
+        shapes = table.column("contact_shape")
+        previous_shapes = table.column("previous_shape")
+        rect: pygame.FRect = hitboxes[slot]
+        previous_rect: pygame.FRect | None = previous_rects[slot]
+        shape = shapes[slot]
+        previous_shape = previous_shapes[slot]
         return swept_box(previous_rect, rect), (SweptShape(previous_shape, shape),)
 
     def _hit_wall(self, slot: int) -> bool:

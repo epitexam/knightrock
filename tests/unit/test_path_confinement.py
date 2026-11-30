@@ -15,6 +15,7 @@ import pytest
 
 from src.shared.paths import PROJECT_ROOT, confined_resource_path, resource_path
 from src.simulation.data.enemies import read_enemies_file
+from src.simulation.level.level_manager import LevelManager
 
 
 def test_relative_data_path_resolves_inside_the_project_root() -> None:
@@ -73,3 +74,18 @@ def test_enemy_animation_directory_cannot_traverse(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="relative to the project root"):
         read_enemies_file(path, {})
+
+
+def test_level_manager_refuses_a_traversing_relative_path() -> None:
+    manager = LevelManager()
+
+    with pytest.raises(ValueError, match="escapes"):
+        manager.register(7, "../../etc/passwd")
+
+
+def test_level_manager_keeps_programmatic_absolute_paths(tmp_path: Path) -> None:
+    """Tests and tools register temporary maps by absolute path: still valid."""
+    manager = LevelManager({0: str(tmp_path / "arena.tmx")})
+
+    with pytest.raises(FileNotFoundError):
+        manager.get(0)

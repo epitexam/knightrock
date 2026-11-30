@@ -1,13 +1,13 @@
 """Animator-on-entity integration tests (Phase 2 #1)."""
 
 import pygame
+import pytest
 
 from src.simulation.entities.enemies.schema import EnemyConfig
 from src.simulation.entities.player import Player
 from src.simulation.states.player_states import PlayerIdleState, PlayerRunState
-from tests.conftest import requires_assets
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 
 def test_player_starts_on_idle_animation(mock_input_manager):

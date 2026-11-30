@@ -59,19 +59,39 @@ class ProjectileTable(DenseTable):
         self.column("proxy")[slot] = projectile
 
     def assert_mirror(self, slot: int) -> None:
-        """Fail loudly if the proxy and the dense row disagree."""
+        """Fail loudly if the proxy and the dense row disagree.
+
+        A plain ``if`` rather than ``assert``: an invariant must still hold when
+        the interpreter runs with ``-O``, and a divergence is a broken game,
+        not a debug-only hint.
+        """
         projectile: Projectile = self.column("proxy")[slot]
-        assert self.column("owner_id")[slot] == projectile.id
-        assert self.column("faction")[slot] == projectile.faction
-        assert self.column("config")[slot] == projectile.config
-        assert self.column("hitbox")[slot] == projectile.hitbox
-        assert self.column("velocity")[slot] == projectile.velocity
-        assert self.column("contact_shape")[slot] == projectile.contact_shape
-        assert self.column("previous_shape")[slot] == projectile._previous_contact_shape
-        assert self.column("previous_rect")[slot] == projectile._previous_contact_rect
-        assert self.column("life")[slot] == projectile.life
-        assert self.column("active")[slot] == projectile.active
-        assert self.column("targets_hit")[slot] == set(projectile.targets_hit)
+        pairs = (
+            ("owner_id", self.column("owner_id")[slot], projectile.id),
+            ("faction", self.column("faction")[slot], projectile.faction),
+            ("config", self.column("config")[slot], projectile.config),
+            ("hitbox", self.column("hitbox")[slot], projectile.hitbox),
+            ("velocity", self.column("velocity")[slot], projectile.velocity),
+            ("contact_shape", self.column("contact_shape")[slot], projectile.contact_shape),
+            (
+                "previous_shape",
+                self.column("previous_shape")[slot],
+                projectile._previous_contact_shape,
+            ),
+            (
+                "previous_rect",
+                self.column("previous_rect")[slot],
+                projectile._previous_contact_rect,
+            ),
+            ("life", self.column("life")[slot], projectile.life),
+            ("active", self.column("active")[slot], projectile.active),
+            ("targets_hit", self.column("targets_hit")[slot], set(projectile.targets_hit)),
+        )
+        for name, row_value, proxy_value in pairs:
+            if row_value != proxy_value:
+                raise RuntimeError(
+                    f"Projectile mirror diverged on {name!r}: row={row_value!r}, proxy={proxy_value!r}"
+                )
 
     def handle_of(self, slot: int) -> Handle:
         return self.handle_at(slot)

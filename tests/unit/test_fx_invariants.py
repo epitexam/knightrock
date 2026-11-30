@@ -29,6 +29,9 @@ FX_PACKAGE = REPO_ROOT / "src" / "presentation" / "fx"
 FX_MODULE = FX_PACKAGE / "__init__.py"
 SPAWNERS_MODULE = FX_PACKAGE / "spawners.py"
 PARTICLES_MODULE = FX_PACKAGE / "particles.py"
+DUST_MODULE = FX_PACKAGE / "dust_particles.py"
+ARC_MODULE = FX_PACKAGE / "arc_particles.py"
+FRAMES_MODULE = FX_PACKAGE / "particle_frames.py"
 DRAW_MODULE = FX_PACKAGE / "draw.py"
 SETTINGS_MODULE = REPO_ROOT / "src" / "simulation" / "settings.py"
 FX_TUNING_CLASSES = {
@@ -52,7 +55,15 @@ particle classes live in one file each, so a check that says "the cap is
 known to one place" and a check that says "every particle declares a family"
 each have a single file to read.
 """
-FX_MODULES = (DRAW_MODULE, PARTICLES_MODULE, SPAWNERS_MODULE, FX_MODULE)
+FX_MODULES = (
+    DRAW_MODULE,
+    PARTICLES_MODULE,
+    DUST_MODULE,
+    ARC_MODULE,
+    FRAMES_MODULE,
+    SPAWNERS_MODULE,
+    FX_MODULE,
+)
 SOURCE_ROOTS = ("src", "tests", "tools")
 
 
@@ -196,21 +207,22 @@ def test_every_family_is_budgeted() -> None:
     """
     assigned: set[str] = set()
     asked_for: set[str] = set()
-    for node in ast.walk(_tree(PARTICLES_MODULE)):
-        if isinstance(node, ast.Call):
-            continue
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
-            continue
-        literal = node.value
-        if not isinstance(literal, ast.Constant) or not isinstance(literal.value, str):
-            continue
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        for target in targets:
-            named = (isinstance(target, ast.Attribute) and target.attr == "family") or (
-                isinstance(target, ast.Name) and target.id == "family"
-            )
-            if named:
-                assigned.add(literal.value)
+    for path in (PARTICLES_MODULE, DUST_MODULE, ARC_MODULE):
+        for node in ast.walk(_tree(path)):
+            if isinstance(node, ast.Call):
+                continue
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                continue
+            literal = node.value
+            if not isinstance(literal, ast.Constant) or not isinstance(literal.value, str):
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                named = (isinstance(target, ast.Attribute) and target.attr == "family") or (
+                    isinstance(target, ast.Name) and target.id == "family"
+                )
+                if named:
+                    assigned.add(literal.value)
 
     spawner_tree = _tree(SPAWNERS_MODULE)
     for node in ast.walk(spawner_tree):

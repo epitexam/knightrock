@@ -23,6 +23,8 @@ class AssetLibrary:
     Surfaces are shared: callers must never mutate them.
     """
 
+    MAX_ENTRIES = 512
+
     def __init__(self) -> None:
         self._cache: dict[str, pygame.Surface] = {}
         self._frame_cache: dict[str, list[pygame.Surface]] = {}
@@ -56,6 +58,8 @@ class AssetLibrary:
 
         raw = pygame.image.load(resource_path(str(relative_path)))
         surface = raw.convert_alpha() if alpha else raw.convert()
+        if len(self._cache) >= self.MAX_ENTRIES:
+            del self._cache[next(iter(self._cache))]
         self._cache[key] = surface
         return surface
 
@@ -113,6 +117,8 @@ class AssetLibrary:
             raise FileNotFoundError(f"No PNG frames in animation directory: {directory}")
 
         frames = [self.image(frame_path) for frame_path in frame_paths]
+        if len(self._frame_cache) >= self.MAX_ENTRIES:
+            del self._frame_cache[next(iter(self._frame_cache))]
         self._frame_cache[key] = frames
         return frames
 

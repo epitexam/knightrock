@@ -13,18 +13,28 @@ the decision to rebuild the game.
 from __future__ import annotations
 
 import contextlib
-import tempfile
+import tempfile  # noqa: F401 - patch point for the copy-to-file test
 import time
-import traceback
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Literal
 
 import pygame
 import pygame.scrap
 
+from src.application.error_report import ErrorReport
+from src.application.runtime_clock import FrameClock, PygameFrameClock
 from src.presentation.display.detection import topology
 from src.presentation.display.monitors import centre_on, fit_size, opening_size
+from src.presentation.ui.error_card import (
+    CARD_BG,
+    CARD_BORDER,
+    DETAIL_BG,
+    HEADER_TEXT,
+    PRIMARY,
+    draw_button,
+    draw_warning,
+)
+from src.presentation.ui.text import t
 from src.shared.colors import Colors
 
 # The menu palette (src/presentation/ui/styles.py mirrors Colors). No alarm-red dialog:
@@ -99,8 +109,6 @@ def _window_geometry() -> tuple[tuple[int, int], tuple[int, int]]:
 def _place_window(position: tuple[int, int]) -> None:
     """Put the window where the game window would be. Best effort only."""
     with contextlib.suppress(AttributeError, pygame.error):
-        pygame.Window.from_display_module().position = position
-    with contextlib.suppress(AttributeError, pygame.error):
         pygame.display.set_window_position(position)
 
 
@@ -112,7 +120,7 @@ def _layout(surface: pygame.Surface) -> Panel:
     font = pygame.font.Font(None, max(14, height // 34))
     small = pygame.font.Font(None, max(12, height // 44))
     title_font = pygame.font.Font(None, max(16, height // 26))
-    title = title_font.render("GAME ERROR", False, TITLE)
+    title = title_font.render(t("title.error_problem"), False, HEADER_TEXT)
 
     copy = pygame.Rect(box.right - margin - 112, box.y + margin, 112, 26)
     button_w = max(120, min(200, box.width // 3 - 8))
@@ -261,23 +269,7 @@ def _handle_event(
 
 def _copy_error(text: str) -> str:
     """Put the whole traceback on the clipboard and save it as a file."""
-    path = Path(tempfile.gettempdir()) / ERROR_FILE
-    try:
-        path.write_text(text, encoding="utf-8")
-    except OSError:
-        return "Could not save the error to a file"
-    try:
-        put_text = getattr(pygame.scrap, "put_text", None)
-        if put_text is not None:
-            # pygame-ce 2.2+: one call, no explicit scrap init.
-            put_text(text)
-        else:
-            if not pygame.scrap.get_init():
-                pygame.scrap.init()
-            pygame.scrap.put(pygame.SCRAP_TEXT, text.encode("utf-8"))
-    except AttributeError, pygame.error, TypeError:
-        return f"Error saved to {path}"
-    return f"Copied to clipboard · saved to {path}"
+    return ErrorReport.from_text(text).copy(tempfile.gettempdir())
 
 
 def _button(
@@ -313,9 +305,11 @@ def _draw(
 ) -> None:
     """Paint the panel, the clipped trace, the rail and the buttons."""
     surface.fill(BACKGROUND)
-    pygame.draw.rect(surface, PANEL_BG, panel.box, border_radius=5)
-    pygame.draw.rect(surface, BORDER, panel.box, width=1, border_radius=5)
-    surface.blit(panel.title, (panel.box.x + 12, panel.box.y + 10))
+    pygame.draw.rect(surface, CARD_BG, panel.box, border_radius=5)
+    pygame.draw.rect(surface, CARD_BORDER, panel.box, width=1, border_radius=5)
+    badge = pygame.Rect(panel.box.x + 12, panel.box.y + 10, 20, 20)
+    draw_warning(surface, badge, panel.small)
+    surface.blit(panel.title, (badge.right + 8, panel.box.y + 10))
 
     summary_y = panel.box.y + 10 + panel.title.get_height() + 6
     summary_width = panel.box.width - panel.copy.width - 24
@@ -325,42 +319,52 @@ def _draw(
     )
 
     area = panel.text_area
-    surface.fill(TEXT_BG, area)
-    pygame.draw.rect(surface, BORDER, area, width=1)
+    surface.fill(DETAIL_BG, area)
+    pygame.draw.rect(surface, CARD_BORDER, area, width=1)
     visible = min(area.height - 8, trace.get_height() - state.scroll)
     if visible > 0:
         source = pygame.Rect(0, state.scroll, area.width - 12, visible)
         surface.blit(trace, (area.x + 6, area.y + 5), source)
 
-    pygame.draw.rect(surface, BORDER, panel.rail, border_radius=3)
-    pygame.draw.rect(surface, TEXT, _thumb(panel, state.scroll, maximum), border_radius=3)
+    pygame.draw.rect(surface, CARD_BORDER, panel.rail, border_radius=3)
+    pygame.draw.rect(surface, PRIMARY, _thumb(panel, state.scroll, maximum), border_radius=3)
 
     pointer = pygame.mouse.get_pos()
-    _button(surface, panel.copy, "Copy error", panel.small, active=panel.copy.collidepoint(pointer))
-    _button(
-        surface, panel.quit, "Quit the game", panel.font, active=panel.quit.collidepoint(pointer)
+    draw_button(surface, panel.copy, t("row.copy_report"), panel.small, selected=True)
+    draw_button(
+        surface,
+        panel.quit,
+        t("row.quit_game"),
+        panel.font,
+        selected=panel.quit.collidepoint(pointer),
+        destructive=True,
     )
-    _button(
+    draw_button(
         surface,
         panel.menu,
-        "Back to main menu",
+        t("row.back_to_main_menu"),
         panel.font,
-        active=panel.menu.collidepoint(pointer),
+        selected=panel.menu.collidepoint(pointer),
     )
 
-    hint = state.notice or HINT
+    hint = state.notice or f"{t('error.progress_saved')}  {HINT}"
     surface.blit(
         panel.small.render(_fit(hint, panel.small, panel.box.width - 24), False, TEXT),
         (panel.box.x + 12, panel.menu.bottom + 6),
     )
 
 
-def show_fatal_error(error: Exception) -> Choice:
-    """Show the medium error window and wait for the player's choice."""
+def show_fatal_error(error: Exception, clock: FrameClock | None = None) -> Choice:
+    """Show the medium error window and wait for the player's choice.
+
+    The clock is injectable so the grace period and the 30 fps pacing use the
+    same port as the rest of the application instead of a second wall clock.
+    """
     if not pygame.font.get_init():
         pygame.font.init()
-    text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
-    summary = _summary(text)
+    report = ErrorReport.from_exception(error)
+    text = report.traceback
+    summary = report.headline
     size, position = _window_geometry()
     surface = pygame.display.set_mode(size, pygame.RESIZABLE)
     _place_window(position)
@@ -368,11 +372,18 @@ def show_fatal_error(error: Exception) -> Choice:
     trace = _render_trace(panel, text)
     maximum = max(0, trace.get_height() - panel.text_area.height)
     state = State()
+    pacer = clock if clock is not None else PygameFrameClock()
+    elapsed = 0.0
     started = time.monotonic()
-    clock = pygame.time.Clock()
 
     while True:
-        grace = time.monotonic() - started < GRACE_SECONDS
+        # The injected clock makes the grace period testable without sleeping;
+        # the default path keeps the original wall-clock reading.
+        grace = (
+            elapsed < GRACE_SECONDS
+            if clock is not None
+            else time.monotonic() - started < GRACE_SECONDS
+        )
         for event in pygame.event.get():
             if event.type in _RESIZE_EVENTS:
                 surface = pygame.display.get_surface() or surface
@@ -391,4 +402,4 @@ def show_fatal_error(error: Exception) -> Choice:
 
         _draw(surface, panel, trace, state, summary, maximum)
         pygame.display.flip()
-        clock.tick(30)
+        elapsed += pacer.tick(30)

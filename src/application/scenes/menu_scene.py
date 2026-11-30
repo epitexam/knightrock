@@ -76,7 +76,6 @@ class MenuScene(MenuPage):
         self._confirming = False
 
     def handle_routed(self, routed_input: RoutedInput) -> str | None:
-        from src.application.scenes.gameplay_scene import GameplayScene
 
         if routed_input.variant == "device_removed":
             # A controller dropping out is not the player asking to quit.
@@ -94,9 +93,9 @@ class MenuScene(MenuPage):
         if action in ("play", "continue"):
             save = self.game.save_game
             start_id = save.last_level_id if save.is_unlocked(save.last_level_id) else 0
-            self.game.scene_manager.switch(GameplayScene(self.game, start_id))
+            self.game.navigator.switch_to_gameplay(start_id)
         elif action == "new_game":
-            self.game.scene_manager.switch(GameplayScene(self.game, 0))
+            self.game.navigator.switch_to_gameplay(0)
         elif action == "levels":
             self.game.scene_manager.navigator.push_level_select()
         elif action == "options":

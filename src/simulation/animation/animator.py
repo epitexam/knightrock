@@ -76,6 +76,23 @@ class Animator:
         self._finished = False
         self._display_cache: dict[tuple[str, int, bool, tuple[int, int]], pygame.Surface] = {}
         self._generation = library.generation
+        self._missing: list[pygame.Surface] | None = None
+
+    def _frames(self, spec: AnimationSpec) -> list[pygame.Surface]:
+        """Serve the clip, or a one-frame placeholder when art is absent.
+
+        A checkout without the git-ignored ``assets/graphics`` must still be
+        able to run a whole simulation tick: animation is presentation, so a
+        missing clip may degrade the picture but never the rules. The asset
+        library keeps its strict ``FileNotFoundError`` contract for callers
+        that need to know (notably the hazard size fallback in WorldBuilder).
+        """
+        try:
+            return self._library.frames(spec.directory)
+        except FileNotFoundError:
+            if self._missing is None:
+                self._missing = [pygame.Surface((1, 1), pygame.SRCALPHA)]
+            return self._missing
 
     @property
     def current(self) -> str:
@@ -140,7 +157,7 @@ class Animator:
         separate animation clock.
         """
         spec = self._specs[self._current]
-        last = len(self._library.frames(spec.directory)) - 1
+        last = len(self._frames(spec)) - 1
         self._frame = max(0, min(index, last))
         self._timer = 0.0
         self._finished = not spec.loop and self._frame >= last
@@ -151,7 +168,7 @@ class Animator:
         self._timer += delta_time
         while self._timer >= spec.frame_duration:
             self._timer -= spec.frame_duration
-            last = len(self._library.frames(spec.directory)) - 1
+            last = len(self._frames(spec)) - 1
             if self._frame < last:
                 self._frame += 1
             elif spec.loop:
@@ -182,7 +199,7 @@ class Animator:
         if cached is not None:
             return cached
 
-        frames = self._library.frames(spec.directory)
+        frames = self._frames(spec)
         scaled = pygame.transform.smoothscale(frames[self._frame], size)
         if not facing_right:
             scaled = pygame.transform.flip(scaled, True, False)

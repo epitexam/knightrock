@@ -22,10 +22,7 @@ from src.presentation.display.viewport import Viewport
 from src.shared.input_actions import InputAction
 from src.simulation.level.level import Level
 from src.simulation.settings import Gameplay
-from tests.conftest import requires_assets
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
-
-pytestmark = requires_assets
 
 
 class RecordingScene(Scene):
@@ -48,6 +45,18 @@ class RecordingScene(Scene):
 
     def draw(self, surface: pygame.Surface) -> None:
         self.drawn = True
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels(monkeypatch) -> None:
+    """These scene tests exercise navigation, not TMX loading."""
+    from src.simulation.level.level_manager import LevelManager
+
+    monkeypatch.setattr(
+        LevelManager,
+        "get",
+        lambda self, _level_id: make_programmatic_level_data(),
+    )
 
 
 @pytest.fixture()

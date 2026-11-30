@@ -33,9 +33,8 @@ from src.application.scenes.gameover_scene import GameOverScene
 from src.application.scenes.gameplay_scene import GameplayScene
 from src.application.scenes.pause_scene import PauseScene
 from src.simulation.settings import Debug, Simulation
-from tests.conftest import requires_assets
 
-pytestmark = [pytest.mark.usefixtures("_headless_pygame_display"), requires_assets]
+pytestmark = [pytest.mark.usefixtures("_headless_pygame_display")]
 
 
 def _changed_bytes(target: pygame.Surface, previous: bytes) -> int:
@@ -232,3 +231,12 @@ def test_a_running_game_still_interpolates(playing: Game) -> None:
     assert fraction != 1.0
     assert fraction == pytest.approx(0.004 / Simulation.TIMESTEP)
     assert playing.scene_manager.halts_simulation is False
+
+
+@pytest.fixture(autouse=True)
+def _programmatic_levels_for_scene_tests(monkeypatch) -> None:
+    """These tests exercise orchestration, not the git-ignored TMX files."""
+    from src.simulation.level.level_manager import LevelManager
+    from tests.headless.conftest import make_programmatic_level_data
+
+    monkeypatch.setattr(LevelManager, "get", lambda self, _level_id: make_programmatic_level_data())

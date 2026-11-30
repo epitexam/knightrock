@@ -10,7 +10,7 @@ rollback bookkeeping — to :meth:`update` below.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 import pygame
@@ -175,6 +175,7 @@ class GameplayLoop(CombatLoop):
         projectile_system: ProjectileSystem,
         feedback_system: FeedbackSystem,
         contact_system: ContactSystem | None = None,
+        held_keys: Callable[[], Sequence[bool]] | None = None,
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -193,6 +194,9 @@ class GameplayLoop(CombatLoop):
         self.tick_system = tick_system
         self.projectile_system = projectile_system
         self.feedback_system = feedback_system
+        # The application supplies the one hardware snapshot per tick; a bare
+        # headless loop has no keys, which keeps simulation display-independent.
+        self._held_keys = held_keys if held_keys is not None else (lambda: ())
 
     def update(
         self,
@@ -231,11 +235,13 @@ class GameplayLoop(CombatLoop):
         """
         for fighter in groups.entity_sprites:
             fighter.render_hints.previous_center = fighter.hitbox.center  # type: ignore[attr-defined]
-        self.spawn_system.process(raw_delta, player)
         effective_delta = self.begin_tick(raw_delta)
         fighters = self._fighters(groups)
 
         if effective_delta > 0.0:
+            # Debug keys share the gameplay gate: a hit-stop is a still picture,
+            # so no hardware input may act while the simulation is suspended.
+            self.spawn_system.process(raw_delta, player, self._held_keys())
             # The tick frontier: one capture per tick, before any movement or
             # attack start, so a sweep covers the whole tick including the
             # platform carry. Covers sprites spawned this tick too.
@@ -266,7 +272,6 @@ class GameplayLoop(CombatLoop):
             )
             self.contact_damage_system.process(fighters, self.entity_grid)
             self.hazard_damage_system.process(fighters, groups.hazard_sprites, self.entity_grid)
-            self._flush_combat_trace()
             self.remove_dead_entities(fighters, player)
 
             self.respawn_system.process(effective_delta, fighters)
@@ -300,11 +305,12 @@ class GameplayLoop(CombatLoop):
                     faction=fighter.faction,
                 )
 
-    def _flush_combat_trace(self) -> None:
+    def flush_combat_trace(self) -> None:
         """Dump the buffered hit candidates when the debug trace is on.
 
-        Off-by-default (``DEBUG`` + ``DEBUG_COMBAT_DUMP``); the path lives
-        under ``logs/`` next to the rotating handler configured in main.
+        Called once per frame by the application, never from inside a tick:
+        file I/O does not belong in the simulation. Off by default (``DEBUG``
+        + ``DEBUG_COMBAT_DUMP``); the path lives under ``logs/``.
         """
         trace = self.contact_system.trace
         if not trace.enabled or len(trace) == 0:

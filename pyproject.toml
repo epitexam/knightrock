@@ -35,6 +35,11 @@ ignore = [
     "UP046",
 ]
 
+[tool.ruff.lint.mccabe]
+# C901 is in the select list; make its threshold explicit instead of relying
+# on the ruff default, which can change between versions.
+max-complexity = 10
+
 [tool.ruff.format]
 quote-style = "double"
 
@@ -86,6 +91,12 @@ name = "the simulation does not depend on the composition root"
 type = "forbidden"
 source_modules = ["src.simulation"]
 forbidden_modules = ["src.application"]
+
+[[tool.importlinter.contracts]]
+name = "the simulation does not depend on presentation"
+type = "forbidden"
+source_modules = ["src.simulation"]
+forbidden_modules = ["src.presentation"]
 
 [dependency-groups]
 dev = [

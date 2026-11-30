@@ -45,7 +45,9 @@ def test_the_pad_buttons_route_as_the_menus_expect() -> None:
     router = EventRouter(InputBindings())
 
     def route(button: int) -> InputAction | None:
-        routed = router.route(pygame.event.Event(pygame.JOYBUTTONDOWN, button=button, joy=0))
+        routed = router.route(
+            pygame.event.Event(pygame.JOYBUTTONDOWN, button=button, instance_id=0)
+        )
         return routed.action if routed is not None else None
 
     assert route(XBOX_A) is InputAction.UI_CONFIRM

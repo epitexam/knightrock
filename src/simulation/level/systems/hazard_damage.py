@@ -8,6 +8,7 @@ import pygame
 from src.simulation.combat.combatant_protocol import Combatant
 from src.simulation.combat.frame_data import HitProperties
 from src.simulation.combat.knockback import KnockbackConfig
+from src.simulation.combat.pair_cooldown import PairCooldown
 from src.simulation.combat.shapes import ShapeKind, ShapePose, SweptShape
 from src.simulation.level.systems.contact_system import ContactSystem, OffensiveBox
 from src.simulation.physics.entity_grid import EntityGrid
@@ -63,10 +64,22 @@ class HazardDamageSystem:
         self._boxes: dict[int, tuple[Hazard, OffensiveBox]] = {}
         #: ``(id(hazard), target_id) -> ticks left before that hazard may
         #: damage that target again``.
-        self._cooldowns: dict[tuple[int, str], int] = {}
+        self._pair_cooldown = PairCooldown(self.CONTACT_COOLDOWN_TICKS)
         #: Pairs whose contact landed this tick; their cooldown starts once the
         #: tick is resolved.
-        self._armed: set[tuple[int, str]] = set()
+
+    def save_state(self) -> object:
+        """Partner-side snapshot hook for rollback."""
+        return self._pair_cooldown.save_state()
+
+    def load_state(self, state: object) -> None:
+        """Partner-side restore hook for rollback."""
+        self._pair_cooldown.load_state(state)
+
+    @property
+    def _cooldowns(self) -> dict[tuple[int, str], int]:
+        """The shared policy's waits, exposed under the historical name."""
+        return self._pair_cooldown.cooldowns
 
     def _can_contact(self, hazard_key: int) -> Callable[[str], bool]:
         """The contact gate for one hazard: closed while its cooldown runs.
@@ -79,7 +92,7 @@ class HazardDamageSystem:
         """
 
         def can_contact(target_id: str) -> bool:
-            return self._cooldowns.get((hazard_key, target_id), 0) <= 0
+            return self._pair_cooldown.can(hazard_key, target_id)
 
         return can_contact
 
@@ -87,7 +100,7 @@ class HazardDamageSystem:
         """Arm the cooldown of a target this hazard just touched."""
 
         def record_contact(target: Combatant) -> None:
-            self._armed.add((hazard_key, target.id))
+            self._pair_cooldown.record(hazard_key, target.id)
 
         return record_contact
 
@@ -159,8 +172,7 @@ class HazardDamageSystem:
         if len(self._boxes) != len(live):
             for key in [known for known in self._boxes if known not in live]:
                 del self._boxes[key]
-            for pair in [pair for pair in self._cooldowns if pair[0] not in live]:
-                del self._cooldowns[pair]
+            self._pair_cooldown.prune(lambda key: key in live)
         return tuple(boxes)
 
     @staticmethod
@@ -178,13 +190,8 @@ class HazardDamageSystem:
     ) -> None:
         """Apply damage for every overlap between a hazard and a live entity."""
         entities = tuple(entity_sprites)
-        self._armed = set()
+        self._pair_cooldown.begin_tick()
         self.contact_system.resolve(
             self.produce_boxes(entities, hazard_sprites), entities, entity_grid
         )
-        for pair in self._armed:
-            self._cooldowns[pair] = self.CONTACT_COOLDOWN_TICKS
-        for pair in [pair for pair, left in self._cooldowns.items() if left <= 1]:
-            del self._cooldowns[pair]
-        for pair in self._cooldowns:
-            self._cooldowns[pair] -= 1
+        self._pair_cooldown.commit()

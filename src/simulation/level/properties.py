@@ -15,6 +15,7 @@ real bool: the string case is a level that was edited by hand, which is worth
 saying out loud rather than guessing at.
 """
 
+import math
 from typing import Any
 
 
@@ -32,12 +33,18 @@ def number(properties: dict, key: str, default: float, *, where: str) -> float:
     if isinstance(value, bool):
         raise _bad(key, value, "a number", where)
     if isinstance(value, (int, float)):
-        return float(value)
+        number_value = float(value)
+        if math.isfinite(number_value):
+            return number_value
+        raise _bad(key, value, "a finite number", where)
     if isinstance(value, str):
         try:
-            return float(value)
+            number_value = float(value)
         except ValueError:
             raise _bad(key, value, "a number", where) from None
+        if math.isfinite(number_value):
+            return number_value
+        raise _bad(key, value, "a finite number", where)
     raise _bad(key, value, "a number", where)
 
 

@@ -20,7 +20,7 @@ def _fake_level(tick: int = 0) -> SimpleNamespace:
     def save_state() -> LevelSnapshot:
         snap = LevelSnapshot(
             tick=level.tick,
-            hit_stop_timer=0.0,
+            hit_stop_timer=float(level.tick),
             respawn_timer=0.0,
             deaths=0,
             exit_reached=False,
@@ -127,3 +127,30 @@ def test_clear_drops_every_buffered_snapshot() -> None:
     assert len(system) == 0
     assert system.oldest_tick is None
     assert system.latest_tick is None
+
+
+def test_unchanged_ticks_alias_the_last_real_snapshot() -> None:
+    """No state change means no new copy, but rollback still reaches that tick."""
+    from src.simulation.rollback import RollbackSystem
+
+    system = RollbackSystem(capacity=4)
+
+    def save_state() -> LevelSnapshot:
+        return LevelSnapshot(
+            tick=level.tick,
+            hit_stop_timer=0.0,
+            respawn_timer=0.0,
+            deaths=0,
+            exit_reached=False,
+            player_dead_emitted=False,
+            completed_emitted=False,
+        )
+
+    level = SimpleNamespace(tick=0, save_state=save_state, load_state=None)
+    for tick in range(5):
+        level.tick = tick
+        system.record(level)
+
+    assert len(system) == 1
+    assert system.can_rollback_to(4)
+    assert system._find(4) is system._find(0)  # noqa: SLF001 - alias under test

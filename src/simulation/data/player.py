@@ -55,6 +55,9 @@ def _read_wall_jumps(value: JsonValue, where: str) -> int | float:
         if value == "inf":
             return math.inf
         raise GameplayDataError(f"{where}: unknown wall-jump value {value!r}")
+    if isinstance(value, float) and math.isinf(value) and value > 0:
+        # The documented "unlimited" sentinel; JSON files spell it "inf".
+        return math.inf
     try:
         number = read_number(value, where)
     except (TypeError, ValueError) as exc:

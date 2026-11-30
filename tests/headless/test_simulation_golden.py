@@ -28,11 +28,8 @@ from src.simulation.combat.knockback import NULL_KNOCKBACK
 from src.simulation.level.level import Level
 from src.simulation.level.level_data import LevelConfig, LevelData, ObjectData, ObjectLayerData
 from src.simulation.sprites import MovingPlatform
-from tests.conftest import requires_assets
 from tests.fakes import HazardStub
 from tests.headless.conftest import make_viewport
-
-pytestmark = requires_assets
 
 SEED = 20260913
 TICKS = 300

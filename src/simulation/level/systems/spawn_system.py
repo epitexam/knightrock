@@ -124,7 +124,12 @@ class SpawnSystem:
         """Longest remaining debug-spawn cooldown."""
         return max([*self.spawn_cooldowns.values(), *self.debug_cooldowns.values(), 0.0])
 
-    def process(self, delta_time: float, player: Player) -> None:
+    def process(
+        self,
+        delta_time: float,
+        player: Player,
+        held_keys: Sequence[bool] | None = None,
+    ) -> None:
         """Decay cooldowns, then spawn enemies for the debug keys held.
 
         The whole method is the Phase 5 test bench, and none of it can act
@@ -137,7 +142,10 @@ class SpawnSystem:
         if not Debug.is_enabled():
             return
         self._decay_cooldowns(delta_time)
-        keys = pygame.key.get_pressed()
+        # The loop passes a snapshot captured once at the tick frontier. The
+        # fallback keeps direct bench calls working, but no production tick
+        # polls the keyboard from inside this system.
+        keys = held_keys if held_keys is not None else pygame.key.get_pressed()
         self._spawn_enemies(keys, player)
         self._trigger_attacks(keys, player)
         self.tick_attack_replay(player)
@@ -152,14 +160,19 @@ class SpawnSystem:
             if cooldown > 0:
                 self.debug_cooldowns[action] = cooldown - delta_time
 
+    @staticmethod
+    def _held(keys: Sequence[bool], key: int) -> bool:
+        """A short snapshot (or a malformed one) simply has no key pressed."""
+        return 0 <= key < len(keys) and bool(keys[key])
+
     def _spawn_enemies(self, keys: Sequence[bool], player: Player) -> None:
         for key, enemy_name in DEBUG_SPAWNS.items():
-            if keys[key] and self.spawn_cooldowns[enemy_name] <= 0:
+            if self._held(keys, key) and self.spawn_cooldowns[enemy_name] <= 0:
                 self._spawn_enemy(enemy_name, player)
 
     def _trigger_attacks(self, keys: Sequence[bool], player: Player) -> None:
         for key, attack_name in DEBUG_ATTACKS.items():
-            if not (keys[key] and self._debug_ready(attack_name)):
+            if not (self._held(keys, key) and self._debug_ready(attack_name)):
                 continue
             try:
                 started = self.trigger_test_attack(player, attack_name)
@@ -180,7 +193,7 @@ class SpawnSystem:
         for key, config in DEBUG_SHOTS.items():
             action = f"shot_{id(config)}"
             if (
-                keys[key]
+                self._held(keys, key)
                 and self._debug_ready(action)
                 and self.fire_test_projectile(player, config) is not None
             ):
@@ -188,7 +201,7 @@ class SpawnSystem:
 
     def _pop_juggle(self, keys: Sequence[bool], player: Player) -> None:
         if (
-            keys[DEBUG_JUGGLE_KEY]
+            self._held(keys, DEBUG_JUGGLE_KEY)
             and self._debug_ready("juggle_dummy")
             and self.spawn_juggle_dummy(player) is not None
         ):

@@ -19,6 +19,11 @@ class SceneNavigator:
     def __init__(self, game: SceneContext) -> None:
         self.game = game
 
+    def switch_to_menu(self) -> None:
+        from src.application.scenes.menu_scene import MenuScene
+
+        self.game.scene_manager.switch(MenuScene(self.game))
+
     def switch_to_gameplay(self, level_id: int) -> None:
         from src.application.scenes.gameplay_scene import GameplayScene
 

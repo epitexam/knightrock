@@ -25,7 +25,6 @@ from src.simulation.combat.combatant_protocol import Combatant, DamageResult, Fi
 from src.simulation.combat.frame_data import AttackDefinition, Height, MoveId, Stance
 from src.simulation.combat.knockback import KnockbackConfig
 from src.simulation.combat.shapes import ShapeKind, ShapePose, SweptShape
-from src.simulation.combat.sweep import swept_box
 from src.simulation.ecs.combat_table import CombatTable
 from src.simulation.ecs.geometry_table import GeometryTable
 from src.simulation.ecs.movement_table import MovementTable
@@ -39,6 +38,9 @@ from src.simulation.entities.components.reaction import (
     ReactionComponent,
     ReactionStatus,
 )
+from src.simulation.entities.facades.geometry import GeometryFacade
+from src.simulation.entities.facades.kinematics import KinematicsFacade
+from src.simulation.entities.facades.status import StatusFacade
 from src.simulation.entities.hurtbox_zones import HurtboxZoneDef
 from src.simulation.entities.id_factory import IdFactory, shared_id_factory
 from src.simulation.entities.player_controllers import DashController
@@ -256,6 +258,9 @@ class Entity:
         self.spatial_hash: SpatialHash | None = spatial_hash
         # Owns velocity and surface contacts, exposed by the properties below.
         self._movement = MovementComponent(self)
+        self.kinematics = KinematicsFacade(self)
+        self.status = StatusFacade(self)
+        self.geometry = GeometryFacade(self)
         self.moving_platforms: Iterable[MovingPlatform] = []
         # The lock that damps the run after a wall jump; only the player has one.
         self.wall_jump_lock: WallJumpLock | None = None
@@ -424,22 +429,22 @@ class Entity:
     @property
     def health(self) -> float:
         """Current health, clamped to [0, max_health]."""
-        return self.vitals.health
+        return self.status.health
 
     @health.setter
     def health(self, value: float) -> None:
         """Set health, clamping to valid range and triggering death if needed."""
-        self.vitals.health = value
+        self.status.health = value
 
     @property
     def max_health(self) -> float:
         """Maximum health cap."""
-        return self.vitals.max_health
+        return self.status.max_health
 
     @max_health.setter
     def max_health(self, value: float) -> None:
         """Set maximum health, ensuring it's at least 1.0."""
-        self.vitals.max_health = value
+        self.status.max_health = value
 
     @property
     def stance(self) -> Stance:
@@ -459,65 +464,65 @@ class Entity:
     @property
     def is_dead(self) -> bool:
         """Whether the entity has been defeated."""
-        return self.vitals.is_dead
+        return self.status.is_dead
 
     @is_dead.setter
     def is_dead(self, value: bool) -> None:
-        self.vitals.is_dead = value
+        self.status.is_dead = value
 
     @property
     def spawn_pos(self) -> Vector2:
         """Position used to reset the entity after death."""
-        return self.vitals.spawn_pos
+        return self.status.spawn_pos
 
     @spawn_pos.setter
     def spawn_pos(self, value: Vector2) -> None:
-        self.vitals.spawn_pos = value
+        self.status.spawn_pos = value
 
     @property
     def invincibility_timer(self) -> float:
         """Remaining invincibility time in seconds."""
-        return self.vitals.invincibility_timer
+        return self.status.invincibility_timer
 
     @invincibility_timer.setter
     def invincibility_timer(self, value: float) -> None:
-        self.vitals.invincibility_timer = value
+        self.status.invincibility_timer = value
 
     @property
     def invincibility_duration(self) -> float:
         """Duration of invincibility frames after taking damage."""
-        return self.vitals.invincibility_duration
+        return self.status.invincibility_duration
 
     @invincibility_duration.setter
     def invincibility_duration(self, value: float) -> None:
-        self.vitals.invincibility_duration = value
+        self.status.invincibility_duration = value
 
     @property
     def stagger_timer(self) -> float:
         """Remaining stagger time in seconds."""
-        return self.vitals.stagger_timer
+        return self.status.stagger_timer
 
     @stagger_timer.setter
     def stagger_timer(self, value: float) -> None:
-        self.vitals.stagger_timer = value
+        self.status.stagger_timer = value
 
     @property
     def super_armor(self) -> bool:
         """Whether the entity currently ignores stagger."""
-        return self.vitals.super_armor
+        return self.status.super_armor
 
     @super_armor.setter
     def super_armor(self, value: bool) -> None:
-        self.vitals.super_armor = value
+        self.status.super_armor = value
 
     @property
     def super_armor_count(self) -> int:
         """Consecutive hits absorbed by super armor."""
-        return self.vitals.super_armor_count
+        return self.status.super_armor_count
 
     @super_armor_count.setter
     def super_armor_count(self, value: int) -> None:
-        self.vitals.super_armor_count = value
+        self.status.super_armor_count = value
 
     # ------------------------------------------------------------------
     # Kinematic state lives in the level's dense movement table for fighters
@@ -588,35 +593,20 @@ class Entity:
     @property
     def velocity(self) -> Vector2:
         """Current velocity, backed by the dense row when bound to a level."""
-        if self.movement_table is not None and self.movement_slot is not None:
-            view, _ = self.movement_table.views_for(self.movement_slot)
-            return cast(Vector2, view)
-        return self._movement.velocity
+        return self.kinematics.velocity
 
     @velocity.setter
     def velocity(self, value: Vector2) -> None:
-        if self.movement_table is not None and self.movement_slot is not None:
-            view, _ = self.movement_table.views_for(self.movement_slot)
-            view.update(value.x, value.y)
-            return
-        self._movement.velocity = value
+        self.kinematics.velocity = value
 
     @property
     def on_surface(self) -> dict[str, bool]:
         """Contact flags, backed by the dense row when bound to a level."""
-        if self.movement_table is not None and self.movement_slot is not None:
-            _, view = self.movement_table.views_for(self.movement_slot)
-            return cast(dict[str, bool], view)
-        return self._movement.on_surface
+        return self.kinematics.on_surface
 
     @on_surface.setter
     def on_surface(self, value: dict[str, bool]) -> None:
-        if self.movement_table is not None and self.movement_slot is not None:
-            _, view = self.movement_table.views_for(self.movement_slot)
-            for flag in ("floor", "left", "right"):
-                view[flag] = value.get(flag, False)
-            return
-        self._movement.on_surface = value
+        self.kinematics.on_surface = value
 
     @property
     def is_dashing(self) -> bool:
@@ -651,17 +641,12 @@ class Entity:
         everywhere in ``src``, and the multi-hurtbox zones are derived from it
         (see ``sync_rects``).
         """
-        if self.geometry_table is not None and self.geometry_slot is not None:
-            return self.geometry_table.hitbox_of(self.geometry_slot)
-        return self._pushbox
+        return self.geometry.hitbox
 
     @hitbox.setter
     def hitbox(self, value: pygame.FRect) -> None:
         """Rebind the collider, including the dense row when bound."""
-        if self.geometry_table is not None and self.geometry_slot is not None:
-            self.geometry_table.column("hitbox")[self.geometry_slot] = value
-        else:
-            self._pushbox = value
+        self.geometry.hitbox = value
 
     @property
     def hurtbox(self) -> pygame.FRect:
@@ -670,31 +655,27 @@ class Entity:
         Legacy single-zone configurations are exactly that one zone, so the
         union view stays byte-identical to the pre-P2 ``hurtbox``.
         """
-        return self._hurtbox_union
+        return self.geometry.hurtbox
 
     @property
     def hurtboxes(self) -> tuple[pygame.FRect, ...]:
         """Every damage-receiving zone (single legacy zone by default)."""
-        return tuple(self._hurtbox_rects)
+        return self.geometry.hurtboxes
 
     @property
     def hurtbox_tags(self) -> tuple[tuple[str, ...], ...]:
         """Per-zone invulnerability tags, including active state tags."""
-        airborne = not self.on_surface.get("floor", False)
-        return tuple(
-            zone.tags + (("airborne",) if airborne and "airborne" in zone.invuln_states else ())
-            for zone in self._zones
-        )
+        return self.geometry.hurtbox_tags
 
     @property
     def hurtbox_mult(self) -> tuple[float, ...]:
         """Per-zone localized damage multiplier (parallel to ``hurtboxes``)."""
-        return tuple(zone.mult for zone in self._zones)
+        return self.geometry.hurtbox_mult
 
     @property
     def hurtbox_zone_names(self) -> tuple[str, ...]:
         """Per-zone debug names (parallel to ``hurtboxes``; ``""`` when unnamed)."""
-        return tuple(zone.name for zone in self._zones)
+        return self.geometry.hurtbox_zone_names
 
     def capture_sweep_origin(self) -> None:
         """Freeze the current zones as the next tick's sweep origin.
@@ -707,10 +688,10 @@ class Entity:
 
     def swept_pushbox(self) -> pygame.FRect:
         """Return the physical pushbox swept over the current tick."""
-        return swept_box(self._prev_pushbox, self._pushbox)
+        return self.geometry.swept_pushbox()
 
     def swept_contact_shapes(self) -> tuple[SweptShape, ...]:
-        return (SweptShape(self._previous_contact_shape, self.contact_shape),)
+        return self.geometry.swept_contact_shapes()
 
     def swept_hurtboxes(self) -> tuple[pygame.FRect, ...]:
         """Per-zone swept rectangles for the current tick.
@@ -719,13 +700,7 @@ class Entity:
         ``SWEEP_MIN_DISPLACEMENT_PX`` but less than
         ``SWEEP_MAX_DISPLACEMENT_PX`` stays hittable for one tick.
         """
-        return tuple(
-            swept_box(
-                self._prev_hurtboxes[index] if index < len(self._prev_hurtboxes) else None,
-                rect,
-            )
-            for index, rect in enumerate(self._hurtbox_rects)
-        )
+        return self.geometry.swept_hurtboxes()
 
     def swept_hurtbox(self) -> pygame.FRect:
         """Union of the per-zone swept rectangles (legacy single-view API)."""
@@ -1392,7 +1367,16 @@ class Entity:
             state_machine=self.state_machine.save_state(),
         )
         snap.groups = list(self.presentation.groups()) if self.presentation is not None else []
-        snap.extra = {
+        snap.extra = self.state_extras()
+        return snap
+
+    def state_extras(self) -> dict[str, Any]:
+        """The entity-specific scalar state captured in ``EntitySnapshot.extra``.
+
+        Kept separate from :meth:`save_state` so the rollback pre-filter can
+        read the same fields without constructing a whole snapshot.
+        """
+        return {
             "gravity_scale": self.gravity_scale,
             "juggle_timer": self.juggle_timer,
             "otg_timer": self.otg_timer,
@@ -1402,7 +1386,6 @@ class Entity:
             "stun_duration": self.stun_duration,
             "stun_decay_delay": self.stun_decay_delay,
         }
-        return snap
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
         """Restore the full simulation state from a rollback snapshot.

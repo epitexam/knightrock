@@ -1443,3 +1443,58 @@ def test_a_second_crash_uses_the_static_fallback(
     game._fatal_screen_shown = True
 
     assert game._enter_fatal_screen(RuntimeError("again")) is False
+
+
+def test_a_second_failed_level_load_still_shows_the_error_screen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A crash after returning from the first error page must not escape ``run``."""
+    game = Game(save_path=tmp_path / "save.json", bindings_path=tmp_path / "settings.json")
+    game._initialize()
+    monkeypatch.setattr(game, "bootstrap", Mock())
+    monkeypatch.setattr(pygame, "quit", Mock())
+    calls = 0
+
+    def loop() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("first failed load")
+        if calls == 2:
+            scene = game.scene_manager.current
+            assert isinstance(scene, FatalErrorScene)
+            scene.update(1.0)
+            index = next(i for i, item in enumerate(scene.model.items) if item.action == "menu")
+            scene.handle_routed(
+                RoutedInput(
+                    action=InputAction.UI_POINTER_DOWN,
+                    device=InputDevice.MOUSE,
+                    position=scene.view.item_rects[index].center,
+                )
+            )
+            raise RuntimeError("second failed load")
+        raise SystemExit
+
+    monkeypatch.setattr(game, "_run_loop", loop)
+
+    with pytest.raises(SystemExit):
+        game.run()
+
+    assert calls == 3
+    assert isinstance(game.scene_manager.current, FatalErrorScene)
+
+
+def test_a_successful_retry_exits_with_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game = Game(save_path=tmp_path / "save.json", bindings_path=tmp_path / "settings.json")
+    monkeypatch.setattr(game, "bootstrap", Mock(side_effect=[RuntimeError("boot"), None]))
+    monkeypatch.setattr(game, "_run_loop", Mock())
+    monkeypatch.setattr(game, "_handle_fatal_error", Mock())
+    monkeypatch.setattr("src.application.game.show_fatal_error", Mock(return_value="retry"))
+    monkeypatch.setattr(pygame, "quit", Mock())
+
+    with pytest.raises(SystemExit) as exit_info:
+        game.run()
+
+    assert exit_info.value.code == 0

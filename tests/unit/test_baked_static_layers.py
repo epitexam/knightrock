@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 
 import pygame
+import pytest
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -25,10 +26,9 @@ from src.presentation.display.viewport import Viewport  # noqa: E402
 from src.presentation.rendering.static_layer import bake_static_layer  # noqa: E402
 from src.simulation.level.level import Level  # noqa: E402
 from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager  # noqa: E402
-from tests.conftest import requires_assets  # noqa: E402
 
 # The real level and its tile art are git-ignored; a fresh checkout has neither.
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 
 def _level(window: tuple[int, int] = (1152, 648)) -> Level:
