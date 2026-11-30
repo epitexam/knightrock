@@ -23,9 +23,8 @@ from src.presentation.rendering.tile_chunk_index import CHUNK_TILES, TileChunkIn
 from src.simulation.level.level import Level
 from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager
 from src.simulation.settings import World
-from tests.conftest import requires_assets
 
-pytestmark = requires_assets
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 TILE = World.TILE_SIZE
 

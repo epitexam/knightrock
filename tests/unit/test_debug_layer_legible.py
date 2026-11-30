@@ -55,7 +55,7 @@ def _renderer(density: float) -> PanelRenderer:
 # --------------------------------------------------------------------------
 
 
-pytestmark = requires_assets
+pytestmark = [requires_assets]
 
 
 @pytest.mark.parametrize("offset", [(0.0, 0.0), (300.0, 1103.0), (2400.0, 0.0)])

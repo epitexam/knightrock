@@ -22,7 +22,7 @@ from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.sprites import LevelExit
 from tests.conftest import requires_assets
 
-pytestmark = requires_assets
+pytestmark = [requires_assets]
 
 
 @pytest.fixture(scope="module", autouse=True)

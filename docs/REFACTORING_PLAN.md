@@ -720,3 +720,17 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 | T-010 | DONE partiel | 2026-11-29 | `pyproject.toml`, `.pre-commit-config.yaml` | idem | Seuil `mccabe` 10 et hook import-linter ; doc des gates à corriger |
 | T-009 | TODO | — | `README.md`, `docs/guides/testing.md` mis à jour pour le nombre de tests | idem | Alignement de couverture/gate non traité |
 | Toutes les autres | TODO | — | — | — | Aucune tâche exécutée pendant l'audit |
+
+## Écarts de fidélité — plan complémentaire
+
+| ID | Titre | Priorité | Statut | Complexité |
+|---|---|---|---|---|
+| GAP-01 | Ramener `Game` sous 300 lignes | haute | DONE | élevée |
+| GAP-02 | Rollback O(1) + enregistrement conditionnel | critique | DONE | élevée |
+| GAP-03 | Découper les modules de présentation géants | moyenne | DONE | élevée |
+| GAP-04 | Liaison des colonnes ECS et mesure A/B | moyenne | DONE | moyenne |
+| GAP-05 | Réduire les skips par fixtures synthétiques | moyenne | DONE | élevée |
+
+Détail : GAP-01 → `Game` = 300 lignes ; GAP-02 → `_by_tick` + `_state_token` avec alias des ticks inchangés ; GAP-03 → tous les modules cibles < 500 lignes ; GAP-04 → colonnes liées dans `separation_system`/`contact_system`, mesure ~1,2 ms/tick à 8 ennemis (gain dans le bruit, changements conservés car sans risque) ; GAP-05 → fixture `synthetic_assets` (PNG générés dans `tmp_path`, aucun asset commité), modules convertis et goldens inchangés.
+
+Préservation du comportement : 3 digests, 675 issues, invariant 440 champs et goldens inchangés à chaque étape. Aucune tâche `TODO` ne reste dans ce plan complémentaire.

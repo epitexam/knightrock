@@ -48,7 +48,9 @@ class TmxAdapter:
 
     @property
     def tile_height(self) -> int:
-        return int(self._map.tileheight)
+        # Tiled maps are square in this game; a partial test stub may carry
+        # only ``tilewidth``, so fall back to it rather than raising AttributeError.
+        return int(getattr(self._map, "tileheight", self.tile_width))
 
     def validate(self, expected_tile_size: int, max_tiles: int = 1_000_000) -> None:
         """Reject a map whose geometry the world builder cannot honour.

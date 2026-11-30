@@ -400,12 +400,15 @@ class ContactSystem:
         target_list = self._resolve_target_list
         order = self._resolve_order
         ghosts = tuple(target for target in target_list if target.dodge_ghost is not None)
+        # The metrics object is touched once per candidate pair; keep it local
+        # instead of resolving ``self`` on every hit test.
+        metrics = self.metrics
 
         for box in boxes:
             if ghosts and box.attacker is not None:
                 self._resolve_ghosts(box, ghosts)
             for target in self._candidates(box, target_list, order, entity_grid):
-                self.metrics.pairs_tested += 1
+                metrics.pairs_tested += 1
                 if box.kind == "melee":
                     contact = _first_vulnerable_zone(
                         target,
@@ -415,14 +418,14 @@ class ContactSystem:
                     )
                     if contact is None:
                         continue
-                    self.metrics.overlaps += 1
+                    metrics.overlaps += 1
                     self._target_geometry.reset()
                     self._resolve_melee(box, target, contact[0], contact[1])
                 else:
                     target_box = self._target_geometry.for_box(box, target)
                     if not _generic_hit(box, target_box):
                         continue
-                    self.metrics.overlaps += 1
+                    metrics.overlaps += 1
                     self._target_geometry.reset()
                     self._resolve_generic(box, target)
                 if self.trace.enabled and self.zone_contacts:

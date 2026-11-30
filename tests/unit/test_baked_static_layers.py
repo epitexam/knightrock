@@ -28,7 +28,7 @@ from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager  # noqa
 from tests.conftest import requires_assets  # noqa: E402
 
 # The real level and its tile art are git-ignored; a fresh checkout has neither.
-pytestmark = requires_assets
+pytestmark = [requires_assets]
 
 
 def _level(window: tuple[int, int] = (1152, 648)) -> Level:

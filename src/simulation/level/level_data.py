@@ -155,7 +155,10 @@ class LevelData:
                 if name == DATA_LAYER_NAME and objects:
                     config = _config_from_properties(objects[0].properties)
 
-        adapter.validate(World.TILE_SIZE)
+        try:
+            adapter.validate(World.TILE_SIZE)
+        except ValueError as error:
+            raise LevelDataError(str(error)) from error
         tile_size = adapter.tile_width
 
         return cls(
