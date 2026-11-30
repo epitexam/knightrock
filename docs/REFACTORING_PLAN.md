@@ -739,13 +739,13 @@ Préservation du comportement : 3 digests, 675 issues, invariant 440 champs et g
 
 | ID | Titre | Priorité | Statut | Résultat |
 |---|---|---|---|---|
-| RES-01 | Pré-filtre rollback sans capture inutile | critique | DONE | `state_marker()` conservatif, `_state_token` autoritaire, tests de mutation et différentiel verts |
+| RES-01b | Marqueur rollback conservateur complet (RNG, extras, groupes, handles) | critique | DONE | `state_marker()` conservatif, `_state_token` autoritaire, tests de mutation et différentiel verts |
 | RES-02 | Harnais A/B conforme au protocole | haute | DONE | 9 rounds isolés, checksum stable, +2,82 % < 5 % → revert GAP-04 |
 | RES-03 | Fixture synthétique étendue | moyenne | DONE | 216 tests convertis, ~3 ancrages gated, aucun asset commité |
-| RES-04 | Vérification finale | haute | DONE | voir ci-dessous |
+| RES-04b | Re-vérification finale | haute | DONE | voir ci-dessous |
 
-Vérification RES-04 : `pytest` 3906 passés / 1 skippé (avec assets présents dans ce checkout) ;
-`mypy` 0 erreur (257 fichiers) ; Ruff/import-linter verts ; `main.py --check` exit 0.
+Vérification RES-04b : `pytest` 3908 passés / 1 skippé (avec assets présents dans ce checkout) ;
+`mypy` 0 erreur (258 fichiers) ; Ruff/import-linter verts ; `main.py --check` exit 0.
 Les 3 digests, la matrice 675, l'invariant 440 champs et les goldens sont inchangés.
 En checkout sans assets, seuls les 2 tests du manifeste et le test des spikes livrées restent gated.
 Aucun `TODO` ne subsiste dans le plan.

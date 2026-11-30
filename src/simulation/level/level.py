@@ -5,6 +5,7 @@ The Level facade: it builds a world and delegates its tick to the systems.
 import logging
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
+from enum import Enum
 from typing import TYPE_CHECKING, cast
 
 import pygame
@@ -79,6 +80,29 @@ def _default_renderer(
 
 
 logger = logging.getLogger(__name__)
+
+
+def _plain_marker_value(value: object) -> object:
+    """A stable, hashable view of a scalar/small field, or None for objects."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, pygame.math.Vector2):
+        return (value.x, value.y)
+    if isinstance(value, (pygame.Rect, pygame.FRect)):
+        return (value.x, value.y, value.w, value.h)
+    if isinstance(value, (tuple, list)):
+        items = tuple(_plain_marker_value(item) for item in value)
+        return items if all(item is not None for item in items) else None
+    if isinstance(value, (set, frozenset)):
+        return tuple(sorted(str(item) for item in value))
+    if isinstance(value, dict):
+        pairs = [(str(key), repr(_plain_marker_value(item))) for key, item in value.items()]
+        if any(text == "None" for _, text in pairs):
+            return None
+        return tuple(sorted(pairs))
+    return None
 
 
 class Level:
@@ -469,16 +493,6 @@ class Level:
         alias a changed tick, so the full ``_state_token`` check remains the
         authority once a marker difference is seen.
         """
-        extra_keys = (
-            "gravity_scale",
-            "juggle_timer",
-            "otg_timer",
-            "parries_given",
-            "stun",
-            "stun_max",
-            "stun_duration",
-            "stun_decay_delay",
-        )
         fighters = tuple(
             (
                 entity.id,
@@ -492,7 +506,41 @@ class Level:
                 repr(entity.state_machine.save_state()),
                 repr(entity.vitals.save_state()),
                 repr(entity.combat.save_state()),
-                tuple(getattr(entity, key, None) for key in extra_keys),
+                tuple(
+                    (name, repr(plain))
+                    for name, value in vars(entity).items()
+                    if name not in ("id", "entity")
+                    and (plain := _plain_marker_value(value)) is not None
+                ),
+                repr(entity.state_extras()),
+                tuple(
+                    (
+                        name,
+                        tuple(
+                            (field, repr(plain))
+                            for field, value in vars(part).items()
+                            if (plain := _plain_marker_value(value)) is not None
+                        ),
+                    )
+                    for name in (
+                        "vitals",
+                        "_movement",
+                        "combat",
+                        "state_machine",
+                        "jump",
+                        "dash",
+                        "battery",
+                        "fury",
+                        "slot",
+                        "prompt",
+                        "input_handler",
+                    )
+                    if (part := getattr(entity, name, None)) is not None
+                ),
+                hash(entity.rng.getstate()),
+                tuple(sorted(group.__class__.__name__ for group in entity.presentation.groups()))
+                if entity.presentation is not None
+                else (),
             )
             for entity in self.groups.fighters
         )
@@ -513,6 +561,7 @@ class Level:
                 repr(shot.config),
                 repr(shot.contact_shape),
                 frozenset(shot.targets_hit),
+                self.projectile_system.handle_for(shot),
             )
             for shot in self.groups.projectile_sprites
             if isinstance(shot, Projectile)

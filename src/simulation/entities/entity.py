@@ -1367,7 +1367,16 @@ class Entity:
             state_machine=self.state_machine.save_state(),
         )
         snap.groups = list(self.presentation.groups()) if self.presentation is not None else []
-        snap.extra = {
+        snap.extra = self.state_extras()
+        return snap
+
+    def state_extras(self) -> dict[str, Any]:
+        """The entity-specific scalar state captured in ``EntitySnapshot.extra``.
+
+        Kept separate from :meth:`save_state` so the rollback pre-filter can
+        read the same fields without constructing a whole snapshot.
+        """
+        return {
             "gravity_scale": self.gravity_scale,
             "juggle_timer": self.juggle_timer,
             "otg_timer": self.otg_timer,
@@ -1377,7 +1386,6 @@ class Entity:
             "stun_duration": self.stun_duration,
             "stun_decay_delay": self.stun_decay_delay,
         }
-        return snap
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
         """Restore the full simulation state from a rollback snapshot.
