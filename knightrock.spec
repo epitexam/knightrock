@@ -1,6 +1,6 @@
 # knightrock.spec
+import os
 from pathlib import Path
-
 
 spec_path = Path(SPECPATH).resolve()
 project_root = spec_path if spec_path.is_dir() else spec_path.parent
@@ -30,7 +30,7 @@ exe = EXE(
     debug=False,
     strip=True,
     upx=False,
-    console=False,
+    console=os.environ.get("KNIGHTROCK_CONSOLE") == "1",
 )
 
 coll = COLLECT(

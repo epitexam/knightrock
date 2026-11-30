@@ -1,9 +1,12 @@
 """Application bootstrap: logging setup (dictConfig) then Game."""
 
+import contextlib
 import logging
 import logging.config
+import os
 import sys
 from dataclasses import replace
+from pathlib import Path
 from typing import cast
 
 from src.application.fatal_screen import show_fatal_error
@@ -70,6 +73,26 @@ def main() -> None:
 logger = logging.getLogger(__name__)
 
 
+def _check_log_path() -> Path:
+    """Where `check()` records its phase log; readable even on a windowed exe."""
+    return Path(os.environ.get("KNIGHTROCK_CHECK_LOG", "knightrock-check.log"))
+
+
+def _check_phase(message: str, log_path: Path) -> None:
+    """Report one phase; never let a missing console stream break the check.
+
+    A PyInstaller windowed build has ``sys.stdout``/``sys.stderr`` set to
+    ``None``, so printing is best-effort; the file always records the phase so
+    a CI step can show where a slow or stuck packaged launch stopped.
+    """
+    line = f"[knightrock-check] {message}"
+    with contextlib.suppress(Exception):  # diagnostics must not break the check
+        if sys.stderr is not None:
+            print(line, file=sys.stderr, flush=True)
+    with contextlib.suppress(OSError), log_path.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
 def check() -> None:
     """Verify a boot and one frame, then exit. The CI smoke test uses this.
 
@@ -77,20 +100,33 @@ def check() -> None:
     here means the check exercises the same load, layout and draw path as a
     real launch, without opening the interactive error screen or waiting for
     input that a headless driver cannot deliver. The full traceback is written
-    to stderr and the exit code says whether the build is sound.
+    to stderr and the exit code says whether the build is sound. Phases are
+    recorded (console + ``knightrock-check.log``) so a packaged slow/hung
+    launch can be located even when no console exists.
     """
     _setup_logging()
     game: Game | None = None
+    log_path = _check_log_path()
+    with contextlib.suppress(OSError):
+        log_path.write_text("", encoding="utf-8")
+    _check_phase("setup-logging", log_path)
     try:
+        _check_phase("build-game", log_path)
         game = _build_game(RuntimeConfig.from_environment())
+        _check_phase("bootstrap", log_path)
         game.bootstrap()
+        _check_phase("step", log_path)
         game.step()
+        _check_phase("shutdown", log_path)
     except Exception as error:
         logger.critical("Fatal error; the game cannot continue", exc_info=error)
+        _check_phase(f"error {type(error).__name__}: {error}", log_path)
         raise SystemExit(1) from error
     finally:
         if game is not None:
             game.shutdown()
+            _check_phase("shutdown done", log_path)
+    _check_phase("done", log_path)
 
 
 def main_debug() -> None:
