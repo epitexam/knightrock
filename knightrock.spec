@@ -19,6 +19,11 @@ a = Analysis(
     excludes=[],
 )
 
+# GNU strip corrupts Windows PE binaries (VC runtime and api-ms-win-* UCRT
+# stubs); the packaged exe then fails to load before any Python code runs, and
+# a windowed build shows a modal error dialog no CI runner can dismiss.
+strip = os.name != "nt"
+
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -28,7 +33,7 @@ exe = EXE(
     exclude_binaries=True,
     name="knightrock",
     debug=False,
-    strip=True,
+    strip=strip,
     upx=False,
     console=os.environ.get("KNIGHTROCK_CONSOLE") == "1",
 )
@@ -38,6 +43,6 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     name="knightrock",
-    strip=True,
+    strip=strip,
     upx=False,
 )
