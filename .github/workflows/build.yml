@@ -132,6 +132,10 @@ jobs:
                   f"Packaged --check failed with code {result.returncode}"
               )
           PY
+      - name: Show packaged --check phase log
+        if: failure()
+        shell: bash
+        run: cat knightrock-check.log || true
       - name: Compress build (Unix)
         if: runner.os != 'Windows'
         run: tar -czf ${{ matrix.artifact_name }}.tar.gz -C dist knightrock
