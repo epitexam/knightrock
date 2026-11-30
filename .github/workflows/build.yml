@@ -95,6 +95,7 @@ jobs:
           import subprocess
           import sys
           from pathlib import Path
+          from time import perf_counter
 
           executable = Path("dist/knightrock/knightrock")
           if os.name == "nt":
@@ -103,13 +104,26 @@ jobs:
           environment = os.environ.copy()
           environment["SDL_VIDEODRIVER"] = "dummy"
           environment["SDL_AUDIODRIVER"] = "dummy"
-          result = subprocess.run(
-              [str(executable), "--check"],
-              env=environment,
-              capture_output=True,
-              text=True,
-              timeout=10,
-          )
+          started = perf_counter()
+          try:
+              result = subprocess.run(
+                  [str(executable), "--check"],
+                  env=environment,
+                  capture_output=True,
+                  text=True,
+                  timeout=60,
+              )
+          except subprocess.TimeoutExpired as error:
+              # The windowed bootloader emits nothing on stdout: without the
+              # captured buffers and the elapsed time a slow first launch and
+              # a genuine hang look identical in the CI log.
+              print(f"Packaged --check timed out after {perf_counter() - started:.1f}s", file=sys.stderr)
+              if error.stdout:
+                  print(error.stdout, file=sys.stderr)
+              if error.stderr:
+                  print(error.stderr, file=sys.stderr)
+              raise SystemExit(1) from error
+          print(f"Packaged --check exited in {perf_counter() - started:.1f}s with code {result.returncode}")
           if result.stdout:
               print(result.stdout)
           if result.returncode != 0:
