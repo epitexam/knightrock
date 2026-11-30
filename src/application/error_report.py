@@ -50,15 +50,10 @@ class ErrorReport:
         except OSError:
             return "Could not save the error to a file"
         try:
-            put_text = getattr(pygame.scrap, "put_text", None)
-            if put_text is not None:
-                # pygame-ce 2.2+: one call, no explicit scrap init.
-                put_text(self.traceback)
-            else:
-                if not pygame.scrap.get_init():
-                    pygame.scrap.init()
-                pygame.scrap.put(pygame.SCRAP_TEXT, self.traceback.encode("utf-8"))
-        except AttributeError, pygame.error, TypeError:
+            # pygame-ce >= 2.2: one call, no explicit scrap init. The project
+            # requires >= 2.5.7, so the deprecated legacy path is gone.
+            pygame.scrap.put_text(self.traceback)
+        except pygame.error:
             return f"Error saved to {path}"
         return f"Copied to clipboard · saved to {path}"
 

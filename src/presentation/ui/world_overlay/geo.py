@@ -20,7 +20,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pygame
-import pygame.gfxdraw
 from pygame.math import Vector2
 
 from src.presentation.rendering.camera import Camera

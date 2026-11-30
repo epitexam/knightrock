@@ -746,8 +746,21 @@ Préservation du comportement : 3 digests, 675 issues, invariant 440 champs et g
 | RES-03 | Fixture synthétique étendue | moyenne | DONE | 216 tests convertis, ~3 ancrages gated, aucun asset commité |
 | RES-04c | Re-vérification finale | haute | DONE | voir ci-dessous |
 
-Vérification RES-04c : `pytest` 3904 passés / 1 skippé (avec assets présents dans ce checkout) ;
+Vérification RES-04c : `pytest` 3905 passés / 1 skippé (avec assets présents dans ce checkout) ;
 `mypy` 0 erreur (258 fichiers) ; Ruff/import-linter verts ; `main.py --check` exit 0.
 Les 3 digests, la matrice 675, l'invariant 440 champs et les goldens sont inchangés.
 En checkout sans assets, seuls les 2 tests du manifeste et le test des spikes livrées restent gated.
 Aucun `TODO` ne subsiste dans le plan. RES-01 et RES-01b sont consignés comme `SUPERSEDED` et non comme `DONE` : leur échec est documenté dans `docs/audit/performance-2026-11.md`.
+
+## API pygame-ce — vérification de conformité (DOC)
+
+| ID | Titre | Priorité | Statut | Résultat |
+|---|---|---|---|---|
+| DOC-01 | Retirer le repli presse-papiers déprécié | faible | DONE | `scrap.put_text` seul ; test du cas succès ajouté |
+| DOC-02 | Retirer `from_display_module` du screen fatal | faible | DONE | `display.set_window_position()` ; dette `stage.py` documentée et conservée |
+| DOC-03 | Remplacer `gfxdraw` par `pygame.draw` | faible | DONE | `aalines(closed=True)` / `aacircle` ; imports inutilisés retirés |
+
+Détail et signatures vérifiées : `docs/audit/pygame-ce-2.5.8.md`. La dette
+volontairement conservée dans `stage.py` est tracée dans ce document avec ses
+motifs (accès à `minimum_size`, bascule plein écran et surveillance de la
+suppression future de l'API).

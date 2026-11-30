@@ -109,8 +109,6 @@ def _window_geometry() -> tuple[tuple[int, int], tuple[int, int]]:
 def _place_window(position: tuple[int, int]) -> None:
     """Put the window where the game window would be. Best effort only."""
     with contextlib.suppress(AttributeError, pygame.error):
-        pygame.Window.from_display_module().position = position
-    with contextlib.suppress(AttributeError, pygame.error):
         pygame.display.set_window_position(position)
 
 

@@ -18,12 +18,9 @@ def test_copy_saves_the_full_traceback_even_when_the_clipboard_fails(
     monkeypatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr("src.application.error_report.tempfile.gettempdir", lambda: str(tmp_path))
-    monkeypatch.setattr("src.application.error_report.pygame.scrap.put_text", None, raising=False)
-    monkeypatch.setattr("src.application.error_report.pygame.scrap.get_init", lambda: True)
     monkeypatch.setattr(
-        "src.application.error_report.pygame.scrap.put",
-        lambda *_: (_ for _ in ()).throw(pygame.error("no clipboard")),
-        raising=False,
+        "src.application.error_report.pygame.scrap.put_text",
+        lambda _: (_ for _ in ()).throw(pygame.error("no clipboard")),
     )
 
     notice = ErrorReport.from_text("line one\nline two").copy()
@@ -43,3 +40,14 @@ def test_a_formatted_traceback_also_gets_a_plain_headline() -> None:
     report = ErrorReport.from_text("FileNotFoundError: [Errno 2] No such file or directory\n")
 
     assert report.headline == "A required file is missing."
+
+
+def test_copy_reports_a_successful_clipboard_write(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("src.application.error_report.tempfile.gettempdir", lambda: str(tmp_path))
+    written: list[str] = []
+    monkeypatch.setattr("src.application.error_report.pygame.scrap.put_text", written.append)
+
+    notice = ErrorReport.from_text("Traceback\nValueError: broken\n").copy()
+
+    assert written == ["Traceback\nValueError: broken\n"]
+    assert notice.startswith("Copied to clipboard")
