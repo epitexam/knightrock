@@ -30,3 +30,16 @@ def test_copy_saves_the_full_traceback_even_when_the_clipboard_fails(
 
     assert (tmp_path / ERROR_FILE).read_text(encoding="utf-8") == "line one\nline two"
     assert "saved to" in notice
+
+
+def test_a_missing_file_gets_a_plain_language_headline() -> None:
+    report = ErrorReport.from_exception(FileNotFoundError(2, "No such file", "levels/1.tmx"))
+
+    assert report.headline == "A required file is missing: 1.tmx."
+    assert "FileNotFoundError" in report.summary
+
+
+def test_a_formatted_traceback_also_gets_a_plain_headline() -> None:
+    report = ErrorReport.from_text("FileNotFoundError: [Errno 2] No such file or directory\n")
+
+    assert report.headline == "A required file is missing."

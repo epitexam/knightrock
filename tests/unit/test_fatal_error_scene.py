@@ -29,6 +29,8 @@ def _scene(tmp_path: Path, trace: str = TRACE):
     game._initialize()
     quit_game, to_menu = Mock(), Mock()
     scene = FatalErrorScene(game, trace, on_quit=quit_game, on_menu=to_menu)
+    # The trace tests need the technical details; the default is collapsed.
+    scene.details_open = True
     scene.draw(game.render_target)
     return game, scene, quit_game, to_menu
 
@@ -172,3 +174,25 @@ def test_small_window_keeps_the_actions_inside_the_panel(tmp_path) -> None:
     assert band is not None
     for rect in scene.view.item_rects:
         assert band.contains(rect)
+
+
+def test_technical_details_are_collapsed_until_the_player_opens_them(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from src.application.game import Game
+
+    game = Game(save_path=tmp_path / "save.json", bindings_path=tmp_path / "settings.json")
+    game._initialize()
+    monkeypatch.setattr(pygame, "quit", Mock())
+    scene = FatalErrorScene(game, TRACE, on_quit=lambda: None, on_menu=lambda: None)
+
+    scene.draw(game.render_target)
+    assert scene.details_open is False
+    assert scene._area is None
+    assert scene._rail is None
+
+    scene.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d))
+    scene.draw(game.render_target)
+    assert scene.details_open is True
+    assert scene._area is not None
+    assert scene._details_rect is not None

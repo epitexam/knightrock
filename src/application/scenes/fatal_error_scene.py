@@ -20,11 +20,21 @@ import pygame
 from src.application.error_report import ErrorReport
 from src.application.scene import Scene
 from src.platform.input.event_router import RoutedInput
+from src.presentation.ui.error_card import (
+    CARD_BG,
+    CARD_BORDER,
+    DETAIL_BG,
+    HEADER_TEXT,
+    MUTED,
+    PRIMARY,
+    draw_button,
+    draw_warning,
+)
 from src.presentation.ui.fonts import menu_font, menu_font_size
 from src.presentation.ui.menu_model import MenuAction, MenuItem, MenuModel
 from src.presentation.ui.menu_view import DESIGN_ITEM, DESIGN_SMALL, DESIGN_TITLE, MenuView
 from src.presentation.ui.pixel import line_step
-from src.presentation.ui.styles import PANEL_BG, TEXT_CRIT, TEXT_MUTED
+from src.presentation.ui.styles import TEXT_MUTED
 from src.presentation.ui.text import t
 from src.shared.colors import Colors
 from src.shared.input_actions import InputAction
@@ -90,6 +100,7 @@ class FatalErrorScene(Scene):
     ) -> None:
         super().__init__(game)
         self.report = ErrorReport.from_text(text)
+        self.details_open = False
         self.text = self.report.traceback.expandtabs(4)
         self.notice = ""
         self._on_quit = on_quit
@@ -113,6 +124,7 @@ class FatalErrorScene(Scene):
         self._area: pygame.Rect | None = None
         self._rail: pygame.Rect | None = None
         self._action_band: pygame.Rect | None = None
+        self._details_rect: pygame.Rect | None = None
 
     # ----------------------------------------------------------- scaling
 
@@ -129,9 +141,22 @@ class FatalErrorScene(Scene):
 
     # ----------------------------------------------------------- routing
 
+    def handle_event(self, event: pygame.event.Event) -> None:
+        """D toggles the technical details, without touching the recovery actions."""
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_d, pygame.K_i):
+            self.details_open = not self.details_open
+
     def handle_routed(self, routed: RoutedInput) -> str | None:
         if self._grace > 0.0:
             return None
+        if (
+            routed.action is InputAction.UI_POINTER_DOWN
+            and routed.position is not None
+            and self._details_rect is not None
+            and self._details_rect.collidepoint(routed.position)
+        ):
+            self.details_open = not self.details_open
+            return MenuAction.MOVE_DOWN if self.details_open else MenuAction.MOVE_UP
         if routed.variant == "device_removed":
             return None
         if routed.action in (InputAction.UI_BACK, InputAction.UI_CANCEL):
@@ -198,97 +223,108 @@ class FatalErrorScene(Scene):
         margin = max(4, round(min(surface.get_size()) * 0.02))
         width = max(1, min(surface.get_width() - margin * 2, round(surface.get_width() * 0.86)))
         height = max(1, min(surface.get_height() - margin * 2, round(surface.get_height() * 0.82)))
+        if not self.details_open:
+            # A collapsed card should not advertise empty space: keep only the
+            # headline, the actions and a little breathing room.
+            height = min(height, max(180, round(surface.get_height() * 0.60)))
         box = pygame.Rect(
             (surface.get_width() - width) // 2,
             (surface.get_height() - height) // 2,
             width,
             height,
         )
-        pygame.draw.rect(surface, PANEL_BG, box)
-        pygame.draw.rect(surface, TEXT_CRIT, box, width=2)
+        pygame.draw.rect(surface, CARD_BG, box)
+        pygame.draw.rect(surface, CARD_BORDER, box, width=2)
 
-        # Header: title, one-line summary, one-line hints, optional copy notice.
         title_font = menu_font(menu_font_size(DESIGN_TITLE / 2, self.game.ui_scale))
         small = menu_font(menu_font_size(DESIGN_SMALL, self.game.ui_scale))
-        title = title_font.render(t("title.fatal_error"), False, TEXT_CRIT)
-        x = box.x + margin
+        badge = pygame.Rect(box.x + margin, box.y + margin, 22, 22)
+        draw_warning(surface, badge, small)
+
+        x = badge.right + 10
+        header_width = box.right - margin - x
         y = box.y + margin
+        title = title_font.render(t("title.error_problem"), False, HEADER_TEXT)
         surface.blit(title, (x, y))
-        y += title.get_height() + 2
-        text_width_header = box.width - margin * 2
-        summary_lines = _wrap_lines(self.report.summary, small, text_width_header, 2)
-        hint_lines = _wrap_lines(
-            self.report.hints[0] if self.report.hints else "", small, text_width_header, 2
+        y += title.get_height() + 3
+        lines = (
+            *(
+                (line, HEADER_TEXT)
+                for line in _wrap_lines(self.report.headline, small, header_width, 2)
+            ),
+            *((line, MUTED) for line in _wrap_lines(t("error.copy_hint"), small, header_width, 1)),
+            *(((self.notice, PRIMARY),) if self.notice else ()),
         )
-        for text, color in (
-            *((line, TEXT_CRIT) for line in summary_lines),
-            *((line, TEXT_MUTED) for line in hint_lines),
-            *(((self.notice, Colors.gold),) if self.notice else ()),
-        ):
+        for text, color in lines:
             surface.blit(small.render(text, False, color), (x, y))
             y += small.get_linesize()
-        pygame.draw.line(surface, Colors.panel_border, (x, y + 2), (box.right - margin, y + 2))
+        saved = small.render(t("error.progress_saved"), False, MUTED)
+        surface.blit(saved, (x, y))
+        y += saved.get_height() + 4
+        pygame.draw.line(surface, CARD_BORDER, (box.x + margin, y), (box.right - margin, y))
 
-        # Action bar: a full-width band at the bottom; the menu view draws the
-        # three rows inside it and owns the hit rectangles.
-        action_height = max(margin + 120, round(surface.get_height() * 0.30))
+        # Actions stay at the bottom, in the same order on every error screen.
+        action_height = max(margin + 96, round(surface.get_height() * 0.28))
         band = pygame.Rect(box.x + 2, box.bottom - action_height, box.width - 4, action_height - 2)
         self._action_band = band
-        pygame.draw.rect(surface, (24, 26, 32), band)
-        pygame.draw.line(surface, Colors.panel_border, (band.x, band.y), (band.right, band.y))
-        # Three equal columns fill the band; the selected one is gold. The hit
-        # rects are published through the view so pointer routing stays exact.
+        pygame.draw.rect(surface, DETAIL_BG, band)
+        pygame.draw.line(surface, CARD_BORDER, (band.x, band.y), (band.right, band.y))
         font = menu_font(menu_font_size(DESIGN_ITEM, self.game.ui_scale))
         pad, gap = 8, 6
         button_h = min(48, band.height - 2 * pad)
         button_y = band.y + (band.height - button_h) // 2
         button_w = max(1, (band.width - 2 * pad - 2 * gap) // 3)
         rects: list[pygame.Rect] = []
-        selected = self.model.current_index
         for index, item in enumerate(self.model.items):
             rect = pygame.Rect(
                 band.x + pad + index * (button_w + gap), button_y, button_w, button_h
             )
             rects.append(rect)
-            active = index == selected
-            pygame.draw.rect(surface, (48, 40, 16) if active else (30, 32, 38), rect)
-            pygame.draw.rect(surface, Colors.gold if active else Colors.panel_border, rect, 2)
-            label = font.render(item.label, False, Colors.gold if active else TEXT_MUTED)
-            surface.blit(label, label.get_rect(center=rect.center))
+            draw_button(
+                surface,
+                rect,
+                item.label,
+                font,
+                selected=index == self.model.current_index,
+                destructive=item.action == "quit",
+            )
         self.view._item_rects = rects  # noqa: SLF001 - hit rects for routed pointers
 
-        # The trace gets everything between the labelled header and the band.
-        line = line_step(self._font())
-        label = small.render("TRACEBACK", False, Colors.panel_border)
-        surface.blit(label, (x, y + 2))
-        y += label.get_height() + 2
-        text_width = max(1, box.width - margin * 2 - 12)
-        area = pygame.Rect(
-            x,
-            y + GAP,
-            text_width,
-            max(line, band.y - GAP - y - GAP),
-        )
-        self._area = area
-        pygame.draw.rect(surface, (28, 14, 18), area)
-        pygame.draw.rect(surface, TEXT_CRIT, area, width=1)
+        # Technical details are collapsed by default: the headline, not the
+        # traceback, is the first thing the player reads.
+        marker = "−" if self.details_open else "+"
+        toggle = f"{marker} {t('error.details')}"
+        toggle_rect = pygame.Rect(box.x + margin, y + 3, header_width, small.get_linesize() + 4)
+        self._details_rect = toggle_rect
+        surface.blit(small.render(toggle, False, MUTED), (toggle_rect.x + 4, toggle_rect.y))
+        y = toggle_rect.bottom + 4
 
-        trace = self._traceback_surface(text_width - 8)
-        maximum = max(0, trace.get_height() - area.height)
-        self._scroll = min(self._scroll, maximum)
-        visible = min(area.height, trace.get_height() - self._scroll)
-        if visible > 0:
-            source = pygame.Rect(0, self._scroll, text_width - 8, visible)
-            surface.blit(trace, (area.x + 4, area.y + 4), source)
-
+        self._area = None
         self._rail = None
-        if maximum:
-            rail = pygame.Rect(area.right - 4, area.y, 4, area.height)
-            thumb_h = max(4, round(area.height * area.height / trace.get_height()))
-            thumb_y = rail.y + round((rail.height - thumb_h) * self._scroll / maximum)
-            pygame.draw.rect(surface, Colors.dark_red, rail)
-            pygame.draw.rect(surface, TEXT_CRIT, pygame.Rect(rail.x, thumb_y, rail.width, thumb_h))
-            self._rail = rail
+        if self.details_open:
+            text_width = max(1, box.width - margin * 2 - 12)
+            area = pygame.Rect(
+                x - 10, y, text_width, max(line_step(self._font()), band.y - y - GAP)
+            )
+            self._area = area
+            pygame.draw.rect(surface, DETAIL_BG, area)
+            pygame.draw.rect(surface, CARD_BORDER, area, width=1)
+            trace = self._traceback_surface(text_width - 8)
+            maximum = max(0, trace.get_height() - area.height)
+            self._scroll = min(self._scroll, maximum)
+            visible = min(area.height, trace.get_height() - self._scroll)
+            if visible > 0:
+                source = pygame.Rect(0, self._scroll, text_width - 8, visible)
+                surface.blit(trace, (area.x + 4, area.y + 4), source)
+            if maximum:
+                rail = pygame.Rect(area.right - 4, area.y, 4, area.height)
+                thumb_h = max(4, round(area.height * area.height / trace.get_height()))
+                thumb_y = rail.y + round((rail.height - thumb_h) * self._scroll / maximum)
+                pygame.draw.rect(surface, CARD_BORDER, rail)
+                pygame.draw.rect(
+                    surface, PRIMARY, pygame.Rect(rail.x, thumb_y, rail.width, thumb_h)
+                )
+                self._rail = rail
 
     def _traceback_surface(self, width: int) -> pygame.Surface:
         """Render the whole traceback once per size/scale; scroll blits a slice."""
