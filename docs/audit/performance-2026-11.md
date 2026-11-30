@@ -201,3 +201,27 @@ Décision : **revert** des changements de `separation_system.py` et `contact_sys
 Le gain est réel mais en dessous du seuil pré-enregistré ; conformément à la règle
 « identical checksums and measured gain, otherwise revert », rien n'est conservé.
 Les millisecondes absolues restent non transférables d'une machine à l'autre.
+
+## Coût du pré-filtre rollback (contre-enquête 3, 30 novembre 2026)
+
+Le marqueur introduit par RES-01b était correct (aucun faux négatif) mais
+incompatible avec son objectif : il recalculait `save_state()` des composants,
+parcourait `vars()` de 11 composants et hashait l'état RNG à chaque tick.
+
+| mesure | avant correction | après RES-01c |
+|---|---:|---:|
+| `save_state()` | 0,393 ms | — (identique) |
+| `state_marker()` | 2,200 ms (5,6× le snapshot) | supprimé |
+| ticks éludés sur 300 | 0 / 300 | 0 / 300 (dédup par token) |
+| `update()`, rollback off | 1,251 ms/tick | 1,141 ms/tick |
+| `update()`, rollback on | 4,600 ms/tick | 2,274 ms/tick |
+| surcharge rollback | 3,35 ms/tick | 1,13 ms/tick |
+
+À titre de référence, le commit `1100548` (avant tout marqueur) mesurait une
+surcharge de 0,91 ms/tick : la correction ramène le coût au design d'origine,
+dans le bruit de mesure. Les millisecondes absolues restent non transférables.
+
+Décision : **revert** du pré-filtre `state_marker()`. Le `_state_token` existant
+déjà de les aliaser les ticks inchangés sans stocker de copie, à un coût inférieur à
+celui du marqueur ; le pré-filtre n'apportait aucun gain mesuré et ralentissait
+le rollback de 3,7×.

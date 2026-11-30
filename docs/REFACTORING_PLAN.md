@@ -726,12 +726,12 @@ T-005, T-039), haute 12, moyenne 22, basse 2.
 | ID | Titre | Priorité | Statut | Complexité |
 |---|---|---|---|---|
 | GAP-01 | Ramener `Game` sous 300 lignes | haute | DONE | élevée |
-| GAP-02 | Rollback O(1) + enregistrement conditionnel | critique | DONE (pré-filtre `state_marker`, tests différentiels) | élevée |
+| GAP-02 | Rollback O(1) + enregistrement conditionnel | critique | DONE (dédup par `_state_token`, voir RES-01c) | élevée |
 | GAP-03 | Découper les modules de présentation géants | moyenne | DONE | élevée |
 | GAP-04 | Liaison des colonnes ECS et mesure A/B | moyenne | DONE (A/B 9 rounds : +2,82 % < 5 % → **revert**, voir audit perf) | moyenne |
 | GAP-05 | Réduire les skips par fixtures synthétiques | moyenne | DONE (TMX + art contrôlé générés en `tmp_path`, 2 ancrages gated) | élevée |
 
-Détail : GAP-01 → `Game` = 300 lignes ; GAP-02 → `_by_tick` + `_state_token` avec alias des ticks inchangés ; GAP-03 → tous les modules cibles < 500 lignes ; GAP-04 → colonnes liées dans `separation_system`/`contact_system`, mesure ~1,2 ms/tick à 8 ennemis (gain dans le bruit, changements conservés car sans risque) ; GAP-05 → fixture `synthetic_assets` (PNG générés dans `tmp_path`, aucun asset commité), modules convertis et goldens inchangés.
+Détail : GAP-01 → `Game` = 300 lignes ; GAP-02 → `_by_tick` + `_state_token` avec alias des ticks inchangés ; GAP-03 → tous les modules cibles < 500 lignes ; GAP-04 → colonnes liées dans `separation_system`/`contact_system`, A/B 9 rounds à 8 ennemis : +2,82 % < 5 % → revert documenté ; GAP-05 → fixture `synthetic_assets` (PNG générés dans `tmp_path`, aucun asset commité), modules convertis et goldens inchangés.
 
 Préservation du comportement : 3 digests, 675 issues, invariant 440 champs et goldens inchangés à chaque étape. Aucune tâche `TODO` ne reste dans ce plan complémentaire.
 
@@ -739,13 +739,15 @@ Préservation du comportement : 3 digests, 675 issues, invariant 440 champs et g
 
 | ID | Titre | Priorité | Statut | Résultat |
 |---|---|---|---|---|
-| RES-01b | Marqueur rollback conservateur complet (RNG, extras, groupes, handles) | critique | DONE | `state_marker()` conservatif, `_state_token` autoritaire, tests de mutation et différentiel verts |
+| RES-01 | Pré-filtre rollback sans capture inutile | critique | SUPERSEDED | marqueur manuel : faux négatif sur le RNG (contre-enquête 2) |
+| RES-01b | Marqueur rollback conservateur complet (RNG, extras, groupes, handles) | critique | SUPERSEDED | correct mais 5,6× plus cher que `save_state()` et 0/300 ticks éludés (contre-enquête 3) |
+| RES-01c | Retour à la dédup par `_state_token` seul | critique | DONE | marqueur retiré du chemin chaud et du code ; surcharge rollback 3,35 → ~1,0 ms/tick |
 | RES-02 | Harnais A/B conforme au protocole | haute | DONE | 9 rounds isolés, checksum stable, +2,82 % < 5 % → revert GAP-04 |
 | RES-03 | Fixture synthétique étendue | moyenne | DONE | 216 tests convertis, ~3 ancrages gated, aucun asset commité |
-| RES-04b | Re-vérification finale | haute | DONE | voir ci-dessous |
+| RES-04c | Re-vérification finale | haute | DONE | voir ci-dessous |
 
-Vérification RES-04b : `pytest` 3908 passés / 1 skippé (avec assets présents dans ce checkout) ;
+Vérification RES-04c : `pytest` 3904 passés / 1 skippé (avec assets présents dans ce checkout) ;
 `mypy` 0 erreur (258 fichiers) ; Ruff/import-linter verts ; `main.py --check` exit 0.
 Les 3 digests, la matrice 675, l'invariant 440 champs et les goldens sont inchangés.
 En checkout sans assets, seuls les 2 tests du manifeste et le test des spikes livrées restent gated.
-Aucun `TODO` ne subsiste dans le plan.
+Aucun `TODO` ne subsiste dans le plan. RES-01 et RES-01b sont consignés comme `SUPERSEDED` et non comme `DONE` : leur échec est documenté dans `docs/audit/performance-2026-11.md`.

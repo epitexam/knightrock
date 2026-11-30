@@ -293,22 +293,3 @@ def test_rollback_restores_contact_and_hazard_cooldowns(build_level) -> None:
 
     assert contact.cooldowns == before_contact
     assert hazard.cooldowns == before_hazard
-
-
-def test_state_marker_is_conservative_against_the_snapshot_token(build_level) -> None:
-    """Equal markers must never hide a changed snapshot."""
-    from src.simulation.rollback.rollback import _state_token
-
-    level = build_level()
-    _pad(level)
-    last_marker = None
-    last_token = None
-    for tick in range(40):
-        provider = level.input_manager._provider
-        provider.next = InputState(move_axis=1.0 if 5 <= tick < 15 else 0.0)
-        level.update(1 / 60)
-        marker = level.state_marker()
-        token = _state_token(level.save_state())
-        if last_marker is not None and marker == last_marker:
-            assert token == last_token, f"ticks with equal markers changed state at {tick}"
-        last_marker, last_token = marker, token

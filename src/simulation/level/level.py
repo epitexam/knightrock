@@ -5,7 +5,6 @@ The Level facade: it builds a world and delegates its tick to the systems.
 import logging
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from enum import Enum
 from typing import TYPE_CHECKING, cast
 
 import pygame
@@ -80,29 +79,6 @@ def _default_renderer(
 
 
 logger = logging.getLogger(__name__)
-
-
-def _plain_marker_value(value: object) -> object:
-    """A stable, hashable view of a scalar/small field, or None for objects."""
-    if value is None or isinstance(value, (bool, int, float, str)):
-        return value
-    if isinstance(value, Enum):
-        return value.value
-    if isinstance(value, pygame.math.Vector2):
-        return (value.x, value.y)
-    if isinstance(value, (pygame.Rect, pygame.FRect)):
-        return (value.x, value.y, value.w, value.h)
-    if isinstance(value, (tuple, list)):
-        items = tuple(_plain_marker_value(item) for item in value)
-        return items if all(item is not None for item in items) else None
-    if isinstance(value, (set, frozenset)):
-        return tuple(sorted(str(item) for item in value))
-    if isinstance(value, dict):
-        pairs = [(str(key), repr(_plain_marker_value(item))) for key, item in value.items()]
-        if any(text == "None" for _, text in pairs):
-            return None
-        return tuple(sorted(pairs))
-    return None
 
 
 class Level:
@@ -484,108 +460,6 @@ class Level:
     def register_snapshot_provider(self, name: str, provider: SnapshotPort) -> None:
         """Add a subsystem to rollback without editing the snapshot dataclass."""
         self.snapshot_providers[name] = provider
-
-    def state_marker(self) -> object:
-        """Cheap conservative pre-filter for rollback recording.
-
-        It reads live state directly and never builds :class:`LevelSnapshot`.
-        A false positive only costs an extra capture; a false negative would
-        alias a changed tick, so the full ``_state_token`` check remains the
-        authority once a marker difference is seen.
-        """
-        fighters = tuple(
-            (
-                entity.id,
-                tuple(entity.hitbox),
-                tuple(entity.velocity),
-                tuple((flag, entity.on_surface[flag]) for flag in ("floor", "left", "right")),
-                entity.facing_right,
-                entity.move_axis,
-                entity.pushable,
-                entity.state_machine.current_state_name,
-                repr(entity.state_machine.save_state()),
-                repr(entity.vitals.save_state()),
-                repr(entity.combat.save_state()),
-                tuple(
-                    (name, repr(plain))
-                    for name, value in vars(entity).items()
-                    if name not in ("id", "entity")
-                    and (plain := _plain_marker_value(value)) is not None
-                ),
-                repr(entity.state_extras()),
-                tuple(
-                    (
-                        name,
-                        tuple(
-                            (field, repr(plain))
-                            for field, value in vars(part).items()
-                            if (plain := _plain_marker_value(value)) is not None
-                        ),
-                    )
-                    for name in (
-                        "vitals",
-                        "_movement",
-                        "combat",
-                        "state_machine",
-                        "jump",
-                        "dash",
-                        "battery",
-                        "fury",
-                        "slot",
-                        "prompt",
-                        "input_handler",
-                    )
-                    if (part := getattr(entity, name, None)) is not None
-                ),
-                hash(entity.rng.getstate()),
-                tuple(sorted(group.__class__.__name__ for group in entity.presentation.groups()))
-                if entity.presentation is not None
-                else (),
-            )
-            for entity in self.groups.fighters
-        )
-        platforms = tuple(
-            (platform, tuple(platform.pos), platform.current_target, platform.direction)
-            for platform in self.groups.moving_platforms
-        )
-        shots = tuple(
-            (
-                shot.id,
-                tuple(shot.hitbox),
-                tuple(shot.velocity),
-                shot.life,
-                shot.active,
-                shot.is_dead,
-                shot.faction,
-                shot.facing_right,
-                repr(shot.config),
-                repr(shot.contact_shape),
-                frozenset(shot.targets_hit),
-                self.projectile_system.handle_for(shot),
-            )
-            for shot in self.groups.projectile_sprites
-            if isinstance(shot, Projectile)
-        )
-        input_current, input_previous = self.input_manager.snapshot()
-        return (
-            self.gameplay_loop.combat_system.hit_stop_timer,
-            self.respawn_timer,
-            self.deaths,
-            self.exit_reached,
-            self.notification_system.player_dead_emitted,
-            self.notification_system.completed_emitted,
-            input_current,
-            input_previous,
-            fighters,
-            platforms,
-            shots,
-            tuple(
-                sorted(
-                    (name, repr(part.save_state()))
-                    for name, part in self.snapshot_providers.items()
-                )
-            ),
-        )
 
     def save_state(self) -> LevelSnapshot:
         """Capture the whole level's simulation state for rollback.

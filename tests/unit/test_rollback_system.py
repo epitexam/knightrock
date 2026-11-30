@@ -154,30 +154,3 @@ def test_unchanged_ticks_alias_the_last_real_snapshot() -> None:
     assert len(system) == 1
     assert system.can_rollback_to(4)
     assert system._find(4) is system._find(0)  # noqa: SLF001 - alias under test
-
-
-def test_an_unchanged_marker_skips_the_snapshot_capture() -> None:
-    """The pre-filter avoids building a snapshot when the marker is identical."""
-    calls = 0
-
-    def save_state() -> LevelSnapshot:
-        nonlocal calls
-        calls += 1
-        return LevelSnapshot(
-            tick=level.tick,
-            hit_stop_timer=0.0,
-            respawn_timer=0.0,
-            deaths=0,
-            exit_reached=False,
-            player_dead_emitted=False,
-            completed_emitted=False,
-        )
-
-    level = SimpleNamespace(tick=0, state_marker=lambda: "same", save_state=save_state)
-    system = RollbackSystem(capacity=4)
-    system.record(level)
-    level.tick = 1
-    system.record(level)
-
-    assert calls == 1
-    assert system.can_rollback_to(1)
