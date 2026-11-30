@@ -119,7 +119,9 @@ def main() -> None:
                 reference = digest
             elif digest != reference:
                 raise SystemExit(f"checksum mismatch in {root} at round {round_index}")
-            (baseline if root == args.baseline else variant).append(float(result["median_ms"]))
+            (baseline if root == args.baseline else variant).append(
+                float(str(result["median_ms"]))
+            )
         print(
             f"round {round_index + 1}/{args.rounds}: "
             f"baseline={baseline[-1]:.4f} variant={variant[-1]:.4f} ms/tick",
