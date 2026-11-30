@@ -430,40 +430,77 @@ class Game:
         self._display_coordinator.poll_displays(frame_delta)
 
     def run(self) -> None:
-        """Initialize and run the game, always releasing Pygame resources."""
+        """Run until the player quits; every crash goes through one recovery path.
+
+        The old handler called ``_run_loop()`` from inside its own ``except``
+        block. An exception raised there escaped uncaught, which is why a
+        second failed level load closed the game without showing the error
+        screen. Recovery now returns a decision to this loop instead.
+        """
+        booted = False
         try:
-            self.bootstrap()
-            self._run_loop()
-        except Exception as error:
-            if not self._enter_fatal_screen(error):
-                # No display/UI yet: the menu screen cannot be built, so use
-                # the asset-free screen and wait for the player's choice.
-                self._handle_fatal_error(error)
-                choice = show_fatal_error(error, self.clock)
-                if choice == "retry":
+            while True:
+                if not booted:
                     try:
                         self.bootstrap()
-                        self.running = True
-                        self._accumulator = 0.0
-                        self._run_loop()
-                    except Exception as retry_error:  # noqa: BLE001
-                        logger.critical(
-                            "Fatal error; the game cannot continue", exc_info=retry_error
-                        )
-                        choice = show_fatal_error(retry_error, self.clock)
-                    else:
-                        self._fatal_exit_code = 0
-                raise SystemExit(self._fatal_exit_code or 1) from error
-            # The loop unwinds from an arbitrary frame. Clear its debts before
-            # asking the error screen to drive frames of its own.
+                    except Exception as error:  # noqa: BLE001 - bootstrap boundary
+                        decision = self._recover_from(error)
+                        if decision == "quit":
+                            break
+                        if decision == "retry":
+                            booted = True
+                        continue
+                    booted = True
+
+                try:
+                    self._run_loop()
+                except Exception as error:  # noqa: BLE001 - frame boundary
+                    decision = self._recover_from(error)
+                    if decision == "quit":
+                        break
+                    if decision == "retry":
+                        booted = False
+                    continue
+                # ``_run_loop`` only returns when ``running`` became false.
+                break
+        finally:
+            self.shutdown()
+        if self._fatal_exit_code is not None:
+            raise SystemExit(self._fatal_exit_code)
+
+    def _recover_from(self, error: Exception) -> str:
+        """Show the right error screen and return ``menu``/``retry``/``quit``.
+
+        ``menu`` continues the current runtime (the fatal scene is now the
+        active scene); ``retry`` asks :meth:`run` to call :meth:`bootstrap`
+        again; ``quit`` ends the session. A crash while the interactive screen
+        is already up falls back to the asset-free window, as before.
+        """
+        if self._enter_fatal_screen(error):
+            # The fatal scene drives itself through the normal loop; never
+            # start a nested loop from inside an exception handler.
             self.running = True
             self._accumulator = 0.0
             self.scene_manager.clear_transition()
-            self._run_loop()
-            if self._fatal_exit_code is not None:
-                raise SystemExit(self._fatal_exit_code) from error
-        finally:
-            self.shutdown()
+            return "menu"
+
+        # No display/UI yet (or a second crash): the asset-free window.
+        self._handle_fatal_error(error)
+        choice = show_fatal_error(error, self.clock)
+        if choice == "retry":
+            try:
+                self.bootstrap()
+            except Exception as retry_error:  # noqa: BLE001 - last retry attempt
+                logger.critical("Fatal error; the game cannot continue", exc_info=retry_error)
+                show_fatal_error(retry_error, self.clock)
+            else:
+                self._fatal_exit_code = 0
+                self.running = True
+                self._accumulator = 0.0
+                return "retry"
+        self._fatal_exit_code = 1
+        self.running = False
+        return "quit"
 
     def _enter_fatal_screen(self, error: Exception) -> bool:
         """Install the interactive traceback screen; ``False`` means use the static one.
