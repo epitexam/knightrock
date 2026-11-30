@@ -44,35 +44,36 @@ class SeparationSystem:
             )
 
         for ent_a, ent_b in pairs:
-            # Bind the ECS-backed views once per pair: each property read here
-            # resolves a dense column and a slot on every access.
-            box_a, box_b = ent_a.hitbox, ent_b.hitbox
+            # Skip separation if either entity is invincible (e.g., dashing) - allows phasing through
             if ent_a.is_invincible or ent_b.is_invincible:
                 continue
             if not (ent_a.pushable or ent_b.pushable):
                 continue
 
-            overlap_x = min(box_a.right, box_b.right) - max(box_a.left, box_b.left)
-            overlap_y = min(box_a.bottom, box_b.bottom) - max(box_a.top, box_b.top)
+            overlap_x = min(ent_a.hitbox.right, ent_b.hitbox.right) - max(
+                ent_a.hitbox.left, ent_b.hitbox.left
+            )
+            overlap_y = min(ent_a.hitbox.bottom, ent_b.hitbox.bottom) - max(
+                ent_a.hitbox.top, ent_b.hitbox.top
+            )
 
             if overlap_x <= 0 or overlap_y <= 0:
                 continue
 
-            surface_a, surface_b = ent_a.on_surface, ent_b.on_surface
-            a_grounded = surface_a.get("floor", False)
-            b_grounded = surface_b.get("floor", False)
+            a_grounded = ent_a.on_surface.get("floor", False)
+            b_grounded = ent_b.on_surface.get("floor", False)
             both_airborne = not a_grounded and not b_grounded
             clearly_stacked = overlap_y < overlap_x * Sep.VERTICAL_STACK_RATIO
 
-            before = ((box_a.x, box_a.y), (box_b.x, box_b.y))
+            before = ((ent_a.hitbox.x, ent_a.hitbox.y), (ent_b.hitbox.x, ent_b.hitbox.y))
 
             if clearly_stacked and both_airborne:
                 push = overlap_y * Sep.STRENGTH
-                dir_a = -1.0 if box_a.centery <= box_b.centery else 1.0
+                dir_a = -1.0 if ent_a.hitbox.centery <= ent_b.hitbox.centery else 1.0
                 self._push(ent_a, ent_b, push * dir_a, push * -dir_a, axis="y")
             else:
                 push = overlap_x * Sep.STRENGTH
-                dir_a = -1.0 if box_a.centerx <= box_b.centerx else 1.0
+                dir_a = -1.0 if ent_a.hitbox.centerx <= ent_b.hitbox.centerx else 1.0
                 self._push(ent_a, ent_b, push * dir_a, push * -dir_a, axis="x")
 
             ent_a.sync_rects()
@@ -82,8 +83,7 @@ class SeparationSystem:
             # that rounds to nothing, and an entity pushed twice in one tick is
             # worth re-syncing once.
             for entity, previous in ((ent_a, before[0]), (ent_b, before[1])):
-                box = entity.hitbox
-                if (box.x, box.y) != previous and entity not in moved:
+                if (entity.hitbox.x, entity.hitbox.y) != previous and entity not in moved:
                     moved.append(entity)
 
         return moved

@@ -183,3 +183,21 @@ Sources directes pour les pistes retenues :
 
 Aucun code n'a été modifié par cette enquête ; les gates restent ceux de la
 vérification ci-dessus.
+
+## A/B du tick à 8 ennemis (30 novembre 2026)
+
+Protocole aligné sur `tools/benchmark_native.py` : processus isolés, ordres alternés,
+9 rounds, checksum inter-processus stable, arène `tests/headless/arena.py` avec
+8 goblins et RNG semé par entité. Harnais : `tools/benchmark_tick.py`.
+
+| mesure | médiane |
+|---|---:|
+| baseline (`1370f7b`, avant GCC-04) | 1,299 ms/tick |
+| variant (liaison locale des colonnes ECS) | 1,262 ms/tick |
+| gain | **2,82 %** (seuil : 5 %) |
+| checksum | identique sur les 18 exécutions |
+
+Décision : **revert** des changements de `separation_system.py` et `contact_system.py`.
+Le gain est réel mais en dessous du seuil pré-enregistré ; conformément à la règle
+« identical checksums and measured gain, otherwise revert », rien n'est conservé.
+Les millisecondes absolues restent non transférables d'une machine à l'autre.

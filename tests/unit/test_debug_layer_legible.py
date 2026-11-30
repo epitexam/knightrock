@@ -30,7 +30,6 @@ from src.presentation.ui.panel_renderer import PanelRenderer, close_box_rect
 from src.presentation.ui.styles import TEXT_MUTED
 from src.presentation.ui.world_ui import WorldUI
 from src.simulation.settings import Debug
-from tests.conftest import requires_assets
 
 WINDOW = (2176, 1224)
 DENSITY = WINDOW[0] / 1152.0
@@ -55,7 +54,7 @@ def _renderer(density: float) -> PanelRenderer:
 # --------------------------------------------------------------------------
 
 
-pytestmark = [requires_assets]
+pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 
 @pytest.mark.parametrize("offset", [(0.0, 0.0), (300.0, 1103.0), (2400.0, 0.0)])

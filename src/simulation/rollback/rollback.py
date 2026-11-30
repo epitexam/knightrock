@@ -53,6 +53,7 @@ class RollbackSystem:
         self._by_tick: dict[int, LevelSnapshot] = {}
         self._aliases: dict[int, int] = {}
         self._last_token: object = None
+        self._last_marker: object = None
 
     def __len__(self) -> int:
         """Number of buffered snapshots."""
@@ -70,6 +71,12 @@ class RollbackSystem:
 
     def record(self, level: SnapshotCapable) -> None:
         """Capture the level's current state and push it onto the buffer."""
+        marker_factory = getattr(level, "state_marker", None)
+        marker = marker_factory() if marker_factory is not None else None
+        if marker is not None and marker == self._last_marker and self._buffer:
+            self._aliases[getattr(level, "tick", self._buffer[-1].tick + 1)] = self._buffer[-1].tick
+            return
+        self._last_marker = marker
         snapshot = level.save_state()
         token = _state_token(snapshot)
         if token == self._last_token and self._buffer:
@@ -121,6 +128,7 @@ class RollbackSystem:
         self._by_tick.clear()
         self._aliases.clear()
         self._last_token = None
+        self._last_marker = None
 
     def _find(self, tick: int) -> LevelSnapshot | None:
         """O(1) lookup by tick, resolving unchanged ticks to their last snapshot."""

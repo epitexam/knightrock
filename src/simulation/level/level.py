@@ -461,6 +461,83 @@ class Level:
         """Add a subsystem to rollback without editing the snapshot dataclass."""
         self.snapshot_providers[name] = provider
 
+    def state_marker(self) -> object:
+        """Cheap conservative pre-filter for rollback recording.
+
+        It reads live state directly and never builds :class:`LevelSnapshot`.
+        A false positive only costs an extra capture; a false negative would
+        alias a changed tick, so the full ``_state_token`` check remains the
+        authority once a marker difference is seen.
+        """
+        extra_keys = (
+            "gravity_scale",
+            "juggle_timer",
+            "otg_timer",
+            "parries_given",
+            "stun",
+            "stun_max",
+            "stun_duration",
+            "stun_decay_delay",
+        )
+        fighters = tuple(
+            (
+                entity.id,
+                tuple(entity.hitbox),
+                tuple(entity.velocity),
+                tuple((flag, entity.on_surface[flag]) for flag in ("floor", "left", "right")),
+                entity.facing_right,
+                entity.move_axis,
+                entity.pushable,
+                entity.state_machine.current_state_name,
+                repr(entity.state_machine.save_state()),
+                repr(entity.vitals.save_state()),
+                repr(entity.combat.save_state()),
+                tuple(getattr(entity, key, None) for key in extra_keys),
+            )
+            for entity in self.groups.fighters
+        )
+        platforms = tuple(
+            (platform, tuple(platform.pos), platform.current_target, platform.direction)
+            for platform in self.groups.moving_platforms
+        )
+        shots = tuple(
+            (
+                shot.id,
+                tuple(shot.hitbox),
+                tuple(shot.velocity),
+                shot.life,
+                shot.active,
+                shot.is_dead,
+                shot.faction,
+                shot.facing_right,
+                repr(shot.config),
+                repr(shot.contact_shape),
+                frozenset(shot.targets_hit),
+            )
+            for shot in self.groups.projectile_sprites
+            if isinstance(shot, Projectile)
+        )
+        input_current, input_previous = self.input_manager.snapshot()
+        return (
+            self.gameplay_loop.combat_system.hit_stop_timer,
+            self.respawn_timer,
+            self.deaths,
+            self.exit_reached,
+            self.notification_system.player_dead_emitted,
+            self.notification_system.completed_emitted,
+            input_current,
+            input_previous,
+            fighters,
+            platforms,
+            shots,
+            tuple(
+                sorted(
+                    (name, repr(part.save_state()))
+                    for name, part in self.snapshot_providers.items()
+                )
+            ),
+        )
+
     def save_state(self) -> LevelSnapshot:
         """Capture the whole level's simulation state for rollback.
 

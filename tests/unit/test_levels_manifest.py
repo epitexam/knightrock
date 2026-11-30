@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.shared.paths import PROJECT_ROOT, resource_path
+from tests.conftest import requires_assets
 
 MANIFEST = Path(resource_path("data/levels_manifest.json"))
 LEVELS_DIR = PROJECT_ROOT / "assets" / "data"
@@ -29,7 +30,7 @@ _MAP_ATTRIBUTES = {
     "tileheight": re.compile(r'\btileheight="(\d+)"'),
 }
 
-pytestmark = pytest.mark.usefixtures("synthetic_assets")
+pytestmark = [requires_assets]
 
 
 def _tmx_files() -> list[Path]:

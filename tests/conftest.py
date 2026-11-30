@@ -85,7 +85,10 @@ def empty_groups():
 
 
 @pytest.fixture
-def synthetic_assets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def synthetic_assets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:  # noqa: C901
+    # One fixture builds several independent kinds of fake input (animations,
+    # hazard art, a tile sheet and all TMX maps); keeping them together avoids
+    # half-initialised asset trees in tests that request only one of them.
     """Generate the small PNGs a test needs, in a temp tree, never in the repo.
 
     Tests that need the *pixels* of shipped art (colliders derived from a real
@@ -128,5 +131,74 @@ def synthetic_assets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             surface.fill((index * 40, 80, 120, 255))
             pygame.image.save(surface, str(directory / f"{index}.png"))
 
+    # Hazard art needs controlled opaque bounds, not arbitrary pixels.
+    spikes = tmp_path / FLOOR_SPIKES_ART
+    for index in range(2):
+        surface = pygame.Surface((64, 64), pygame.SRCALPHA)
+        pygame.draw.rect(surface, (200, 200, 200, 255), (0, 32, 64, 32))
+        pygame.image.save(surface, str(spikes / f"{index}.png"))
+    saw = tmp_path / SAW_ART
+    for index in range(2):
+        surface = pygame.Surface((76, 76), pygame.SRCALPHA)
+        pygame.draw.circle(surface, (200, 200, 200, 255), (38, 38), 38)
+        pygame.image.save(surface, str(saw / f"{index}.png"))
+
+    # A patterned two-tile sheet: flat fills would survive a resample and
+    # weaken the display tests that compare blits byte for byte.
+    tiles = tmp_path / "assets" / "graphics" / "tiles"
+    tiles.mkdir(parents=True, exist_ok=True)
+    sheet = pygame.Surface((128, 64))
+    sheet.fill((30, 60, 90))
+    for x in range(0, 128, 8):
+        pygame.draw.line(sheet, (180, 200, 220), (x, 0), (x + 64, 64), 2)
+    pygame.draw.rect(sheet, (90, 30, 60), (64, 0, 64, 64))
+    pygame.image.save(sheet, str(tiles / "arena.png"))
+
+    manifest = json.loads((PROJECT_ROOT / "data" / "levels_manifest.json").read_text())
+    for entry in manifest["levels"]:
+        relative = Path(entry["file"])
+        map_file = tmp_path / relative
+        map_file.parent.mkdir(parents=True, exist_ok=True)
+        width, height = entry["tiles"]
+        tile_width, tile_height = entry["tile_size"]
+        rows = []
+        for row in range(height):
+            cells = []
+            for column in range(width):
+                cells.append(str(1 + ((column + row) % 2)) if row < 11 and column < 18 else "0")
+            rows.append(",".join(cells))
+        layers = "".join(
+            f'<layer name="{name}" width="{width}" height="{height}">'
+            f'<data encoding="csv">{",".join(rows)}</data></layer>'
+            for name in ("BG", "Terrain", "Platforms", "FG")
+        )
+        image = "../../graphics/tiles/arena.png"
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            f'<map version="1.10" orientation="orthogonal" width="{width}" height="{height}" '
+            f'tilewidth="{tile_width}" tileheight="{tile_height}">'
+            f'<tileset firstgid="1" name="arena" tilewidth="{tile_width}" '
+            f'tileheight="{tile_height}" tilecount="2" columns="2">'
+            f'<image source="{image}" width="128" height="64"/></tileset>'
+            f"{layers}"
+            '<objectgroup name="Objects">'
+            '<object name="player" x="128" y="128" width="0" height="0"/>'
+            '<object name="flag" type="flag" x="256" y="128" width="68" height="186"/>'
+            "</objectgroup>"
+            '<objectgroup name="Data">'
+            '<object name="Data" x="0" y="0">'
+            "<properties>"
+            '<property name="bg" value=""/>'
+            '<property name="death_border_bottom" value="0"/>'
+            '<property name="level_unlock" value="1"/>'
+            "</properties></object></objectgroup>"
+            "</map>"
+        )
+        map_file.write_text(xml, encoding="utf-8")
+
+    from src.platform.assets import shared_library
+
+    shared_library().clear()
     monkeypatch.setattr(paths, "PROJECT_ROOT", tmp_path)
-    return tmp_path
+    yield tmp_path
+    shared_library().clear()
