@@ -7,7 +7,7 @@ a chosen screen needs, and all three are available one layer down -- so this
 module goes there, through ``ctypes``, into the libSDL2 the pygame extension
 already depends on.
 
-Verified on the development machine (pygame-ce 2.5.7, SDL 2.32.10, Wayland):
+Verified on the development machine (pygame-ce 2.5.8, SDL 2.32.10, Wayland):
 
     pygame      SDL_GetDesktopSizes()      -> [(1920, 1080)]
     SDL_GetDisplayBounds(0)                -> (0, 0, 1920, 1080)

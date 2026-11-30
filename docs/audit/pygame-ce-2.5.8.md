@@ -66,3 +66,35 @@ supprime effectivement `from_display_module()`.
 Les millisecondes et les mesures de cette vérification ne sont pas des
 références de performance : seules les signatures et les avertissements
 comptent ici.
+
+## Croisement avec la liste officielle des dépréciations
+
+Référence : issue pygame-ce #2943 (« List of all deprecated features in pygame »),
+complétée par les pages `ref/*` de la documentation 2.5.9.
+
+Vérifiés **absents** du code : `Color.set_length`, `set_gamma`/`set_gamma_ramp`,
+`blend=` de `aaline(s)`, `draw_py`, `Joystick.get_id()` et la réinitialisation
+d'un joystick fermé, `freetype.was_init`, `image.tostring`/`fromstring`,
+`rotate_ip_rad` et `rotate_(x|y|z)_ip_rad`, le swizzling, l'ancien `scrap`,
+`snd/surfarray`, `LayeredDirty.set_timing_treshold`, `RenderPlain`/`RenderClear`/
+`OrderedUpdates`, `convert_alpha(surface)`, `set_masks`/`set_shifts` et le
+backend de redimensionnement MMX/SSE.
+
+Le `depth` passé à `set_mode` est `0`, valeur attendue : seul un écart avec la
+profondeur choisie déclenche l'avertissement de dépréciation.
+
+Deux points mineurs corrigés lors de cette passe :
+
+- `tests/unit/test_xbox_pad_layout.py` utilisait l'attribut `joy=` (déprécié
+  depuis pygame 2.0.0) dans une fixture d'événement ; le routeur lit
+  `instance_id`, le paramètre était donc mort. Remplacé par `instance_id=0`.
+- Le docstring de `src/presentation/display/sdl_probe.py` citait la version
+  2.5.7 au lieu de la version installée 2.5.8.
+
+`from pygame.joystick import JoystickType` est conservé : les stubs pygame-ce
+déclarent `Joystick` comme une *fonction* retournant `JoystickType`, qui est le
+type correct pour les annotations. Ce n'est pas une dépréciation.
+
+Les 11 avertissements restants de la suite sont des `Warning: no fast renderer
+available` émis par le pilote vidéo dummy, pas des `DeprecationWarning`.
+
