@@ -45,6 +45,33 @@ def _fit_line(text: str, font: pygame.font.Font, width: int) -> str:
     return text.rstrip() + "…"
 
 
+def _wrap_lines(text: str, font: pygame.font.Font, width: int, limit: int = 2) -> list[str]:
+    """Greedy word wrap, capped at ``limit`` lines with an ellipsis on the last."""
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if font.size(candidate)[0] <= width:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+            current = word
+        else:
+            current = word
+        if len(lines) == limit:
+            break
+    if current and len(lines) < limit:
+        lines.append(current)
+    if len(lines) == limit and len(" ".join(lines)) < len(text):
+        last = lines[-1]
+        while last and font.size(last + "…")[0] > width:
+            last = last[:-1]
+        lines[-1] = last.rstrip() + "…"
+    return lines[:limit] or [""]
+
+
 class FatalErrorScene(Scene):
     """A standalone error scene; ``on_quit``/``on_menu`` are terminal actions."""
 
@@ -188,16 +215,17 @@ class FatalErrorScene(Scene):
         y = box.y + margin
         surface.blit(title, (x, y))
         y += title.get_height() + 2
-        header_lines = (
-            (self.report.summary, TEXT_CRIT),
-            (self.report.hints[0] if self.report.hints else "", TEXT_MUTED),
-            (self.notice, Colors.gold),
+        text_width_header = box.width - margin * 2
+        summary_lines = _wrap_lines(self.report.summary, small, text_width_header, 2)
+        hint_lines = _wrap_lines(
+            self.report.hints[0] if self.report.hints else "", small, text_width_header, 2
         )
-        for text, color in header_lines:
-            if not text:
-                continue
-            fitted = _fit_line(text, small, box.width - margin * 2)
-            surface.blit(small.render(fitted, False, color), (x, y))
+        for text, color in (
+            *((line, TEXT_CRIT) for line in summary_lines),
+            *((line, TEXT_MUTED) for line in hint_lines),
+            *(((self.notice, Colors.gold),) if self.notice else ()),
+        ):
+            surface.blit(small.render(text, False, color), (x, y))
             y += small.get_linesize()
         pygame.draw.line(surface, Colors.panel_border, (x, y + 2), (box.right - margin, y + 2))
 
@@ -208,22 +236,32 @@ class FatalErrorScene(Scene):
         self._action_band = band
         pygame.draw.rect(surface, (24, 26, 32), band)
         pygame.draw.line(surface, Colors.panel_border, (band.x, band.y), (band.right, band.y))
-        top = band.y + 4
-        for _ in range(4):
-            placed = self.view.layout(
-                surface,
-                "",
-                self.model,
-                top=self.view.design_y(top, surface),
-                highlight_color=Colors.gold,
+        # Three equal columns fill the band; the selected one is gold. The hit
+        # rects are published through the view so pointer routing stays exact.
+        font = menu_font(menu_font_size(DESIGN_ITEM, self.game.ui_scale))
+        pad, gap = 8, 6
+        button_h = min(48, band.height - 2 * pad)
+        button_y = band.y + (band.height - button_h) // 2
+        button_w = max(1, (band.width - 2 * pad - 2 * gap) // 3)
+        rects: list[pygame.Rect] = []
+        selected = self.model.current_index
+        for index, item in enumerate(self.model.items):
+            rect = pygame.Rect(
+                band.x + pad + index * (button_w + gap), button_y, button_w, button_h
             )
-            if placed.panel.bottom <= band.bottom - 2:
-                break
-            top -= placed.panel.bottom - (band.bottom - 2)
-        self.view.paint(surface, placed)
+            rects.append(rect)
+            active = index == selected
+            pygame.draw.rect(surface, (48, 40, 16) if active else (30, 32, 38), rect)
+            pygame.draw.rect(surface, Colors.gold if active else Colors.panel_border, rect, 2)
+            label = font.render(item.label, False, Colors.gold if active else TEXT_MUTED)
+            surface.blit(label, label.get_rect(center=rect.center))
+        self.view._item_rects = rects  # noqa: SLF001 - hit rects for routed pointers
 
-        # The trace gets everything between the header and the action band.
+        # The trace gets everything between the labelled header and the band.
         line = line_step(self._font())
+        label = small.render("TRACEBACK", False, Colors.panel_border)
+        surface.blit(label, (x, y + 2))
+        y += label.get_height() + 2
         text_width = max(1, box.width - margin * 2 - 12)
         area = pygame.Rect(
             x,
