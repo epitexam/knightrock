@@ -19,6 +19,7 @@ import statistics
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 CHILD = r"""
 import json, os, random, statistics, sys, time
@@ -95,7 +96,7 @@ def measure(root: Path) -> dict[str, object]:
     )
     if result.returncode != 0:
         raise RuntimeError(f"child failed in {root}:\n{result.stderr[-2000:]}")
-    return json.loads(result.stdout.strip().splitlines()[-1])
+    return cast("dict[str, object]", json.loads(result.stdout.strip().splitlines()[-1]))
 
 
 def main() -> None:
@@ -119,9 +120,7 @@ def main() -> None:
                 reference = digest
             elif digest != reference:
                 raise SystemExit(f"checksum mismatch in {root} at round {round_index}")
-            (baseline if root == args.baseline else variant).append(
-                float(str(result["median_ms"]))
-            )
+            (baseline if root == args.baseline else variant).append(float(str(result["median_ms"])))
         print(
             f"round {round_index + 1}/{args.rounds}: "
             f"baseline={baseline[-1]:.4f} variant={variant[-1]:.4f} ms/tick",
