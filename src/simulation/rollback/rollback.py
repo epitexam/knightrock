@@ -51,6 +51,8 @@ class RollbackSystem:
         self.capacity = capacity
         self._buffer: deque[LevelSnapshot] = deque()
         self._by_tick: dict[int, LevelSnapshot] = {}
+        self._aliases: dict[int, int] = {}
+        self._last_token: object = None
 
     def __len__(self) -> int:
         """Number of buffered snapshots."""
@@ -69,15 +71,29 @@ class RollbackSystem:
     def record(self, level: SnapshotCapable) -> None:
         """Capture the level's current state and push it onto the buffer."""
         snapshot = level.save_state()
+        token = _state_token(snapshot)
+        if token == self._last_token and self._buffer:
+            # Nothing observable changed: alias this tick to the last real
+            # snapshot so rollback to it still works, without storing a copy.
+            self._aliases[snapshot.tick] = self._buffer[-1].tick
+            return
+        self._last_token = token
         self._buffer.append(snapshot)
         self._by_tick[snapshot.tick] = snapshot
         if len(self._buffer) > self.capacity:
             evicted = self._buffer.popleft()
             self._by_tick.pop(evicted.tick, None)
+            self._aliases = {
+                tick: target for tick, target in self._aliases.items() if target != evicted.tick
+            }
+            if self._buffer:
+                for tick, target in list(self._aliases.items()):
+                    if target not in self._by_tick:
+                        self._aliases[tick] = self._buffer[0].tick
 
     def can_rollback_to(self, tick: int) -> bool:
-        """Whether ``tick`` is still buffered."""
-        return self.oldest_tick is not None and self.oldest_tick <= tick <= (self.latest_tick or 0)
+        """Whether ``tick`` has a snapshot (real or aliased to an unchanged one)."""
+        return self._find(tick) is not None
 
     def rollback_to(self, level: Level, tick: int) -> bool:
         """Rewind the level to ``tick``; returns ``False`` if it is evicted.
@@ -94,13 +110,39 @@ class RollbackSystem:
         while self._buffer and self._buffer[-1].tick > tick:
             dropped = self._buffer.pop()
             self._by_tick.pop(dropped.tick, None)
+            self._aliases = {
+                tick: target for tick, target in self._aliases.items() if target <= tick
+            }
         return True
 
     def clear(self) -> None:
         """Empty the buffer (level teardown)."""
         self._buffer.clear()
         self._by_tick.clear()
+        self._aliases.clear()
+        self._last_token = None
 
     def _find(self, tick: int) -> LevelSnapshot | None:
-        """O(1) lookup by tick; insertion order stays in ``_buffer``."""
-        return self._by_tick.get(tick)
+        """O(1) lookup by tick, resolving unchanged ticks to their last snapshot."""
+        resolved = self._aliases.get(tick, tick)
+        return self._by_tick.get(resolved)
+
+
+def _state_token(snapshot: LevelSnapshot) -> object:
+    """Everything observable in a snapshot except the tick counter itself."""
+    return (
+        getattr(snapshot, "hit_stop_timer", None),
+        getattr(snapshot, "respawn_timer", None),
+        getattr(snapshot, "deaths", None),
+        getattr(snapshot, "exit_reached", None),
+        getattr(snapshot, "player_dead_emitted", None),
+        getattr(snapshot, "completed_emitted", None),
+        getattr(snapshot, "input_current", None),
+        getattr(snapshot, "input_previous", None),
+        tuple(
+            (key, repr(value)) for key, value in sorted(getattr(snapshot, "entities", {}).items())
+        ),
+        tuple(repr(platform) for platform in getattr(snapshot, "platforms", ())),
+        tuple(repr(projectile) for projectile in getattr(snapshot, "projectiles", ())),
+        tuple((key, repr(value)) for key, value in sorted(getattr(snapshot, "parts", {}).items())),
+    )

@@ -310,7 +310,7 @@ def test_rollback_index_is_keyed_by_tick_and_evicted_with_the_buffer() -> None:
 
     system = RollbackSystem(capacity=2)
     for tick in range(4):
-        system.record(SimpleNamespace(save_state=lambda t=tick: SimpleNamespace(tick=t)))
+        system.record(SimpleNamespace(save_state=lambda t=tick: SimpleNamespace(tick=t, deaths=t)))
     assert system.oldest_tick == 2
     assert set(system._by_tick) == {2, 3}  # noqa: SLF001 - the index under test
     assert system._find(1) is None  # noqa: SLF001

@@ -68,7 +68,7 @@ class _Level:
         self.rollback_enabled = enabled
 
     def save_state(self) -> object:
-        return SimpleNamespace(tick=self.tick)
+        return SimpleNamespace(tick=self.tick, deaths=self.tick)
 
 
 class _Rollback:
@@ -104,7 +104,7 @@ class _SnapshotLevel:
         self.tick = tick
 
     def save_state(self) -> object:
-        return SimpleNamespace(tick=self.tick)
+        return SimpleNamespace(tick=self.tick, deaths=self.tick)
 
 
 def test_rollback_system_keeps_a_bounded_ring_and_drops_the_future() -> None:
