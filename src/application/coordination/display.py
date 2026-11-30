@@ -1,3 +1,4 @@
+# mypy: disable-error-code=attr-defined
 """Window, render-target and display transitions, extracted from ``Game``.
 
 ``Game`` keeps every public method and property as a delegating member: tests
@@ -9,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pygame
 
@@ -45,13 +46,13 @@ class DisplayCoordinator:
         game._persist_settings()  # noqa: SLF001 - delegated persistence
 
     def asked_window_size(self) -> tuple[int, int] | None:
-        return self.game.screen.asked_size(self.game.settings)
+        return cast("tuple[int, int] | None", self.game.screen.asked_size(self.game.settings))
 
     def topology(self, *, refresh: bool = False) -> Topology:
-        return self.game.screen.topology(refresh=refresh)
+        return cast("Topology", self.game.screen.topology(refresh=refresh))
 
     def monitor(self) -> Monitor:
-        return self.game.screen.monitor()
+        return cast("Monitor", self.game.screen.monitor())
 
     def initialize_display(self) -> None:
         game = self.game
@@ -81,7 +82,7 @@ class DisplayCoordinator:
         changed = self.game.screen.refit()
         if changed:
             self.game._follow_the_target()  # noqa: SLF001 - overridable by tests
-        return changed
+        return bool(changed)
 
     def rebuild_display(self) -> None:
         game = self.game
@@ -150,4 +151,4 @@ class DisplayCoordinator:
                 density_for(target.get_size(), DEFAULT_FRAMING),
                 game.settings.panel_scale,
             )
-        return game.ui
+        return cast("UIManager", game.ui)

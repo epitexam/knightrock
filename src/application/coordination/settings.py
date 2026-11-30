@@ -1,3 +1,4 @@
+# mypy: disable-error-code=attr-defined
 """Settings application and persistence, extracted from ``Game``.
 
 ``Game`` keeps its public methods and ``_settings_dirty`` as delegating

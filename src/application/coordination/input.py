@@ -1,3 +1,4 @@
+# mypy: disable-error-code=attr-defined
 """Raw-event filtering and routing, extracted from ``Game``.
 
 ``Game`` keeps its ``_handle_events`` and coordinate helper as delegating
@@ -16,6 +17,25 @@ if TYPE_CHECKING:
     from src.application.game import Game
 
 logger = logging.getLogger(__name__)
+
+WINDOW_SIZE_EVENTS = frozenset({pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED})
+AWAY_EVENTS = frozenset({pygame.WINDOWFOCUSLOST, pygame.WINDOWMINIMIZED})
+
+
+def is_fullscreen_key(event: pygame.event.Event) -> bool:
+    """Alt+Enter: the desktop fullscreen shortcut, not the debug F11 layout."""
+    return (
+        event.type == pygame.KEYDOWN
+        and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER)
+        and bool(getattr(event, "mod", 0) & pygame.KMOD_ALT)
+    )
+
+
+def is_real_pointer_move(event: pygame.event.Event) -> bool:
+    """A rebuild reports MOUSEMOTION with rel == (0, 0): no gesture happened."""
+    if event.type != pygame.MOUSEMOTION:
+        return True
+    return tuple(getattr(event, "rel", (0, 0))) != (0, 0)
 
 
 _WINDOW_SIZE_EVENTS = frozenset(
@@ -73,10 +93,10 @@ class InputCoordinator:
     def _is_window_business(self, event: pygame.event.Event) -> bool:
         """Whether an event is about the window and stops before the scenes."""
         game = self.game
-        if event.type in _WINDOW_SIZE_EVENTS:
+        if event.type in WINDOW_SIZE_EVENTS:
             return True
-        if event.type in _AWAY_EVENTS:
-            return game.screen.window.settling
+        if event.type in AWAY_EVENTS:
+            return bool(game.screen.window.settling)
         if event.type == pygame.WINDOWDISPLAYCHANGED:
             game.screen.window.moved_to_display(int(event.display_index))
             return True

@@ -9,6 +9,7 @@ frame ceiling that the pacing tests monkeypatch.
 
 from __future__ import annotations
 
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 from src.application.runtime_clock import FrameClock
@@ -27,8 +28,33 @@ class LoopCoordinator:
         self._accumulator = 0.0
         self._elapsed = 0.0
 
+    def frame_delta(self) -> float:
+        """Seconds since the previous frame; the ceiling stays patchable in Game."""
+        from src.application import game as game_module
+
+        game = self.game
+        if not game.settings.vsync:
+            return self.clock.tick(game._frame_target())  # noqa: SLF001
+        return self.clock.tick(
+            max(game_module.DISPLAY_SAFETY_CEILING_FPS, game._frame_target())  # noqa: SLF001
+        )
+
+    def frame_target(self) -> int:
+        return 0 if self.game.settings.frame_limit is None else self.game.settings.frame_limit
+
+    def alpha(self) -> float:
+        game = self.game
+        if game.scene_manager.halts_simulation:
+            return 1.0
+        return self._accumulator / Simulation.TIMESTEP
+
+    def run_loop(self) -> None:
+        while self.game.running:
+            self.game.step()
+
     def step(self) -> None:
         """One frame: events, fixed ticks, one draw, one present."""
+        started = perf_counter()
         game = self.game
         frame_delta = game._frame_delta()  # noqa: SLF001 - the pacer is a Game port
         clamped = min(frame_delta, Simulation.MAX_FRAME_TIME)
@@ -50,6 +76,13 @@ class LoopCoordinator:
 
         game.scene_manager.draw(game._draw_target())
         game._present()
+        if game._notice_ttl > 0.0:  # noqa: SLF001
+            game._notice_ttl = max(  # noqa: SLF001
+                0.0,
+                game._notice_ttl - game._elapsed_ms(started) / 1000.0,  # noqa: SLF001
+            )
+            if game._notice_ttl == 0.0:  # noqa: SLF001
+                game._notice = ()  # noqa: SLF001
 
     def run_ticks(self) -> None:
         """Drain the accumulator, capped so sustained overload cannot compound."""
