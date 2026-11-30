@@ -49,7 +49,8 @@ class RollbackSystem:
         if capacity <= 0:
             raise ValueError("capacity must be positive")
         self.capacity = capacity
-        self._buffer: deque[LevelSnapshot] = deque(maxlen=capacity)
+        self._buffer: deque[LevelSnapshot] = deque()
+        self._by_tick: dict[int, LevelSnapshot] = {}
 
     def __len__(self) -> int:
         """Number of buffered snapshots."""
@@ -67,7 +68,12 @@ class RollbackSystem:
 
     def record(self, level: SnapshotCapable) -> None:
         """Capture the level's current state and push it onto the buffer."""
-        self._buffer.append(level.save_state())
+        snapshot = level.save_state()
+        self._buffer.append(snapshot)
+        self._by_tick[snapshot.tick] = snapshot
+        if len(self._buffer) > self.capacity:
+            evicted = self._buffer.popleft()
+            self._by_tick.pop(evicted.tick, None)
 
     def can_rollback_to(self, tick: int) -> bool:
         """Whether ``tick`` is still buffered."""
@@ -86,15 +92,15 @@ class RollbackSystem:
         level.load_state(snapshot)
 
         while self._buffer and self._buffer[-1].tick > tick:
-            self._buffer.pop()
+            dropped = self._buffer.pop()
+            self._by_tick.pop(dropped.tick, None)
         return True
 
     def clear(self) -> None:
         """Empty the buffer (level teardown)."""
         self._buffer.clear()
+        self._by_tick.clear()
 
     def _find(self, tick: int) -> LevelSnapshot | None:
-        for snapshot in self._buffer:
-            if snapshot.tick == tick:
-                return snapshot
-        return None
+        """O(1) lookup by tick; insertion order stays in ``_buffer``."""
+        return self._by_tick.get(tick)
