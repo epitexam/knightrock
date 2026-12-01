@@ -1,0 +1,157 @@
+"""The per-tick perception pass: sight, hearing, budget and the noise queue."""
+
+import pygame
+
+from src.simulation.perception.awareness import AwarenessConfig
+from src.simulation.perception.model import Noise, PerceptionState
+from src.simulation.perception.system import NoiseQueue, PerceptionConfig, PerceptionSystem
+from src.simulation.physics.spatial_hash import SpatialHash
+
+
+class StubPerceiver:
+    """The slice of an enemy the system reads, in the real entity's shape."""
+
+    def __init__(
+        self,
+        x: float = 0.0,
+        *,
+        fov: float = 360.0,
+        sight: float = 300.0,
+        hearing: float = 200.0,
+        occluded: bool = True,
+    ) -> None:
+        self.hitbox = pygame.FRect(x, 0.0, 20.0, 20.0)
+        self.facing_right = True
+        self.vision_range = sight
+        self.vision_fov_deg = fov
+        self.vision_close_radius = 0.0
+        self.vision_occluded = occluded
+        self.hearing_range = hearing
+        self.perception = PerceptionState()
+
+
+class StubTarget:
+    def __init__(self, x: float) -> None:
+        self.hitbox = pygame.FRect(x, 0.0, 20.0, 20.0)
+
+
+class StubWall:
+    def __init__(self, x: float) -> None:
+        self.rect = pygame.FRect(x, -20.0, 10.0, 60.0)
+
+
+def config(**kwargs: object) -> PerceptionConfig:
+    return PerceptionConfig(awareness=AwarenessConfig(rise_per_s=8.0), **kwargs)  # type: ignore[arg-type]
+
+
+def test_a_target_in_the_open_is_seen() -> None:
+    perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [perceiver], StubTarget(200.0))
+    assert perceiver.perception.visible is True
+    assert perceiver.perception.has_last_known is True
+
+
+def test_a_target_behind_a_hash_indexed_wall_is_not_seen() -> None:
+    grid = SpatialHash()
+    grid.add(StubWall(100.0))
+    perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [perceiver], StubTarget(200.0), spatial_hash=grid)
+    assert perceiver.perception.visible is False
+    assert perceiver.perception.has_last_known is False
+
+
+def test_the_linear_fallback_uses_the_obstacle_list() -> None:
+    wall = StubWall(100.0)
+    perceiver = StubPerceiver()
+    system = PerceptionSystem(config())
+    system.process(0.1, [perceiver], StubTarget(200.0), obstacles=[wall])
+    assert perceiver.perception.visible is False
+    assert perceiver.perception.has_last_known is False
+
+
+def test_a_target_outside_the_cone_is_only_peripherally_seen() -> None:
+    perceiver = StubPerceiver(fov=60.0)
+    system = PerceptionSystem(config(peripheral_strength=0.25))
+    system.process(0.1, [perceiver], StubTarget(-200.0))
+    assert perceiver.perception.visible is True
+    assert perceiver.perception.awareness == 0.25 * 8.0 * 0.1
+
+
+def test_out_of_range_targets_and_missing_targets_are_not_seen() -> None:
+    perceiver = StubPerceiver(sight=100.0)
+    system = PerceptionSystem(config())
+    system.process(0.1, [perceiver], StubTarget(300.0))
+    assert perceiver.perception.visible is False
+    system.process(0.1, [perceiver], None)
+    assert perceiver.perception.visible is False
+
+
+def test_a_frozen_tick_does_not_touch_perception() -> None:
+    perceiver = StubPerceiver()
+    before = perceiver.perception
+    PerceptionSystem(config()).process(0.0, [perceiver], StubTarget(200.0))
+    assert perceiver.perception is before
+
+
+def test_a_budget_of_zero_lets_sight_through_a_wall() -> None:
+    grid = SpatialHash()
+    grid.add(StubWall(100.0))
+    perceiver = StubPerceiver()
+    PerceptionSystem(config(max_raycasts_per_tick=0)).process(
+        0.1, [perceiver], StubTarget(200.0), spatial_hash=grid
+    )
+    assert perceiver.perception.visible is True
+
+
+def test_no_emitted_noise_is_heard_outside_the_hearing_range() -> None:
+    perceiver = StubPerceiver(hearing=10.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
+    system.process(0.1, [perceiver], None)
+    assert perceiver.perception.since_heard == -1.0
+    assert perceiver.perception.awareness == 0.0
+
+
+def test_a_heard_noise_lands_in_the_memory() -> None:
+    perceiver = StubPerceiver(hearing=300.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(150.0, 10.0, 1.0, "footstep"))
+    system.process(0.1, [perceiver], None)
+    assert perceiver.perception.heard_kind == "footstep"
+    assert perceiver.perception.since_heard == 0.0
+    assert perceiver.perception.awareness > 0.0
+
+
+def test_a_wall_attenuates_a_sound_instead_of_silencing_it() -> None:
+    grid = SpatialHash()
+    grid.add(StubWall(100.0))
+    near = StubPerceiver(hearing=800.0)
+    far = StubPerceiver(hearing=300.0)
+    system = PerceptionSystem(config(wall_attenuation=0.3))
+    system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
+    system.process(0.1, [near, far], None, spatial_hash=grid)
+    assert near.perception.heard_kind == "hit"
+    assert far.perception.since_heard == -1.0
+
+
+def test_a_loud_noise_travels_further_than_a_quiet_one() -> None:
+    perceiver = StubPerceiver(hearing=100.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(150.0, 10.0, 0.5, "step"))
+    system.noise_queue.emit(Noise(150.0, 10.0, 2.0, "slam"))
+    system.process(0.1, [perceiver], None)
+    assert perceiver.perception.heard_kind == "slam"
+    assert perceiver.perception.heard_loudness == 2.0
+
+
+def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
+    queue = NoiseQueue()
+    queue.emit(Noise(1.0, 2.0, 1.0, "one"))
+    queue.emit(Noise(3.0, 4.0, 0.5, "two"))
+    saved = queue.save_state()
+    assert queue.drain() == (Noise(1.0, 2.0, 1.0, "one"), Noise(3.0, 4.0, 0.5, "two"))
+    assert queue.drain() == ()
+    queue.load_state(saved)
+    assert len(queue.drain()) == 2
+    queue.load_state("not a tuple")
+    assert queue.drain() == ()

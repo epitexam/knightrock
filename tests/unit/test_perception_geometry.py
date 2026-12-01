@@ -1,0 +1,72 @@
+"""Cone and occlusion primitives: pure geometry, no world, no randomness."""
+
+import math
+
+import pygame
+
+from src.simulation.perception.geometry import (
+    in_cone,
+    line_is_clear,
+    ray_hit_distance,
+    segment_first_hit,
+)
+
+
+def test_a_target_in_front_and_in_range_is_seen() -> None:
+    assert in_cone((0.0, 0.0), (1.0, 0.0), (100.0, 10.0), 200.0, math.radians(60)) is True
+
+
+def test_a_target_behind_is_not_seen() -> None:
+    assert in_cone((0.0, 0.0), (1.0, 0.0), (-50.0, 0.0), 200.0, math.radians(60)) is False
+
+
+def test_a_target_past_the_range_is_not_seen() -> None:
+    assert in_cone((0.0, 0.0), (1.0, 0.0), (201.0, 0.0), 200.0, math.radians(60)) is False
+
+
+def test_the_close_radius_is_felt_whatever_the_way_the_enemy_faces() -> None:
+    assert in_cone((0.0, 0.0), (1.0, 0.0), (-30.0, 0.0), 200.0, math.radians(60), 40.0) is True
+
+
+def test_a_zero_range_sees_nothing_and_a_full_angle_sees_everything() -> None:
+    assert in_cone((0.0, 0.0), (1.0, 0.0), (1.0, 0.0), 0.0, math.pi) is False
+    assert in_cone((0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), 10.0, math.pi) is True
+
+
+def test_a_zero_facing_cannot_look_and_a_target_at_the_eye_is_seen() -> None:
+    assert in_cone((0.0, 0.0), (0.0, 0.0), (10.0, 0.0), 100.0, math.radians(60)) is False
+    assert in_cone((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), 100.0, math.radians(60)) is True
+
+
+def test_a_wall_between_the_two_points_blocks_the_line() -> None:
+    wall = pygame.FRect(100.0, -10.0, 10.0, 40.0)
+    assert line_is_clear((0.0, 0.0), (200.0, 0.0), [wall]) is False
+
+
+def test_a_wall_past_the_target_or_behind_the_eye_does_not_block() -> None:
+    ahead = pygame.FRect(300.0, -10.0, 10.0, 40.0)
+    behind = pygame.FRect(-50.0, -10.0, 10.0, 40.0)
+    assert line_is_clear((0.0, 0.0), (200.0, 0.0), [ahead, behind]) is True
+
+
+def test_a_wall_containing_the_eye_blocks() -> None:
+    wall = pygame.FRect(-10.0, -10.0, 20.0, 20.0)
+    assert line_is_clear((0.0, 0.0), (200.0, 0.0), [wall]) is False
+
+
+def test_a_grazing_corner_still_counts_as_a_hit() -> None:
+    wall = pygame.FRect(100.0, 0.0, 10.0, 10.0)
+    assert line_is_clear((0.0, 0.0), (200.0, 0.0), [wall]) is False
+
+
+def test_the_first_hit_fraction_is_the_nearest_wall() -> None:
+    near = pygame.FRect(50.0, -10.0, 10.0, 40.0)
+    far = pygame.FRect(150.0, -10.0, 10.0, 40.0)
+    assert segment_first_hit((0.0, 0.0), (200.0, 0.0), [far, near]) == 0.25
+
+
+def test_a_ray_reports_the_distance_to_the_first_wall_or_the_full_reach() -> None:
+    wall = pygame.FRect(50.0, -10.0, 10.0, 40.0)
+    assert ray_hit_distance((0.0, 0.0), (1.0, 0.0), 200.0, [wall]) == 50.0
+    assert ray_hit_distance((0.0, 0.0), (1.0, 0.0), 200.0, []) == 200.0
+    assert ray_hit_distance((0.0, 0.0), (1.0, 0.0), 0.0, [wall]) == 0.0

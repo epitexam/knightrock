@@ -1044,6 +1044,48 @@ class AI:
     MAX_ATTACKERS = 2
 
 
+class Perception:
+    """Defaults for the sight and hearing of every enemy type.
+
+    Per-type values live in ``data/gameplay/enemies.json`` and are read into
+    ``EnemyConfig``; these are the fallbacks and the rules that are the same
+    for every perceiver. Nothing here is time-dependent: the perception step
+    is driven by the fixed tick's ``delta_time`` only.
+    """
+
+    #: Half-angle fallback, in degrees, for a type that authors no cone.
+    DEFAULT_FOV_DEG = 110.0
+    #: Extra world space around a sight segment when asking the spatial hash
+    #: for possible walls. The hash already inflates queries by 32 px; this is
+    #: for the linear fallback, which has no grid to lean on.
+    OCCLUDER_QUERY_MARGIN_PX = 32.0
+    #: Inside this radius a target is felt whichever way the enemy faces.
+    CLOSE_RADIUS_PX = 40.0
+    #: A sound whose segment crosses a wall keeps this fraction of its reach.
+    WALL_ATTENUATION = 0.45
+    #: How much of full attention a peripheral or heard stimulus carries.
+    PERIPHERAL_STRENGTH = 0.4
+    NOISE_AWARENESS_SCALE = 0.6
+    #: How long the last known position stays worth searching for.
+    MEMORY_DURATION_S = 4.0
+    SEARCH_DURATION_S = 3.0
+    #: Grace after losing sight before a chase gives way to a search.
+    LOSE_GRACE_S = 0.25
+    #: Upper bound on occlusion rays in one tick; past it, sight is unclipped.
+    MAX_RAYCASTS_PER_TICK = 64
+
+
+class Awareness:
+    """How certainty rises and falls while something is (or was) perceived."""
+
+    RISE_PER_SEC = 1.6
+    DECAY_PER_SEC = 0.5
+    SUSPICIOUS_AT = 0.35
+    ALERT_AT = 1.0
+    #: Once alert, stay alert until certainty falls this far below the peak.
+    ALERT_EXIT_AT = 0.6
+
+
 class Respawn:
     """Player respawn and debug spawn tuning."""
 

@@ -1,6 +1,8 @@
 # Plan — Système de perception pour les IA
 
-> **Statut** : planifié, non implémenté. Rédigé le 2026-12-01.
+> **Statut** : planifié le 2026-12-01. **Lot 1 implémenté** (noyau pur de
+> perception + 38 tests unitaires) sur la branche `feature/ai-perception-system`.
+> Le retrait de l'ancien système reste au lot 2.
 > **Portée** : remplacer la détection distance-only des ennemis par un système de
 > perception complet (cône + occlusion, awareness graduée, mémoire/recherche,
 > ouïe), avec un overlay de debug, un comportement global nouveau (aucune
@@ -180,7 +182,7 @@ def line_is_clear(
 #### `awareness.py`
 
 ```python
-class Phase(StrEnum): UNWARE = "unware"; SUSPICIOUS = "suspicious"; ALERT = "alert"
+class Phase(StrEnum): UNAWARE = "unaware"; SUSPICIOUS = "suspicious"; ALERT = "alert"
 
 @dataclass(frozen=True)
 class AwarenessConfig:
@@ -189,16 +191,20 @@ class AwarenessConfig:
     suspicious_at: float
     alert_at: float
     alert_exit_at: float        # hystérésis
-    lose_grace_s: float
 
 def step(value: float, perceived: float, cfg: AwarenessConfig, dt: float) -> float: ...
-def phase(value: float, cfg: AwarenessConfig) -> Phase: ...
+def phase(value: float, cfg: AwarenessConfig, previous: Phase = Phase.UNAWARE) -> Phase: ...
 ```
 
 `perceived` est une force dans [0, 1] : 1 en pleine vue dans le cône, valeur
 réduite en vision périphérique, 0 sinon. Montée et descente proportionnelles à
-`dt`, bornées à [0, 1]. Hystérésis : on entre en ALERT à `alert_at`, on en sort
-sous `alert_exit_at`, pour éviter l'oscillation.
+`dt`, bornées à [0, 1]. Hystérésis : on entre en ALERT à `alert_at`, et on ne
+sort d'ALERT que sous `alert_exit_at` (la phase précédente est passée à
+`phase()`), pour éviter l'oscillation.
+
+> **Implémenté (lot 1)** : la classe `Perception`, les constantes `Awareness` et
+> `OCCLUDER_QUERY_MARGIN_PX` sont dans `src/simulation/settings.py` ; `Phase`,
+> `AwarenessConfig`, `step()` et `phase()` sont dans `awareness.py`.
 
 #### `model.py` — état perçu
 
@@ -207,7 +213,7 @@ sous `alert_exit_at`, pour éviter l'oscillation.
 class PerceptionState:
     visible: bool = False
     awareness: float = 0.0
-    phase: Phase = Phase.UNWARE
+    phase: Phase = Phase.UNAWARE
     last_known_x: float = 0.0
     last_known_y: float = 0.0
     has_last_known: bool = False
@@ -221,15 +227,16 @@ class PerceptionState:
 
 `step_perception(state, sight_result, noise, cfg, dt) -> PerceptionState` est
 une fonction **pure** (motif `stepPerception` d'Estella) : testable avec un
-monde factice, aucun accès à `random`, aucune horloge murale.
+monde factice, aucun accès à `random`, aucune horloge murale. `Noise` et
+`SightResult` sont des dataclasses immutables du même module : la file de bruits
+et l'état ont ainsi la même forme simple.
+
+> **Implémenté (lot 1)** : `PerceptionState`, `Noise`, `SightResult` et
+> `step_perception()` sont dans `model.py`.
 
 #### `system.py` — système de tick
 
 ```python
-@dataclass(frozen=True)
-class Noise:
-    x: float; y: float; loudness: float; kind: str; source_id: int | None
-
 class NoiseQueue:
     def emit(self, noise: Noise) -> None: ...
     def drain(self) -> tuple[Noise, ...]: ...
