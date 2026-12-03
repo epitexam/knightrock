@@ -9,6 +9,7 @@ the system, which is what makes the awareness rules testable with a fake world.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Protocol
 
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase, step
 from src.simulation.settings import Perception as PerceptionSettings
@@ -27,6 +28,13 @@ class Noise:
     loudness: float
     kind: str
     source_id: int | None = None
+
+
+class NoiseSink(Protocol):
+    """Where a gameplay action announces a sound without knowing the AI."""
+
+    def emit(self, noise: Noise) -> None:
+        """Record one sound for the next perception step."""
 
 
 @dataclass(frozen=True)

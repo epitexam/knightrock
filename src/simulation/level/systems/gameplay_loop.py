@@ -37,11 +37,12 @@ if TYPE_CHECKING:
     from src.simulation.level.systems.projectile_system import ProjectileSystem
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
+from src.simulation.perception.model import Noise
 from src.simulation.perception.system import NullPerceptionSystem, PerceptionSystem
 from src.simulation.physics.entity_grid import EntityGrid
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
-from src.simulation.settings import World
+from src.simulation.settings import Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 
 __all__ = ["CombatLoop", "GameplayLoop"]
@@ -203,6 +204,9 @@ class GameplayLoop(CombatLoop):
             perception_system if perception_system is not None else NullPerceptionSystem()
         )
         self.spatial_hash = spatial_hash
+        # Tick-local origin for hit noises; refreshed in ``update`` before any
+        # combat runs, so no hit is announced from a stale position.
+        self._last_player_center: tuple[float, float] = (0.0, 0.0)
         # The application supplies the one hardware snapshot per tick; a bare
         # headless loop has no keys, which keeps simulation display-independent.
         self._held_keys = held_keys if held_keys is not None else (lambda: ())
@@ -245,6 +249,7 @@ class GameplayLoop(CombatLoop):
         """
         for fighter in groups.entity_sprites:
             fighter.render_hints.previous_center = fighter.hitbox.center  # type: ignore[attr-defined]
+        self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
         effective_delta = self.begin_tick(raw_delta)
         fighters = self._fighters(groups)
 
@@ -344,6 +349,11 @@ class GameplayLoop(CombatLoop):
         events = super()._collect_guard_events()
         events.extend(self.projectile_system.guard_events)
         self.projectile_system.guard_events.clear()
+        for event in events:
+            if event.kind in ("guard", "clash") and event.point is not None:
+                self.perception_system.noise_queue.emit(
+                    Noise(event.point[0], event.point[1], 1.0, "guard")
+                )
         return events
 
     def _collect_impact_events(self) -> list[ImpactEvent]:
@@ -351,4 +361,9 @@ class GameplayLoop(CombatLoop):
         events = super()._collect_impact_events()
         events.extend(self.projectile_system.impact_events)
         self.projectile_system.impact_events.clear()
+        for event in events:
+            loudness = min(1.0, 0.4 + event.strength / Physics.MAX_FALL_SPEED)
+            self.perception_system.noise_queue.emit(
+                Noise(self._last_player_center[0], self._last_player_center[1], loudness, "hit")
+            )
         return events

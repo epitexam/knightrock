@@ -26,6 +26,7 @@ from src.simulation.combat.hitbox_manager import HitboxManager
 from src.simulation.combat.null_combat import NullCombatComponent as NullCombatComponent
 from src.simulation.combat.refusal import Refusal
 from src.simulation.combat.shapes import ShapePose, SweptShape
+from src.simulation.perception.model import Noise, NoiseSink
 
 
 @dataclass
@@ -96,8 +97,10 @@ class CombatComponent:
         entity: Combatant,
         combo_window: float,
         hurt_duration: float,
+        noise_sink: NoiseSink | None = None,
     ) -> None:
         self._entity: Combatant = entity
+        self.noise_sink = noise_sink
         self._attacks: dict[MoveId, AttackDefinition] = {}
         self._cooldowns: dict[MoveId, float] = {}
 
@@ -325,6 +328,9 @@ class CombatComponent:
         self._cooldowns[name] = definition.cooldown
         self.attacks_started += 1
         self.combo.on_attack_started(definition.combo_reset)
+        if self.noise_sink is not None:
+            box = self._entity.hitbox
+            self.noise_sink.emit(Noise(box.centerx, box.centery, 1.0, "attack"))
 
         # P1 starter seed: all starts happen during ``Entity.update``,
         # i.e. AFTER the tick-frontier capture, so without seeding ``prev``

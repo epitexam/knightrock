@@ -22,6 +22,7 @@ from src.shared.contracts import (
     WorldRendererPort,
 )
 from src.shared.events import EventBus, LevelStarted
+from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.data.provider import GameplayData
 from src.simulation.entities.entity import EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
@@ -251,6 +252,9 @@ class Level:
         # A sound emitted this tick is heard on the next one; its queue is part
         # of the level state so a rewind replays exactly the same noises.
         self.register_snapshot_provider("perception_noises", self.perception_system.noise_queue)
+        for fighter in self.groups.fighters:
+            if isinstance(fighter.combat, CombatComponent):
+                fighter.combat.noise_sink = self.perception_system.noise_queue
         self.projectile_system = ProjectileSystem(
             self.groups,
             spatial_hash=self.spatial_hash,
@@ -272,6 +276,7 @@ class Level:
             projectile_system=self.projectile_system,
             enemy_configs=self.world_builder.gameplay_data.enemies,
             id_factory=self.id_factory,
+            noise_sink=self.perception_system.noise_queue,
         )
 
         self.gameplay_loop = GameplayLoop(

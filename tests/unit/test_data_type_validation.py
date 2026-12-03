@@ -74,6 +74,40 @@ def test_a_string_boolean_in_enemies_is_refused(tmp_path: Path) -> None:
         load_gameplay_data(_copy_and_mutate(tmp_path, mutate))
 
 
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        ("vision_occluded", "false", "boolean"),
+        ("vision_fov_deg", 361.0, "between 0 and 360"),
+        ("hearing_range", -1.0, "negative"),
+        ("search_duration", -0.5, "negative"),
+    ],
+)
+def test_a_bad_perception_value_in_enemies_is_refused(
+    tmp_path: Path, key: str, value: object, message: str
+) -> None:
+    def mutate(directory: Path) -> None:
+        def change(document: dict) -> None:
+            first = next(iter(document["enemies"].values()))
+            first[key] = value
+
+        _edit(directory, "enemies.json", change)
+
+    with pytest.raises(GameplayDataError, match=message):
+        load_gameplay_data(_copy_and_mutate(tmp_path, mutate))
+
+
+def test_shipped_enemies_have_distinct_perception_profiles() -> None:
+    enemies = load_gameplay_data(SHIPPED).enemies
+    profiles = {
+        name: (config.vision_fov_deg, config.vision_range, config.hearing_range)
+        for name, config in enemies.items()
+    }
+    assert len(set(profiles.values())) >= 4
+    assert enemies["slime"].hearing_range > enemies["shell"].hearing_range
+    assert enemies["tooth"].suspicion_duration < enemies["shell"].suspicion_duration
+
+
 def test_a_string_boolean_in_attacks_is_refused(tmp_path: Path) -> None:
     def mutate(directory: Path) -> None:
         def change(document: dict) -> None:

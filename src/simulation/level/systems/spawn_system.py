@@ -17,8 +17,10 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
+from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.frame_data import MoveId, Stance, move_id
 from src.simulation.combat.refusal import Refusal
+from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.enemies.factory import create_enemy
 from src.simulation.entities.enemies.schema import EnemyConfig
 from src.simulation.entities.id_factory import IdFactory
@@ -28,6 +30,7 @@ from src.simulation.entities.projectile import (
     Projectile,
     ProjectileConfig,
 )
+from src.simulation.perception.model import NoiseSink
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import Debug, Respawn
 from src.simulation.sprite_groups import SpriteGroups
@@ -100,6 +103,7 @@ class SpawnSystem:
         projectile_system: ProjectileSystem | None = None,
         enemy_configs: Mapping[str, EnemyConfig] | None = None,
         id_factory: IdFactory | None = None,
+        noise_sink: NoiseSink | None = None,
     ) -> None:
         self.groups = groups
         #: The configurations the level's own enemies were built from, so a
@@ -109,6 +113,7 @@ class SpawnSystem:
         self.spatial_hash = spatial_hash
         self.projectile_system = projectile_system
         self.id_factory = id_factory if id_factory is not None else IdFactory()
+        self.noise_sink = noise_sink
         self.spawn_cooldowns = dict.fromkeys(DEBUG_SPAWNS.values(), 0.0)
         self.debug_cooldowns: dict[str, float] = {}
         #: Last refused bench key, kept for the overlay instead of killing the
@@ -297,9 +302,15 @@ class SpawnSystem:
         except KeyError:
             return None
         self.groups.add_fighter(enemy)
+        self._wire_noise(enemy)
         enemy.velocity.y = -550.0
         enemy.on_surface["floor"] = False
         return enemy
+
+    def _wire_noise(self, enemy: Enemy) -> None:
+        """Give a freshly spawned fighter the same voice as the placed ones."""
+        if isinstance(enemy.combat, CombatComponent) and self.noise_sink is not None:
+            enemy.combat.noise_sink = self.noise_sink
 
     def _debug_ready(self, action: str) -> bool:
         return self.debug_cooldowns.get(action, 0.0) <= 0
@@ -320,4 +331,5 @@ class SpawnSystem:
             id_factory=self.id_factory,
         )
         self.groups.add_fighter(enemy)
+        self._wire_noise(enemy)
         self.spawn_cooldowns[enemy_name] = Respawn.DEBUG_SPAWN_COOLDOWN_S

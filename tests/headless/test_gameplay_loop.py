@@ -177,7 +177,11 @@ def _noop_feedback_stage(calls: list[str]) -> SimpleNamespace:
 
 def _idle_player(world_time_scale: float = 1.0) -> SimpleNamespace:
     """Player double: no dash started this tick, and the world at its own clock."""
-    return SimpleNamespace(dash_started_this_frame=False, world_time_scale=world_time_scale)
+    return SimpleNamespace(
+        dash_started_this_frame=False,
+        world_time_scale=world_time_scale,
+        hitbox=pygame.FRect(0.0, 0.0, 48.0, 56.0),
+    )
 
 
 def _noop_level() -> SimpleNamespace:

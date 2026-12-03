@@ -1,12 +1,11 @@
 # Plan — Système de perception pour les IA
 
 > **Statut** : planifié le 2026-12-01. Sur la branche `feature/ai-perception-system` :
-> **lots 1, 2 et 3 implémentés** (noyau pur, suppression de `can_see_player()`,
-> états SUSPICIOUS/SEARCH, snapshot de perception, stage dans le tick, file de
-> bruits enregistrée comme `SnapshotPort`). Digests de simulation recapturés avec
-> preuve de cause unique (RESPAWN inchangé). Restent : lot 4 (lecture JSON des
-> nouveaux champs + archétypes), lot 5 (producteurs de bruits), lot 6 (overlay),
-> lot 7 (benchmarks et docs).
+> **lots 1 à 5 implémentés** (noyau pur, suppression de `can_see_player()`,
+> états SUSPICIOUS/SEARCH, snapshot de perception, stage dans le tick, profils
+> archétypaux dans `enemies.json`, producteurs de bruits attaque/atterrissage/block).
+> Digests de simulation recapturés avec preuve de cause unique (RESPAWN inchangé).
+> Restent : lot 6 (overlay de debug), lot 7 (benchmarks et documentation).
 > **Portée** : remplacer la détection distance-only des ennemis par un système de
 > perception complet (cône + occlusion, awareness graduée, mémoire/recherche,
 > ouïe), avec un overlay de debug, un comportement global nouveau (aucune

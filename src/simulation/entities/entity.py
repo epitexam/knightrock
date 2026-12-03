@@ -45,6 +45,7 @@ from src.simulation.entities.hurtbox_zones import HurtboxZoneDef
 from src.simulation.entities.id_factory import IdFactory, shared_id_factory
 from src.simulation.entities.player_controllers import DashController
 from src.simulation.entities.vitals import Vitals, VitalsSnapshot
+from src.simulation.perception.model import Noise
 from src.simulation.physics import (
     SpatialHash,
     apply_horizontal_movement,
@@ -1333,6 +1334,12 @@ class Entity:
         self.render_hints.landed_impact = fall_speed if landed else 0.0
         if landed:
             self._bounce_off_the_ground(fall_speed)
+            if isinstance(self.combat, CombatComponent) and self.combat.noise_sink is not None:
+                loudness = min(1.0, fall_speed / Physics.MAX_FALL_SPEED) if fall_speed > 0 else 0.0
+                if loudness > 0.0:
+                    self.combat.noise_sink.emit(
+                        Noise(self.hitbox.centerx, self.hitbox.centery, loudness, "landing")
+                    )
         self._tick_juggle(delta_time, was_grounded)
         self._tick_stun(delta_time)
         self.combat.sync_attack_box()

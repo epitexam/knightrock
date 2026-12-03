@@ -74,6 +74,22 @@ def _read_animations(raw: JsonValue, where: str) -> dict[str, str]:
     return read_string_mapping(raw, where)
 
 
+def _read_fov(raw: JsonValue, where: str) -> float:
+    """A total cone opening: 0 sees nothing, 360 sees every direction."""
+    value = read_number(raw, where)
+    if not 0.0 <= value <= 360.0:
+        raise GameplayDataError(f"{where}: 'fov' must be between 0 and 360, got {raw!r}")
+    return value
+
+
+def _read_nonnegative(raw: JsonValue, where: str) -> float:
+    """A reach or duration: negative values have no meaning in the model."""
+    value = read_number(raw, where)
+    if value < 0.0:
+        raise GameplayDataError(f"{where}: must not be negative, got {raw!r}")
+    return value
+
+
 def _read_moves(
     raw: JsonValue, where: str, attacks: dict[MoveId, AttackDefinition]
 ) -> tuple[EnemyMove, ...]:
@@ -154,7 +170,21 @@ def read_enemy_config(
                 if raw.get("patrol_speed") is not None
                 else None
             ),
-            vision_range=read_number(raw.get("vision_range", 300.0), f"{where}.vision_range"),
+            vision_range=_read_nonnegative(raw.get("vision_range", 300.0), f"{where}.vision_range"),
+            vision_fov_deg=_read_fov(raw.get("vision_fov_deg", 110.0), f"{where}.vision_fov_deg"),
+            vision_close_radius=_read_nonnegative(
+                raw.get("vision_close_radius", 40.0), f"{where}.vision_close_radius"
+            ),
+            vision_occluded=read_bool(raw.get("vision_occluded", True), f"{where}.vision_occluded"),
+            hearing_range=_read_nonnegative(
+                raw.get("hearing_range", 0.0), f"{where}.hearing_range"
+            ),
+            suspicion_duration=_read_nonnegative(
+                raw.get("suspicion_duration", 1.5), f"{where}.suspicion_duration"
+            ),
+            search_duration=_read_nonnegative(
+                raw.get("search_duration", 3.0), f"{where}.search_duration"
+            ),
             attack_range=read_number(raw.get("attack_range", 60.0), f"{where}.attack_range"),
             patrol_interval=read_number(
                 raw.get("patrol_interval", 2.0), f"{where}.patrol_interval"
@@ -253,6 +283,12 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         "chase_speed": config.chase_speed,
         **({"patrol_speed": config.patrol_speed} if config.patrol_speed is not None else {}),
         "vision_range": config.vision_range,
+        "vision_fov_deg": config.vision_fov_deg,
+        "vision_close_radius": config.vision_close_radius,
+        "vision_occluded": config.vision_occluded,
+        "hearing_range": config.hearing_range,
+        "suspicion_duration": config.suspicion_duration,
+        "search_duration": config.search_duration,
         "attack_range": config.attack_range,
         "patrol_interval": config.patrol_interval,
         "idle_duration": config.idle_duration,
