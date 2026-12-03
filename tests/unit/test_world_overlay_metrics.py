@@ -32,6 +32,13 @@ EXPECTED = {
     "CLASH_MARKER_RADIUS",
     "CLASH_TICK_S",
     "COMBAT_PANEL_TITLE",
+    "CONE_RAY_COUNT",
+    "CONE_LINE_WIDTH",
+    "AWARENESS_BAR_WIDTH",
+    "AWARENESS_BAR_HEIGHT",
+    "AWARENESS_BAR_GAP",
+    "LKP_RING_RADIUS",
+    "LKP_RING_WIDTH",
     "HEALTH_BAR_ANCHOR_GAP",
     "HEALTH_BAR_HEIGHT",
     "HEALTH_BAR_LABEL_GAP",
@@ -135,7 +142,14 @@ def test_a_dimension_never_rounds_away_to_nothing() -> None:
 
 
 def test_the_layer_names_are_the_ones_the_f_keys_toggle() -> None:
-    assert metrics_module.OVERLAY_LAYERS == ("boxes", "labels", "velocities", "statics", "panels")
+    assert metrics_module.OVERLAY_LAYERS == (
+        "boxes",
+        "labels",
+        "velocities",
+        "statics",
+        "panels",
+        "perception",
+    )
 
 
 def test_the_hit_height_badges_are_compact() -> None:

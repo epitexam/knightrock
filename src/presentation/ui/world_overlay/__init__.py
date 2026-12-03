@@ -11,6 +11,7 @@ __all__ = [
     "geo",
     "metrics",
     "panels",
+    "perception",
     "shapes",
     "shared",
     "velocity",

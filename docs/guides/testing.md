@@ -8,13 +8,14 @@ combat, rendering or settings.
 uv run pytest
 ```
 
-> **Current baseline:** 3906 tests collected · 92 % instruction coverage ·
-> 84 % branch coverage · Ruff clean (491 files) · mypy clean (258 files
+> **Current baseline:** 3966 tests collected · 94 % instruction coverage ·
+> 84 % branch coverage · Ruff clean (505 files) · mypy clean (264 files
 > across `src main.py tools`). The passed/skipped split depends on whether the
 > git-ignored `assets/data` and `assets/graphics` are present: a checkout
-> without them runs 3884 tests and skips 22; with the git-ignored assets
-> present this checkout runs 3905 and skips 1. Synthetic PNG fixtures are
-> generated in `tmp_path` and never committed.[^coverage]
+> without them skips the render benchmark's shipped-TMX test and the asset
+> fixtures; with the git-ignored assets present this checkout runs 3965 and
+> skips 1. Synthetic PNG fixtures are generated in `tmp_path` and never
+> committed.[^coverage]
 
 Tests run headless through the `SDL_*_DRIVER=dummy` variables, so they need no
 display. Coverage, from:

@@ -15,6 +15,7 @@ time. Under `DEBUG=1`, the `PERFORMANCE` panel carries what is still worth readi
 | `contact_benchmark.py` | Does the spatial index pay for itself at 1v1, 4v4 and 8v8? |
 | `combat_feel.py` | How does combat actually play: swings per second, kill times, dodge windows? |
 | `native_benchmark.py` | Does the optional mypyc build compute the same world, faster? |
+| `perception_benchmark.py` | What does one tick of sight and hearing cost for a crowd of guards? |
 
 ```bash
 uv run python tests/benchmarks/ui_benchmark.py
@@ -23,6 +24,7 @@ uv run python tests/benchmarks/render_benchmark.py
 uv run python tests/benchmarks/contact_benchmark.py
 uv run python tests/benchmarks/combat_feel.py      # how the combat plays
 uv run python tests/benchmarks/native_benchmark.py # after tools/build_native.py
+uv run python tests/benchmarks/perception_benchmark.py
 ```
 
 > **Interpreting numbers.** These are medians from short, unprofiled runs on the

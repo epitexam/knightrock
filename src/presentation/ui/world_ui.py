@@ -48,6 +48,7 @@ from src.presentation.ui.world_overlay.metrics import (
     WorldOverlayMetrics,
 )
 from src.presentation.ui.world_overlay.panels import PanelLayer
+from src.presentation.ui.world_overlay.perception import PerceptionLayer
 from src.presentation.ui.world_overlay.shared import (
     AnnotationSink,
     debug_reference,
@@ -85,6 +86,8 @@ class WorldUI:
         #: above it. Built once, and reads the surface and the metrics live so a
         #: resize needs no push.
         self._geo = GeoLayer(self.renderer, self._metrics_cache, self._sink)
+        #: What the AI knows: cones, last known positions and certainty bars.
+        self._perception = PerceptionLayer(self.renderer, self._metrics_cache)
         #: Consumer half of the frame: one label card per sprite, placed around
         #: what the box pass just claimed. Built once, and reads the surface and
         #: the metrics live so a resize needs no push.
@@ -135,7 +138,9 @@ class WorldUI:
         # Fresh annotation bookkeeping: the rects drawn this frame feed both
         # the card obstacles and the card clearances.
         self._sink.clear()
-        if not any(self.layers[name] for name in ("boxes", "labels", "velocities", "statics")):
+        if not any(
+            self.layers[name] for name in ("boxes", "labels", "velocities", "statics", "perception")
+        ):
             return
         screen_width = self.surface.get_width()
 
@@ -174,6 +179,8 @@ class WorldUI:
             requests.sort(key=lambda request: request[0])
             self._cards.draw_labels(requests, screen_width, self.surface.get_height())
 
+        if self.layers["perception"]:
+            self._perception.draw(all_sprites, camera)
         self.panels.draw_clash_marker(camera, delta_time)
 
     @property

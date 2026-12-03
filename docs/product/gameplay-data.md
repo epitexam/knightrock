@@ -17,7 +17,7 @@ flowchart LR
 | File | Contents |
 |---|---|
 | `attacks.json` | Named attack sets (`player`, `goblin`, `slime`, …) with full frame data. |
-| `enemies.json` | Enemy configs, referencing attack sets by name or inlining them; `moves` lists the attacks the AI chooses between, `stun_max` and `stun_duration` are the stun gauge, `guards` whether the type holds a guard. |
+| `enemies.json` | Enemy configs, referencing attack sets by name or inlining them; `moves` lists the attacks the AI chooses between, `stun_max` and `stun_duration` are the stun gauge, `guards` whether the type holds a guard. Perception is per type: `vision_range`, `vision_fov_deg` (total cone opening), `vision_close_radius` (360° contact bubble), `vision_occluded`, `hearing_range`, `suspicion_duration` and `search_duration`. |
 | `player.json` | Player overrides plus the name of the attack set to use. |
 | `levels.json` | Level id to TMX path mapping. |
 

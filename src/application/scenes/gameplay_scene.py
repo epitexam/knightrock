@@ -25,13 +25,14 @@ if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
 
 
-#: Debug overlay layers toggled by function keys (F1-F5).
+#: Debug overlay layers toggled by function keys (F1-F5, F12).
 _OVERLAY_TOGGLES = {
     pygame.K_F1: "boxes",
     pygame.K_F2: "labels",
     pygame.K_F3: "velocities",
     pygame.K_F4: "statics",
     pygame.K_F5: "panels",
+    pygame.K_F12: "perception",
 }
 
 #: Debug-only freeze key (F6): holds the simulation still so floating

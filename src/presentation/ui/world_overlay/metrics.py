@@ -40,6 +40,13 @@ __all__ = [
     "CLASH_MARKER_RADIUS",
     "CLASH_TICK_S",
     "COMBAT_PANEL_TITLE",
+    "CONE_RAY_COUNT",
+    "CONE_LINE_WIDTH",
+    "AWARENESS_BAR_WIDTH",
+    "AWARENESS_BAR_HEIGHT",
+    "AWARENESS_BAR_GAP",
+    "LKP_RING_RADIUS",
+    "LKP_RING_WIDTH",
     "HEALTH_BAR_ANCHOR_GAP",
     "HEALTH_BAR_HEIGHT",
     "HEALTH_BAR_LABEL_GAP",
@@ -166,8 +173,19 @@ LABEL_MAX_NUDGES = 6
 #: top of the exact rect intersection test.
 LABEL_BAR_CLEARANCE = 2
 
-#: Toggleable overlay layers (F1-F5).
-OVERLAY_LAYERS = ("boxes", "labels", "velocities", "statics", "panels")
+#: Toggleable overlay layers (F1-F6).
+OVERLAY_LAYERS = ("boxes", "labels", "velocities", "statics", "panels", "perception")
+
+#: Cone fan: rays drawn across the field of view, and their stroke width.
+CONE_RAY_COUNT = 24
+CONE_LINE_WIDTH = 1
+
+#: Last-known-position ring and the certainty bar above a fighter.
+LKP_RING_RADIUS = 8
+LKP_RING_WIDTH = 2
+AWARENESS_BAR_WIDTH = 28
+AWARENESS_BAR_HEIGHT = 3
+AWARENESS_BAR_GAP = 4
 
 #: Health bar geometry: bar height, gap entity->bar, gap bar->label card.
 #: The bar width stays responsive (80% of the on-screen sprite width,
@@ -294,6 +312,30 @@ class WorldOverlayMetrics:
     """
 
     scale: float
+
+    @property
+    def cone_line_width(self) -> int:
+        return scaled_world_px(CONE_LINE_WIDTH, self.scale)
+
+    @property
+    def lkp_ring_radius(self) -> int:
+        return scaled_world_px(LKP_RING_RADIUS, self.scale)
+
+    @property
+    def lkp_ring_width(self) -> int:
+        return scaled_world_px(LKP_RING_WIDTH, self.scale)
+
+    @property
+    def awareness_bar_width(self) -> int:
+        return scaled_world_px(AWARENESS_BAR_WIDTH, self.scale)
+
+    @property
+    def awareness_bar_height(self) -> int:
+        return scaled_world_px(AWARENESS_BAR_HEIGHT, self.scale)
+
+    @property
+    def awareness_bar_gap(self) -> int:
+        return scaled_world_px(AWARENESS_BAR_GAP, self.scale)
 
     @property
     def zone_outline(self) -> int:

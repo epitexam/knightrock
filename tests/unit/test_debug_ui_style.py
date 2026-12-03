@@ -51,7 +51,14 @@ def test_the_close_box_lights_where_the_pointer_is_in_the_picture() -> None:
 
 def test_the_keys_panel_says_the_state_of_every_layer() -> None:
     ui = _ui()
-    layers = {"boxes": True, "labels": False, "velocities": True, "statics": False, "panels": True}
+    layers = {
+        "boxes": True,
+        "labels": False,
+        "velocities": True,
+        "statics": False,
+        "panels": True,
+        "perception": True,
+    }
     captured: list[list[str]] = []
     original = ui.renderer.draw_panel
 
@@ -63,7 +70,14 @@ def test_the_keys_panel_says_the_state_of_every_layer() -> None:
     ui.renderer.draw_panel = spy  # type: ignore[method-assign]
     ui.draw_help_panel(10, 10, layers=layers)
     text = " ".join(captured[0])
-    for shown in ("F1 boxes on", "F2 labels off", "F3 speed on", "F4 statics off", "F5 panels on"):
+    for shown in (
+        "F1 boxes on",
+        "F2 labels off",
+        "F3 speed on",
+        "F4 statics off",
+        "F5 panels on",
+        "F12 AI sight on",
+    ):
         assert shown in text
 
 

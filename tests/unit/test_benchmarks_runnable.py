@@ -64,6 +64,12 @@ def test_ui_benchmark_runs() -> None:
     assert "cache_entries=0." not in out
 
 
+def test_perception_benchmark_runs() -> None:
+    out = _run("perception_benchmark.py", ["--iterations", "2"])
+    assert "median_us" in out, out[-400:]
+    assert "rays_per_tick" in out
+
+
 def test_native_benchmark_runs() -> None:
     out = _run("native_benchmark.py", ["--iterations", "2"])
     assert '"checksum"' in out, out[-400:]
@@ -82,6 +88,7 @@ def test_combat_feel_benchmark_runs() -> None:
         "contact_benchmark.py",
         "fx_benchmark.py",
         "native_benchmark.py",
+        "perception_benchmark.py",
         "render_benchmark.py",
         "ui_benchmark.py",
     ],

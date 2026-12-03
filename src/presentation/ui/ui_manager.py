@@ -351,6 +351,7 @@ class UIManager:
             f"F1 {layer('boxes', 'boxes')} · F2 {layer('labels', 'labels')}"
             f" · F3 {layer('velocities', 'speed')}",
             f"F4 {layer('statics', 'statics')} · F5 {layer('panels', 'panels')}",
+            f"F12 {layer('perception', 'AI sight')}",
         ]
         bench = _help_bench(layer_rows, compact)
 

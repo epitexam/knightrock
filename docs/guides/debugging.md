@@ -48,6 +48,7 @@ Under `DEBUG=1` the overlay shows the offensive boxes plus `Combo (air xN)`,
 | `F9` | Export it |
 | `F10` | Next debug panel |
 | `F11` | Panel layout — compact / full |
+| `F12` | AI perception — cones, last known position, certainty |
 
 The full list is recalled on screen by the `DEBUG KEYS` panel.
 
@@ -63,6 +64,10 @@ The full list is recalled on screen by the `DEBUG KEYS` panel.
 - **Labels** — short cards, with a second line only during an attack or when a
   flag is set. Projectiles show speed, lifetime and pierce; tiles are skipped.
 - **Multi-box indices** — in-situ vector points, first filled, the rest hollow.
+- **AI perception** — a ray fan shows the vision cone clipped by static geometry;
+  the colour follows certainty (cyan calm, gold suspicious, red alert). A gold
+  ring marks the last known position, and a bar above the fighter shows how sure
+  it is. Enabled with `F12`; off by default because a cone per guard is noisy.
 
 > **Everything is scaled by the density of the world it annotates**
 > (`WorldOverlayMetrics`). An unscaled 1 px outline would arrive at 53 % of its

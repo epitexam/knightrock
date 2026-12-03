@@ -25,11 +25,14 @@ src/
 ├── entities/      Entity base, player + controllers, projectiles, vitals,
 │                  crouch posture
 │   └── enemies/   Data-driven configs, factory, per-type behaviour
+├── perception/    Vision cone, line-of-sight geometry, awareness, perceiver
+│                  state and the per-tick system with its noise queue
 ├── physics/       Collisions, gravity, movement, spatial hash, entity grid
 ├── states/        State machines (player, enemies, shared reactions, turn)
 └── ui/            Player HUD, panels, world-space debug overlay
                    (dimensions in `world_overlay/metrics.py`, bars in
-                   `world_overlay/bars.py`, menus in `metrics.py`)
+                   `world_overlay/bars.py`, AI sight in
+                   `world_overlay/perception.py`, menus in `metrics.py`)
 
 data/gameplay/     Tracked JSON gameplay values
 assets/            TMX levels and sprites — required at runtime

@@ -78,6 +78,9 @@ class Colors:
     debug_velocity: ClassVar[Color] = (245, 230, 90)
     debug_otg: ClassVar[Color] = (80, 220, 230)
     debug_juggle: ClassVar[Color] = (170, 85, 235)
+    debug_cone: ClassVar[Color] = (90, 200, 230)
+    debug_lkp: ClassVar[Color] = (235, 180, 90)
+    debug_awareness: ClassVar[Color] = (230, 110, 110)
 
 
 class FXColors:
