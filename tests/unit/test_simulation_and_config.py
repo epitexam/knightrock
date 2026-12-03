@@ -122,6 +122,7 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
     groups = SimpleNamespace(
         moving_platforms=TrackingGroup(),
         hazard_sprites=TrackingGroup(),
+        collision_sprites=TrackingGroup(),
         entity_sprites=TrackingGroup(player, dead_enemy),
         fx_sprites=TrackingGroup(),
         combat_sprites=TrackingGroup(),
@@ -213,6 +214,7 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
     groups = SimpleNamespace(
         moving_platforms=TrackingGroup(),
         hazard_sprites=TrackingGroup(),
+        collision_sprites=TrackingGroup(),
         entity_sprites=TrackingGroup(player, dead_enemy),
         fx_sprites=TrackingGroup(),
         combat_sprites=TrackingGroup(),

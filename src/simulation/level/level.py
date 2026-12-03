@@ -45,6 +45,7 @@ from src.simulation.level.systems.respawn_system import PlayerRespawnSystem
 from src.simulation.level.systems.spawn_system import SpawnSystem
 from src.simulation.level.systems.tick_system import TickSystem
 from src.simulation.level.world_builder import WorldBuilder
+from src.simulation.perception.system import PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import (
     LevelSnapshot,
@@ -246,6 +247,10 @@ class Level:
         self.camera_system = CameraSystem(self.camera)
         self.notification_system = NotificationSystem(events, level_id, level_data)
         self.tick_system = TickSystem()
+        self.perception_system = PerceptionSystem()
+        # A sound emitted this tick is heard on the next one; its queue is part
+        # of the level state so a rewind replays exactly the same noises.
+        self.register_snapshot_provider("perception_noises", self.perception_system.noise_queue)
         self.projectile_system = ProjectileSystem(
             self.groups,
             spatial_hash=self.spatial_hash,
@@ -285,6 +290,8 @@ class Level:
             contact_system=self.contact_system,
             feedback_system=self.feedback_system,
             held_keys=held_keys,
+            perception_system=self.perception_system,
+            spatial_hash=self.spatial_hash,
         )
 
         if self.events is not None:

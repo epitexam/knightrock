@@ -234,6 +234,41 @@ class PerceptionSystem:
         return boxes
 
 
+class NullNoiseQueue:
+    """A queue that accepts sounds and keeps none, for loops without AI."""
+
+    def emit(self, noise: Noise) -> None:
+        """Drop a noise: there is no perceiver to hear it."""
+
+    def drain(self) -> tuple[Noise, ...]:
+        """Nothing was kept."""
+        return ()
+
+    def save_state(self) -> object:
+        """Nothing to restore."""
+        return ()
+
+    def load_state(self, state: object) -> None:
+        """Ignored."""
+
+
+class NullPerceptionSystem:
+    """The stage a headless or combat-only loop uses when it has no enemies."""
+
+    def __init__(self) -> None:
+        self.noise_queue: NoiseQueue | NullNoiseQueue = NullNoiseQueue()
+
+    def process(
+        self,
+        delta_time: float,
+        perceivers: Iterable[Perceiver],
+        target: Target | None,
+        spatial_hash: SpatialHash | None = None,
+        obstacles: Iterable[object] = (),
+    ) -> None:
+        """No-op with the same shape as the real stage."""
+
+
 def center(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
     """The eye/ear point of a fighter: the centre of its hitbox."""
     return (box.centerx, box.centery)

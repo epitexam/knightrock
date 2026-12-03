@@ -1,0 +1,144 @@
+"""Suspicion and search: what an enemy does with what it perceived."""
+
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pygame
+
+from src.simulation.perception.awareness import Phase
+from src.simulation.perception.model import PerceptionState
+from src.simulation.settings import Turn
+from src.simulation.states.enemy_states import (
+    EnemyChaseState,
+    EnemyPatrolState,
+    EnemySearchState,
+    EnemyState,
+    EnemySuspiciousState,
+)
+
+
+def _stub(
+    *,
+    phase: Phase = Phase.UNAWARE,
+    visible: bool = False,
+    last_known_x: float = 0.0,
+    suspicion: float = 1.0,
+    search: float = 1.0,
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        hitbox=pygame.FRect(100.0, 150.0, 40.0, 48.0),
+        perception=PerceptionState(
+            visible=visible,
+            phase=phase,
+            has_last_known=last_known_x != 0.0,
+            last_known_x=last_known_x,
+        ),
+        facing_right=True,
+        move_axis=0.0,
+        speed=60.0,
+        patrol_speed=60.0,
+        chase_speed=120.0,
+        patrol_direction=1,
+        patrol_interval=2.0,
+        suspicion_duration=suspicion,
+        search_duration=search,
+        face_towards=Mock(),
+        apply_horizontal_movement=Mock(),
+        is_at_ledge=Mock(return_value=False),
+        turn_enabled=False,
+        turn_delay_s=Turn.DELAY_S,
+        turn_min_speed_px_s=Turn.MIN_SPEED_PX_S,
+        state_machine=SimpleNamespace(change_state=Mock()),
+    )
+
+
+def test_patrol_turns_suspicious_on_a_glimpse() -> None:
+    entity = _stub(phase=Phase.SUSPICIOUS)
+    state = EnemyPatrolState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.SUSPICIOUS
+
+
+def test_patrol_chases_on_full_certainty() -> None:
+    entity = _stub(phase=Phase.ALERT, visible=True)
+    state = EnemyPatrolState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.CHASE
+
+
+def test_suspicious_turns_toward_the_heard_position() -> None:
+    entity = _stub(phase=Phase.SUSPICIOUS)
+    entity.perception.heard_x = 300.0
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    state.update(1 / 60)
+    entity.face_towards.assert_called_once_with(300.0)
+
+
+def test_suspicious_chases_once_certainty_is_full() -> None:
+    entity = _stub(phase=Phase.ALERT, visible=True)
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.CHASE
+
+
+def test_suspicious_returns_to_patrol_when_nothing_was_confirmed() -> None:
+    entity = _stub(phase=Phase.UNAWARE)
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.PATROL
+
+
+def test_suspicious_searches_the_remembered_position_after_its_hold() -> None:
+    entity = _stub(phase=Phase.SUSPICIOUS, last_known_x=250.0, suspicion=0.01)
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    assert state.update(0.1) == EnemyState.SEARCH
+
+
+def test_search_walks_toward_the_last_known_position() -> None:
+    entity = _stub(last_known_x=300.0, search=5.0)
+    state = EnemySearchState(entity)
+    state.enter()
+    state.update(1 / 60)
+    assert entity.move_axis == 1.0
+    assert entity.facing_right is True
+    entity.apply_horizontal_movement.assert_called_once()
+
+
+def test_search_gives_up_without_a_memory_or_after_its_timer() -> None:
+    entity = _stub(last_known_x=300.0, search=0.01)
+    state = EnemySearchState(entity)
+    state.enter()
+    assert state.update(0.1) == EnemyState.PATROL
+    empty = _stub()
+    assert EnemySearchState(empty).update(1 / 60) == EnemyState.PATROL
+
+
+def test_search_reacquires_the_target_and_refuses_to_walk_off_a_ledge() -> None:
+    entity = _stub(last_known_x=300.0, phase=Phase.ALERT, visible=True)
+    assert EnemySearchState(entity).update(1 / 60) == EnemyState.CHASE
+    walker = _stub(last_known_x=300.0, search=5.0)
+    walker.is_at_ledge.return_value = True
+    state = EnemySearchState(walker)
+    state.enter()
+    state.update(1 / 60)
+    assert walker.move_axis == -1.0
+
+
+def test_chase_gives_way_to_a_search_when_sight_is_lost() -> None:
+    entity = _stub()
+    entity.player = SimpleNamespace(hitbox=pygame.FRect(400.0, 150.0, 40.0, 48.0))
+    entity.combat = SimpleNamespace(is_attacking=False)
+    entity.is_player_in_range = Mock(return_value=False)
+    entity.move_range = Mock(return_value=60.0)
+    entity.plan_move = Mock(return_value="claw_swipe")
+    entity.attack_slot_free = Mock(return_value=True)
+    entity.face_player = Mock()
+    entity.can_jump = False
+    entity.jump_height = 0.0
+    entity.on_surface = {"floor": True, "left": False, "right": False}
+    entity.velocity = pygame.math.Vector2()
+    state = EnemyChaseState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.SEARCH

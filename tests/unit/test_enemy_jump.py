@@ -12,6 +12,8 @@ from pygame.math import Vector2
 from src.simulation.data.provider import shipped_gameplay_data
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.enemies.schema import EnemyConfig
+from src.simulation.perception.awareness import Phase
+from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Turn
 from src.simulation.states.enemy_states import EnemyChaseState, EnemyState
 from tests.unit.helpers import make_entity
@@ -47,7 +49,7 @@ def _jumper_stub(*, wall: bool = False, above: bool = False) -> SimpleNamespace:
         plan_move=Mock(return_value="claw_swipe"),
         move_range=Mock(return_value=60.0),
         attack_slot_free=Mock(return_value=True),
-        can_see_player=Mock(return_value=True),
+        perception=PerceptionState(visible=True, phase=Phase.ALERT),
         is_at_ledge=Mock(return_value=False),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity
@@ -169,6 +171,7 @@ def _chasing_enemy(can_jump: bool) -> Enemy:
         config=cfg,
         rng=random.Random(3),
     )
+    enemy.perception = PerceptionState(visible=True, phase=Phase.ALERT)
     enemy.state_machine.change_state(EnemyState.CHASE)
     return enemy
 
@@ -242,6 +245,7 @@ def _gap_chase_enemy(
         config=cfg,
         rng=random.Random(5),
     )
+    enemy.perception = PerceptionState(visible=True, phase=Phase.ALERT)
     enemy.state_machine.change_state(EnemyState.CHASE)
     return enemy, floor_a, floor_b
 
@@ -327,6 +331,7 @@ def _pit_chase_enemy() -> tuple[Enemy, SimpleNamespace]:
         config=cfg,
         rng=random.Random(7),
     )
+    enemy.perception = PerceptionState(visible=True, phase=Phase.ALERT)
     enemy.state_machine.change_state(EnemyState.CHASE)
     return enemy, floor_a
 
@@ -368,6 +373,7 @@ def test_jumper_risks_a_slightly_too_wide_gap() -> None:
         config=cfg,
         rng=random.Random(9),
     )
+    enemy.perception = PerceptionState(visible=True, phase=Phase.ALERT)
     enemy.state_machine.change_state(EnemyState.CHASE)
 
     for _ in range(300):
@@ -404,6 +410,7 @@ def test_jumper_risks_a_deep_drop_onto_the_far_side() -> None:
         config=cfg,
         rng=random.Random(11),
     )
+    enemy.perception = PerceptionState(visible=True, phase=Phase.ALERT)
     enemy.state_machine.change_state(EnemyState.CHASE)
 
     for _ in range(300):

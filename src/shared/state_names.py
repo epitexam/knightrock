@@ -36,6 +36,8 @@ class StateName(StrEnum):
     DIZZY = "dizzy"
     PATROL = "patrol"
     CHASE = "chase"
+    SUSPICIOUS = "suspicious"
+    SEARCH = "search"
     DOWNED = "downed"
     DOOMED = "doomed"
     LEDGE = "ledge"

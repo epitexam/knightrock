@@ -11,6 +11,8 @@ from pygame.math import Vector2
 
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.enemies.schema import EnemyConfig
+from src.simulation.perception.awareness import Phase
+from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Ledge, Turn
 from src.simulation.states.enemy_states import EnemyChaseState, EnemyPatrolState, EnemyState
 from src.simulation.states.ledge_state import LedgeState
@@ -171,7 +173,7 @@ def _patrol_stub(*, at_ledge: bool) -> SimpleNamespace:
         facing_right=True,
         move_axis=0.0,
         on_surface={"floor": True},
-        can_see_player=Mock(return_value=False),
+        perception=PerceptionState(),
         is_at_ledge=Mock(return_value=at_ledge),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity
@@ -242,7 +244,7 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         plan_move=Mock(return_value="claw_swipe"),
         move_range=Mock(return_value=60.0),
         attack_slot_free=Mock(return_value=True),
-        can_see_player=Mock(return_value=True),
+        perception=PerceptionState(visible=True, phase=Phase.ALERT),
         is_at_ledge=Mock(return_value=at_ledge),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity

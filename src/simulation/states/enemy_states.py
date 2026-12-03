@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import move_id
+from src.simulation.perception.awareness import Phase
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.states.reaction_states import (
@@ -27,6 +28,8 @@ class EnemyState(StrEnum):
     PATROL = StateName.PATROL.value
     CHASE = StateName.CHASE.value
     TURN = StateName.TURN.value
+    SUSPICIOUS = StateName.SUSPICIOUS.value
+    SEARCH = StateName.SEARCH.value
     ATTACK = StateName.ATTACK.value
     CHARGE = StateName.CHARGE.value
     HURT = StateName.HURT.value
@@ -36,6 +39,16 @@ class EnemyState(StrEnum):
     DOWNED = StateName.DOWNED.value
     DOOMED = StateName.DOOMED.value
     LEDGE = StateName.LEDGE.value
+
+
+def _alerted(entity: Enemy) -> bool:
+    """Whether the enemy is certain enough of a live target to chase it."""
+    return entity.perception.visible and entity.perception.phase is Phase.ALERT
+
+
+def _suspecting(entity: Enemy) -> bool:
+    """Whether something was seen or heard without being confirmed yet."""
+    return entity.perception.phase is Phase.SUSPICIOUS
 
 
 class EnemyTurnState(TurnState["Enemy"]):
@@ -68,8 +81,10 @@ class EnemyTurnState(TurnState["Enemy"]):
         can cross the whole arena in that time, so resuming into a chase that is
         no longer a chase would be worse than asking.
         """
-        if self.entity.can_see_player():
+        if _alerted(self.entity):
             return EnemyState.CHASE
+        if self.entity.perception.has_last_known:
+            return EnemyState.SEARCH
         return EnemyState.PATROL
 
 
@@ -86,10 +101,13 @@ class EnemyIdleState(State["Enemy"]):
         """Update the state and transition to patrol or chase."""
         self.timer -= delta_time
         if self.timer <= 0:
-            if self.entity.can_see_player():
+            if _alerted(self.entity):
                 return EnemyState.CHASE
-            else:
-                return EnemyState.PATROL
+            if _suspecting(self.entity):
+                return EnemyState.SUSPICIOUS
+            if self.entity.perception.has_last_known:
+                return EnemyState.SEARCH
+            return EnemyState.PATROL
         return None
 
 
@@ -120,8 +138,10 @@ class EnemyPatrolState(State["Enemy"]):
             return None
         self.entity.apply_horizontal_movement(delta_time)
 
-        if self.entity.can_see_player():
+        if _alerted(self.entity):
             return EnemyState.CHASE
+        if _suspecting(self.entity):
+            return EnemyState.SUSPICIOUS
 
         self.patrol_timer -= delta_time
         if self.patrol_timer <= 0:
@@ -201,8 +221,8 @@ class EnemyChaseState(State["Enemy"]):
 
         if self.entity.is_player_in_range(reach):
             return EnemyState.ATTACK, {"move": self.planned_move}
-        elif not self.entity.can_see_player():
-            return EnemyState.IDLE
+        if not self.entity.perception.visible:
+            return EnemyState.SEARCH
         return None
 
     def _glide_step(self, delta_time: float) -> bool:
@@ -376,6 +396,81 @@ class EnemyChaseState(State["Enemy"]):
             entity.find_landing_ahead(EnemyJump.SEEK_RANGE_PX, 0.0, EnemyJump.DROP_SEEK_PX)
             is not None
         )
+
+
+class EnemySuspiciousState(State["Enemy"]):
+    """Something was glimpsed or heard: turn toward it and hesitate.
+
+    No attack is thrown here. The short hold is what gives the player a chance
+    to retreat before certainty reaches ALERT, and what makes a noise feel like
+    an investigation instead of instant knowledge of the player's position.
+    """
+
+    snapshot_fields = ("timer", "turned")
+
+    def enter(self, previous: str | None = None, **kwargs: object) -> None:
+        self.timer = self.entity.suspicion_duration
+        self.turned = False
+        self.entity.move_axis = 0.0
+        self.entity.speed = self.entity.patrol_speed
+
+    def update(self, delta_time: float) -> str | None:
+        entity = self.entity
+        if _alerted(entity):
+            return EnemyState.CHASE
+        if not _suspecting(entity) and not entity.perception.has_last_known:
+            return EnemyState.PATROL
+        if not self.turned:
+            perception = entity.perception
+            where = perception.last_known_x if perception.has_last_known else perception.heard_x
+            entity.face_towards(where)
+            self.turned = True
+        self.timer -= delta_time
+        if self.timer <= 0.0:
+            return EnemyState.SEARCH if entity.perception.has_last_known else EnemyState.PATROL
+        return None
+
+    def exit(self, next_state: str | None = None) -> None:
+        self.entity.move_axis = 0.0
+
+
+class EnemySearchState(State["Enemy"]):
+    """Walk to the last place the target was seen, then give up."""
+
+    snapshot_fields = ("timer", "direction")
+
+    def enter(self, previous: str | None = None, **kwargs: object) -> None:
+        self.timer = self.entity.search_duration
+        self.direction = float(self.entity.patrol_direction)
+        self.entity.speed = self.entity.patrol_speed
+
+    def update(self, delta_time: float) -> str | None:
+        entity = self.entity
+        if _alerted(entity):
+            return EnemyState.CHASE
+        if not entity.perception.has_last_known:
+            return EnemyState.PATROL
+        self.timer -= delta_time
+        if self.timer <= 0.0:
+            return EnemyState.PATROL
+        offset = entity.perception.last_known_x - entity.hitbox.centerx
+        if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX:
+            entity.move_axis = 0.0
+            entity.face_towards(entity.perception.last_known_x)
+            return None
+        self.direction = 1.0 if offset > 0.0 else -1.0
+        entity.move_axis = self.direction
+        # Reversing at a ledge keeps the search on its side of the gap: chasing
+        # a remembered position into the void is not a search, it is a fall.
+        if entity.is_at_ledge():
+            self.direction *= -1.0
+            entity.move_axis = self.direction
+        entity.facing_right = self.direction > 0.0
+        entity.apply_horizontal_movement(delta_time)
+        return None
+
+    def exit(self, next_state: str | None = None) -> None:
+        self.entity.move_axis = 0.0
 
 
 class EnemyAttackState(State["Enemy"]):

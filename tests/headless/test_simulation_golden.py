@@ -245,8 +245,13 @@ def build_respawn_level() -> Level:
 # their original lengths for every fighter -- only recovery stayed scaled --
 # and the enemy hit-stop became tiered. PHYSICS and RESPAWN do not observe
 # those timings and did not move.
-PHYSICS_DIGEST = "c84740a6cd47840a75bbc0eb206b1b8e5f75c82c216ed3b0aa00c6b1fba79d92"
-RIDE_DIGEST = "a86a37dd765de7599f2e6aea9cef02178d81a189a7f1d783fb06627afb32293a"
+# Re-captured 2026-12-03 for the perception rework: enemy detection is now a
+# cone with occlusion, a graduated awareness and a search on the last known
+# position, which changes when a goblin commits to a chase. Sole-cause evidence:
+# RESPAWN, the one scenario with no enemy, is bit-identical to the digest above
+# it; only PHYSICS and RIDE, both of which place a goblin, moved.
+PHYSICS_DIGEST = "540f67a17740fb6a2e46b997ad8cf10ff95129742183d5ba100a622ef4e19a76"
+RIDE_DIGEST = "3b4f7f9d7e1dd96bee7ecd6ade041837962ab695720d9c1575509b62509e952d"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

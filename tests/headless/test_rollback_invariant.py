@@ -26,6 +26,7 @@ from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
 from src.shared.input_actions import InputAction
 from src.shared.input_state import InputState
+from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.entity import Entity
 from src.simulation.entities.player import Player
 from src.simulation.entities.player_kit import PromptKind
@@ -142,6 +143,8 @@ def _components(entity: Entity) -> dict[str, Any]:
     if isinstance(entity, Player):
         for name in ("jump", "dash", "battery", "fury", "slot", "prompt", "input_handler"):
             parts[name] = getattr(entity, name)
+    if isinstance(entity, Enemy):
+        parts["perception"] = entity.perception
     return parts
 
 

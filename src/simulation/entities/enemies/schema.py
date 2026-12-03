@@ -40,6 +40,18 @@ class EnemyConfig:
     # Patrol cruise; None derives Locomotion.ENEMY_PATROL_SPEED_MULT * chase_speed.
     patrol_speed: float | None = None
     vision_range: float = 300.0
+    #: Total opening of the vision cone, in degrees. 360 sees every direction.
+    vision_fov_deg: float = 110.0
+    #: 360-degree bubble inside which a target is felt regardless of facing.
+    vision_close_radius: float = 40.0
+    #: Whether level geometry blocks the sight segment.
+    vision_occluded: bool = True
+    #: Hearing reach for a noise of loudness 1; 0 is deaf.
+    hearing_range: float = 0.0
+    #: Seconds spent turning toward an unconfirmed stimulus.
+    suspicion_duration: float = 1.5
+    #: Seconds spent searching the last known position before giving up.
+    search_duration: float = 3.0
     attack_range: float = 60.0
     patrol_interval: float = 2.0
     idle_duration: float = 0.5

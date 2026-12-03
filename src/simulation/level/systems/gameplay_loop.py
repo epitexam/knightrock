@@ -35,8 +35,11 @@ from src.simulation.level.systems.tick_system import TickOwner, TickSystem
 
 if TYPE_CHECKING:
     from src.simulation.level.systems.projectile_system import ProjectileSystem
+from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
+from src.simulation.perception.system import NullPerceptionSystem, PerceptionSystem
 from src.simulation.physics.entity_grid import EntityGrid
+from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
 from src.simulation.settings import World
 from src.simulation.sprite_groups import SpriteGroups
@@ -176,6 +179,8 @@ class GameplayLoop(CombatLoop):
         feedback_system: FeedbackSystem,
         contact_system: ContactSystem | None = None,
         held_keys: Callable[[], Sequence[bool]] | None = None,
+        perception_system: PerceptionSystem | NullPerceptionSystem | None = None,
+        spatial_hash: SpatialHash | None = None,
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -194,6 +199,10 @@ class GameplayLoop(CombatLoop):
         self.tick_system = tick_system
         self.projectile_system = projectile_system
         self.feedback_system = feedback_system
+        self.perception_system = (
+            perception_system if perception_system is not None else NullPerceptionSystem()
+        )
+        self.spatial_hash = spatial_hash
         # The application supplies the one hardware snapshot per tick; a bare
         # headless loop has no keys, which keeps simulation display-independent.
         self._held_keys = held_keys if held_keys is not None else (lambda: ())
@@ -213,6 +222,7 @@ class GameplayLoop(CombatLoop):
         spawner        | decay cooldowns, debug spawns   | raw delta, before hit-stop
         hit-stop       | decide the simulation delta     | a frozen tick skips the world
         sweep origins  | capture this tick's geometry    | before any movement or attack
+        perception     | sight, hearing, awareness       | before AI and movement, world clock
         platforms      | move carried platforms          | before entity integration
         hazards        | move hazards                    | before entity integration
         physics        | integrate entities              | before separation / melee
@@ -253,6 +263,16 @@ class GameplayLoop(CombatLoop):
             # A perfect dodge slows the world and not the player: everything
             # but the player runs on ``world_delta`` until the rush is over.
             world_delta = effective_delta * player.world_time_scale
+            # Perception reads last tick's geometry, before any movement, and
+            # advances on the enemies' clock rather than the player's: a slowed
+            # world must not make guards wiser than their own states.
+            self.perception_system.process(
+                world_delta,
+                tuple(fighter for fighter in fighters if isinstance(fighter, Enemy)),
+                player,
+                self.spatial_hash,
+                groups.collision_sprites,
+            )
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
             self.physics_system.process(effective_delta, world_delta, player, fighters)

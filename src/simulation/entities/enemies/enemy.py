@@ -14,6 +14,8 @@ from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
 from src.simulation.entities.enemies.schema import EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
+from src.simulation.perception.awareness import Phase
+from src.simulation.perception.model import PerceptionState
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import AI, Locomotion
@@ -32,8 +34,10 @@ from src.simulation.states.enemy_states import (
     EnemyIdleState,
     EnemyKnockbackState,
     EnemyPatrolState,
+    EnemySearchState,
     EnemyStaggerState,
     EnemyState,
+    EnemySuspiciousState,
     EnemyTurnState,
 )
 from src.simulation.states.ledge_state import LedgeState
@@ -105,6 +109,13 @@ class Enemy(Entity):
     chase_speed: float
     patrol_speed: float
     vision_range: float
+    perception: PerceptionState
+    vision_fov_deg: float
+    vision_close_radius: float
+    vision_occluded: bool
+    hearing_range: float
+    suspicion_duration: float
+    search_duration: float
     attack_range: float
     attack_name: MoveId | None
     moves: tuple[EnemyMove, ...]
@@ -190,6 +201,13 @@ class Enemy(Entity):
             else config.chase_speed * Locomotion.ENEMY_PATROL_SPEED_MULT
         )
         self.vision_range = config.vision_range
+        self.perception = PerceptionState()
+        self.vision_fov_deg = config.vision_fov_deg
+        self.vision_close_radius = config.vision_close_radius
+        self.vision_occluded = config.vision_occluded
+        self.hearing_range = config.hearing_range
+        self.suspicion_duration = config.suspicion_duration
+        self.search_duration = config.search_duration
         self.attack_range = config.attack_range
         self.attack_name = move_id(config.attack_name) if config.attack_name else None
         if config.moves:
@@ -277,6 +295,8 @@ class Enemy(Entity):
         self.state_machine = StateMachine(self)
         self.state_machine.add_state(EnemyState.IDLE, EnemyIdleState(self))
         self.state_machine.add_state(EnemyState.PATROL, EnemyPatrolState(self))
+        self.state_machine.add_state(EnemyState.SUSPICIOUS, EnemySuspiciousState(self))
+        self.state_machine.add_state(EnemyState.SEARCH, EnemySearchState(self))
         self.state_machine.add_state(EnemyState.CHASE, EnemyChaseState(self))
         self.state_machine.add_state(EnemyState.TURN, EnemyTurnState(self))
         self.state_machine.add_state(EnemyState.ATTACK, EnemyAttackState(self))
@@ -344,9 +364,13 @@ class Enemy(Entity):
 
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
+        # A cone only means something if it points where the enemy is looking.
+        # Turning toward the player on every free tick made a 360-degree
+        # detector out of any cone; now the face follows certainty instead.
         if (
             self.config.has_ai
             and self.player is not None
+            and self.perception.phase is Phase.ALERT
             and self.state_machine.current_state_name in _FREE_STATES
         ):
             self.face_player()
@@ -471,6 +495,20 @@ class Enemy(Entity):
             "streak_timer": self.streak_timer,
             "counter_timer": self.counter_timer,
             "countering": self.countering,
+            # Perception is a plain scalar record so the rollback dedup token
+            # can see it; an object with a repr of its address could not.
+            "perception_visible": self.perception.visible,
+            "perception_awareness": self.perception.awareness,
+            "perception_phase": self.perception.phase.value,
+            "perception_last_known_x": self.perception.last_known_x,
+            "perception_last_known_y": self.perception.last_known_y,
+            "perception_has_last_known": self.perception.has_last_known,
+            "perception_since_seen": self.perception.since_seen,
+            "perception_heard_x": self.perception.heard_x,
+            "perception_heard_y": self.perception.heard_y,
+            "perception_heard_kind": self.perception.heard_kind,
+            "perception_heard_loudness": self.perception.heard_loudness,
+            "perception_since_heard": self.perception.since_heard,
         }
         return snapshot
 
@@ -485,6 +523,25 @@ class Enemy(Entity):
         self.streak_timer = float(extra.get("streak_timer", 0.0))
         self.counter_timer = float(extra.get("counter_timer", 0.0))
         self.countering = bool(extra.get("countering", False))
+        self.perception = PerceptionState(
+            visible=bool(extra.get("perception_visible", False)),
+            awareness=float(extra.get("perception_awareness", 0.0)),
+            phase=Phase(str(extra.get("perception_phase", Phase.UNAWARE.value))),
+            last_known_x=float(extra.get("perception_last_known_x", 0.0)),
+            last_known_y=float(extra.get("perception_last_known_y", 0.0)),
+            has_last_known=bool(extra.get("perception_has_last_known", False)),
+            since_seen=float(extra.get("perception_since_seen", -1.0)),
+            heard_x=float(extra.get("perception_heard_x", 0.0)),
+            heard_y=float(extra.get("perception_heard_y", 0.0)),
+            heard_kind=str(extra.get("perception_heard_kind", "")),
+            heard_loudness=float(extra.get("perception_heard_loudness", 0.0)),
+            since_heard=float(extra.get("perception_since_heard", -1.0)),
+        )
+
+    def _on_reset(self) -> None:
+        """Forget everything a previous life perceived."""
+        super()._on_reset()
+        self.perception = PerceptionState()
 
     def _update_state_machine(self, delta_time: float) -> None:
         """Update AI state machine or apply passive friction if AI is disabled."""
@@ -496,23 +553,6 @@ class Enemy(Entity):
             # rate directly (not scaled by dt a second time) and snap to
             # zero instead of sliding forever on an asymptote.
             apply_velocity_friction(self, self.passive_friction, delta_time)
-
-    def can_see_player(self) -> bool:
-        """Check if the player is within vision range.
-
-        Returns
-        -------
-        bool
-            True if the player is close enough to be detected.
-        """
-        if self.player is None:
-            return False
-        return (
-            pygame.math.Vector2(self.hitbox.center).distance_to(
-                pygame.math.Vector2(self.player.hitbox.center)
-            )
-            < self.vision_range
-        )
 
     def is_player_in_range(self, reach: float | None = None) -> bool:
         """Whether the player is closer than ``reach``, or the attack range.

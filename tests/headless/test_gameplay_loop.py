@@ -104,10 +104,16 @@ def _noop_stage(name: str, calls: list[str]):
     return SimpleNamespace(process=lambda *args: calls.append(name))
 
 
+def _noop_perception_stage(calls: list[str]):
+    """Records that perception ran before physics, with the real stage's shape."""
+    return SimpleNamespace(process=lambda *args: calls.append("perception"))
+
+
 def _empty_groups() -> SimpleNamespace:
     return SimpleNamespace(
         moving_platforms=[],
         hazard_sprites=[],
+        collision_sprites=[],
         entity_sprites=[],
         combat_sprites=[],
         movement_table=None,
@@ -196,6 +202,7 @@ def test_update_sequences_the_stages_in_their_historical_order() -> None:
         tick_system=_noop_tick_stage("tick", calls),
         projectile_system=_noop_projectile_stage(calls),
         feedback_system=_noop_feedback_stage(calls),
+        perception_system=_noop_perception_stage(calls),
     )
     loop.separation_system = SimpleNamespace(
         # Returns the entities it displaced; the loop re-syncs the attack boxes
@@ -217,6 +224,7 @@ def test_update_sequences_the_stages_in_their_historical_order() -> None:
 
     assert calls == [
         "spawn",
+        "perception",
         "platform",
         "hazard",
         "physics",
@@ -252,6 +260,7 @@ def test_update_is_a_noop_while_suspended_with_full_wiring() -> None:
         tick_system=_noop_tick_stage("tick", calls),
         projectile_system=_noop_projectile_stage(calls),
         feedback_system=_noop_feedback_stage(calls),
+        perception_system=_noop_perception_stage(calls),
     )
     loop.combat_system.hit_stop_timer = 0.05
 
