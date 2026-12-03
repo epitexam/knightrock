@@ -65,6 +65,7 @@ from src.simulation.settings import (
     Turn,
     resolve_turn_profile,
 )
+from src.simulation.settings import Perception as PerceptionSettings
 from src.simulation.settings import Stun as StunSettings
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.states import state_names
@@ -159,6 +160,10 @@ class Entity:
     # for it. Declared on the base so the read needs no getattr tolerance.
     rush_timer: float = 0.0
 
+    #: Distance walked since the last footstep noise. Plain scalar so a
+    #: rollback restores the cadence along with the rest of the simulation.
+    step_accum: float = 0.0
+
     # The fighters this one shares a level with, filed by
     # ``SpriteGroups.add_fighter``. Empty for a fighter built on its own.
     roster: Iterable[Entity] = ()
@@ -244,6 +249,10 @@ class Entity:
         self.pushable: bool = True
         self.faction: str = faction
         self.rng = rng or random.Random()
+        # Instance field, not just the class default: the rollback walker reads
+        # ``vars()`` and a field that only exists on the class is invisible to
+        # it until the first write.
+        self.step_accum = 0.0
 
         self.image = pygame.Surface(size)
         self.image.fill(color)
@@ -1009,6 +1018,32 @@ class Entity:
         """Return True if the entity is currently sliding down a wall."""
         return False
 
+    def _announce_steps(self) -> None:
+        """Emit a footstep noise every stride of ground movement.
+
+        Cadence is by distance, not by time: a fighter standing still is silent
+        and a fast one is easier to hear, which is what a guard should react to.
+        The accumulator is simulation state, so a rewind replays the same steps.
+        """
+        stride = PerceptionSettings.FOOTSTEP_STRIDE_PX
+        if stride <= 0.0 or not self.on_surface.get("floor", False):
+            return
+        travelled = abs(self.hitbox.centerx - self.old_hitbox.centerx)
+        travelled += abs(self.hitbox.centery - self.old_hitbox.centery)
+        self.step_accum += travelled
+        if self.step_accum < stride:
+            return
+        self.step_accum %= stride
+        if isinstance(self.combat, CombatComponent) and self.combat.noise_sink is not None:
+            self.combat.noise_sink.emit(
+                Noise(
+                    self.hitbox.centerx,
+                    self.hitbox.centery,
+                    PerceptionSettings.FOOTSTEP_LOUDNESS,
+                    "footstep",
+                )
+            )
+
     def _on_floor_contact(self) -> None:
         """Called when the entity lands on the floor."""
         pass
@@ -1327,6 +1362,7 @@ class Entity:
         was_grounded = bool(self.on_surface.get("floor", False))
         fall_speed = float(self.velocity.y)
         self.move(delta_time, apply_gravity=True)
+        self._announce_steps()
         now_grounded = bool(self.on_surface.get("floor", False))
         # Landing edge with the pre-move fall speed: hard landings become
         # dust puffs in PhysicsSystem; anything else zeroes the hint.
@@ -1392,6 +1428,7 @@ class Entity:
             "stun_max": self.stun_max,
             "stun_duration": self.stun_duration,
             "stun_decay_delay": self.stun_decay_delay,
+            "step_accum": self.step_accum,
         }
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
@@ -1431,3 +1468,4 @@ class Entity:
         self.stun_max = float(extra["stun_max"]) if extra.get("stun_max") is not None else None
         self.stun_duration = float(extra.get("stun_duration", 0.0))
         self.stun_decay_delay = float(extra.get("stun_decay_delay", 0.0))
+        self.step_accum = float(extra.get("step_accum", 0.0))

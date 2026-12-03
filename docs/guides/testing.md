@@ -8,12 +8,12 @@ combat, rendering or settings.
 uv run pytest
 ```
 
-> **Current baseline:** 3966 tests collected · 94 % instruction coverage ·
+> **Current baseline:** 3968 tests collected · 94 % instruction coverage ·
 > 84 % branch coverage · Ruff clean (505 files) · mypy clean (264 files
 > across `src main.py tools`). The passed/skipped split depends on whether the
 > git-ignored `assets/data` and `assets/graphics` are present: a checkout
 > without them skips the render benchmark's shipped-TMX test and the asset
-> fixtures; with the git-ignored assets present this checkout runs 3965 and
+> fixtures; with the git-ignored assets present this checkout runs 3967 and
 > skips 1. Synthetic PNG fixtures are generated in `tmp_path` and never
 > committed.[^coverage]
 

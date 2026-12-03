@@ -106,6 +106,9 @@ def test_shipped_enemies_have_distinct_perception_profiles() -> None:
     assert len(set(profiles.values())) >= 4
     assert enemies["slime"].hearing_range > enemies["shell"].hearing_range
     assert enemies["tooth"].suspicion_duration < enemies["shell"].suspicion_duration
+    assert enemies["goblin"].vision_range >= 300.0
+    assert enemies["slime"].vision_range >= 200.0
+    assert enemies["tooth"].vision_range >= 400.0
 
 
 def test_a_string_boolean_in_attacks_is_refused(tmp_path: Path) -> None:

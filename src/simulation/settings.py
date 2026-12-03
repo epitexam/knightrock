@@ -1070,6 +1070,11 @@ class Perception:
     MEMORY_DURATION_S = 4.0
     SEARCH_DURATION_S = 3.0
     SUSPICION_DURATION_S = 1.5
+    #: Distance a fighter covers between two footstep noises. Short enough that
+    #: a runner is audible within a guard's hearing reach, long enough that a
+    #: standing crowd does not flood the queue.
+    FOOTSTEP_STRIDE_PX = 72.0
+    FOOTSTEP_LOUDNESS = 0.5
     #: Grace after losing sight before a chase gives way to a search.
     LOSE_GRACE_S = 0.25
     #: Upper bound on occlusion rays in one tick; past it, sight is unclipped.

@@ -251,12 +251,15 @@ class GameplayLoop(CombatLoop):
             fighter.render_hints.previous_center = fighter.hitbox.center  # type: ignore[attr-defined]
         self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
         effective_delta = self.begin_tick(raw_delta)
-        fighters = self._fighters(groups)
 
         if effective_delta > 0.0:
             # Debug keys share the gameplay gate: a hit-stop is a still picture,
             # so no hardware input may act while the simulation is suspended.
             self.spawn_system.process(raw_delta, player, self._held_keys())
+            # Rebuild the roster *after* the spawner: a debug-spawned fighter
+            # exists now, and skipping its first perception tick made it stand
+            # blind and inert until the player happened to enter its view.
+            fighters = self._fighters(groups)
             # The tick frontier: one capture per tick, before any movement or
             # attack start, so a sweep covers the whole tick including the
             # platform carry. Covers sprites spawned this tick too.

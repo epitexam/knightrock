@@ -67,7 +67,7 @@
         }
       ],
       "chase_speed": 120.0,
-      "vision_range": 300.0,
+      "vision_range": 360.0,
       "vision_fov_deg": 110.0,
       "vision_close_radius": 40.0,
       "vision_occluded": true,
@@ -126,7 +126,7 @@
         0.0
       ],
       "chase_speed": 80.0,
-      "vision_range": 140.0,
+      "vision_range": 200.0,
       "vision_fov_deg": 200.0,
       "vision_close_radius": 48.0,
       "vision_occluded": true,
@@ -284,7 +284,7 @@
         }
       ],
       "chase_speed": 65.0,
-      "vision_range": 280.0,
+      "vision_range": 320.0,
       "vision_fov_deg": 70.0,
       "vision_close_radius": 36.0,
       "vision_occluded": true,
@@ -390,7 +390,7 @@
         }
       ],
       "chase_speed": 165.0,
-      "vision_range": 360.0,
+      "vision_range": 420.0,
       "vision_fov_deg": 140.0,
       "vision_close_radius": 44.0,
       "vision_occluded": true,

@@ -52,6 +52,30 @@ def test_starting_an_attack_announces_a_noise_at_the_attacker() -> None:
     assert noise.loudness == 1.0
 
 
+def test_walking_a_stride_announces_a_footstep() -> None:
+    sink = RecordingSink()
+    enemy = _enemy(sink)
+
+    enemy.hitbox.centerx += 80.0
+    enemy._announce_steps()  # noqa: SLF001 - the cadence hook under test
+
+    assert len(sink.noises) == 1
+    assert sink.noises[0].kind == "footstep"
+    assert 0.0 < sink.noises[0].loudness <= 1.0
+
+
+def test_standing_still_and_being_airborne_are_silent() -> None:
+    sink = RecordingSink()
+    enemy = _enemy(sink)
+    enemy._announce_steps()  # noqa: SLF001
+    assert sink.noises == []
+
+    enemy.on_surface["floor"] = False
+    enemy.hitbox.centerx += 80.0
+    enemy._announce_steps()  # noqa: SLF001
+    assert sink.noises == []
+
+
 def test_a_refused_attack_stays_silent() -> None:
     sink = RecordingSink()
     enemy = _enemy(sink)
