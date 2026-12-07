@@ -25,6 +25,7 @@ from src.shared.colors import Color, Colors
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.geometry import ray_hit_distance
 from src.simulation.perception.model import PerceptionState
+from src.simulation.settings import Awareness as AwarenessSettings
 
 __all__ = ["PerceptionLayer"]
 
@@ -109,7 +110,25 @@ class PerceptionLayer:
         if not perception.has_last_known:
             return
         point = self._screen_point((perception.last_known_x, perception.last_known_y), camera)
-        pygame.draw.circle(self.renderer.surface, Colors.debug_lkp, point, radius, width)
+        # A ring's opacity follows the confidence: a stale memory is a faint one.
+        color = Colors.debug_lkp if perception.memory_confidence > 0.5 else Colors.text_muted
+        pygame.draw.circle(self.renderer.surface, color, point, radius, width)
+        if perception.last_blocked:
+            marker = self._screen_point((perception.blocker_x, perception.blocker_y), camera)
+            pygame.draw.line(
+                self.renderer.surface,
+                Colors.debug_awareness,
+                (marker[0] - radius, marker[1] - radius),
+                (marker[0] + radius, marker[1] + radius),
+                width,
+            )
+            pygame.draw.line(
+                self.renderer.surface,
+                Colors.debug_awareness,
+                (marker[0] - radius, marker[1] + radius),
+                (marker[0] + radius, marker[1] - radius),
+                width,
+            )
 
     def _awareness(
         self,
@@ -138,6 +157,21 @@ class PerceptionLayer:
                 self.renderer.surface,
                 Colors.debug_awareness,
                 pygame.FRect(x, y, filled, bar_height),
+            )
+        # Threshold notches: where suspicion starts and where the alarm is
+        # certain. They turn the bar from a number into a rule a designer can
+        # read at a glance while tuning.
+        for threshold, color in (
+            (AwarenessSettings.SUSPICIOUS_AT, Colors.debug_lkp),
+            (AwarenessSettings.ALERT_AT, Colors.debug_awareness),
+        ):
+            notch = x + bar_width * max(0.0, min(1.0, threshold))
+            pygame.draw.line(
+                self.renderer.surface,
+                color,
+                (notch, y - bar_height),
+                (notch, y + bar_height * 2.0),
+                metrics.cone_line_width,
             )
 
     @staticmethod

@@ -245,14 +245,15 @@ def build_respawn_level() -> Level:
 # their original lengths for every fighter -- only recovery stayed scaled --
 # and the enemy hit-stop became tiered. PHYSICS and RESPAWN do not observe
 # those timings and did not move.
-# Re-captured 2026-12-07 for the perception P0 pass: the cone now has a focused
-# and a peripheral zone, attention slopes down with distance instead of cutting
-# off, one occluded frame keeps a target visible, and an alert leaves a caution
-# floor. Sole-cause evidence: RESPAWN, the one scenario with no enemy, is
-# bit-identical to the digest above it; only PHYSICS and RIDE, both of which
-# place a goblin, moved.
+# Re-captured 2026-12-07 for the perception P0/P1 pass: the cone now has a
+# focused and a peripheral zone, attention slopes down with distance, one
+# occluded frame keeps a target visible, an alert leaves a caution floor, the
+# memory fades by confidence, a search sweeps several points and noises carry a
+# priority. Sole-cause evidence: RESPAWN, the one scenario with no enemy, is
+# bit-identical to the digest above it; only RIDE moved once the memory and
+# search changes landed, and PHYSICS stayed at its P0 value.
 PHYSICS_DIGEST = "448c61b2b2053977dac5082b9854da6e8e25108e8c2c63bf7b1d31f1b585af6d"
-RIDE_DIGEST = "fc11490e1c9b246c9d25e76e12a33657d195023bd682a7bc14ffc52f56c31bf2"
+RIDE_DIGEST = "509c9f47a3f8ca7329cbbc2d553cc2d2c99dccd924f53570e063bc079cd79759"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

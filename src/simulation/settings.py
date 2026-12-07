@@ -1079,6 +1079,10 @@ class Perception:
     #: How long the last known position stays worth searching for.
     MEMORY_DURATION_S = 4.0
     SEARCH_DURATION_S = 3.0
+    #: Points a searching guard sweeps around the last known position, in
+    #: order: the spot itself, then one stride each way. Deterministic, never
+    #: drawn from the entity's random stream.
+    SEARCH_OFFSETS_PX = (0.0, 48.0, -48.0)
     SUSPICION_DURATION_S = 1.5
     #: Distance a fighter covers between two footstep noises. Short enough that
     #: a runner is audible within a guard's hearing reach, long enough that a

@@ -154,6 +154,30 @@ def test_a_loud_noise_travels_further_than_a_quiet_one() -> None:
     assert perceiver.perception.heard_loudness == 2.0
 
 
+def test_a_priority_noise_outranks_a_nearer_ordinary_one() -> None:
+    perceiver = StubPerceiver(hearing=400.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(60.0, 10.0, 1.0, "footstep", priority=0))
+    system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "gunshot", priority=3))
+    system.process(0.1, [perceiver], None)
+    assert perceiver.perception.heard_kind == "gunshot"
+
+
+def test_the_readout_records_distance_zone_and_blocker() -> None:
+    grid = SpatialHash()
+    grid.add(StubWall(100.0))
+    perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [perceiver], StubTarget(200.0), spatial_hash=grid)
+    assert perceiver.perception.last_blocked is True
+    assert perceiver.perception.blocker_x == 100.0
+
+    open_perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [open_perceiver], StubTarget(200.0))
+    assert open_perceiver.perception.last_blocked is False
+    assert open_perceiver.perception.last_zone == 1.0
+    assert open_perceiver.perception.last_distance > 0.0
+
+
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue = NoiseQueue()
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))

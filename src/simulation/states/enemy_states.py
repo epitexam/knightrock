@@ -8,6 +8,7 @@ from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.awareness import Phase
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
+from src.simulation.settings import Perception as PerceptionSettings
 from src.simulation.states.reaction_states import (
     HurtState,
     KnockbackState,
@@ -435,14 +436,25 @@ class EnemySuspiciousState(State["Enemy"]):
 
 
 class EnemySearchState(State["Enemy"]):
-    """Walk to the last place the target was seen, then give up."""
+    """Sweep the last place the target was seen, then give up.
 
-    snapshot_fields = ("timer", "direction")
+    One point is not a search: the guard walks to the remembered position, then
+    to a few deterministic offsets around it, so a player who slipped one step
+    to the side is still found. The point index is in ``snapshot_fields`` so a
+    rewind resumes the same sweep.
+    """
+
+    snapshot_fields = ("timer", "direction", "point_index")
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         self.timer = self.entity.search_duration
         self.direction = float(self.entity.patrol_direction)
+        self.point_index = 0
         self.entity.speed = self.entity.patrol_speed
+
+    def _target_x(self) -> float:
+        offsets = PerceptionSettings.SEARCH_OFFSETS_PX
+        return self.entity.perception.last_known_x + offsets[self.point_index % len(offsets)]
 
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
@@ -453,10 +465,13 @@ class EnemySearchState(State["Enemy"]):
         self.timer -= delta_time
         if self.timer <= 0.0:
             return EnemyState.PATROL
-        offset = entity.perception.last_known_x - entity.hitbox.centerx
+        target_x = self._target_x()
+        offset = target_x - entity.hitbox.centerx
         if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0
-            entity.face_towards(entity.perception.last_known_x)
+            entity.face_towards(target_x)
+            # Reached this point: look around from the next one.
+            self.point_index += 1
             return None
         self.direction = 1.0 if offset > 0.0 else -1.0
         entity.move_axis = self.direction

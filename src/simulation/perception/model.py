@@ -28,6 +28,12 @@ class Noise:
     loudness: float
     kind: str
     source_id: int | None = None
+    #: Higher wins when several noises compete for one guard's attention;
+    #: a gunshot should outrank a footstep.
+    priority: int = 0
+    #: How long the sound goes on. A walking fighter emits one event per
+    #: stride, so a duration keeps a continuous sound audible between them.
+    duration_s: float = 0.0
 
 
 class NoiseSink(Protocol):
@@ -39,13 +45,21 @@ class NoiseSink(Protocol):
 
 @dataclass(frozen=True)
 class SightResult:
-    """What one sight test found, with strength in [0, 1]."""
+    """What one sight test found, with strength in [0, 1].
+
+    ``zone`` is which cone the best point sat in (1 focused, less peripheral),
+    and ``blocked``/``blocker`` say whether a wall stopped it and where, for the
+    debug overlay. None of these three feeds a decision.
+    """
 
     visible: bool = False
     strength: float = 0.0
     target_x: float = 0.0
     target_y: float = 0.0
     distance: float = 0.0
+    zone: float = 0.0
+    blocked: bool = False
+    blocker: tuple[float, float] | None = None
 
 
 @dataclass
@@ -66,6 +80,16 @@ class PerceptionState:
     since_heard: float = -1.0
     #: Seconds left in which certainty is held above the caution floor.
     caution_timer: float = 0.0
+    #: How much the memory of the last known position is still trusted, from
+    #: 1 on the tick it was seen to 0 when it is forgotten.
+    memory_confidence: float = 0.0
+    #: Read-out of the last sight test, for the debug overlay only. A rule
+    #: never branches on these; they explain the decision after the fact.
+    last_distance: float = 0.0
+    last_zone: float = 0.0
+    last_blocked: bool = False
+    blocker_x: float = 0.0
+    blocker_y: float = 0.0
 
 
 def _sight_step(
@@ -82,6 +106,7 @@ def _sight_step(
         result.last_known_x = sight.target_x
         result.last_known_y = sight.target_y
         result.has_last_known = True
+        result.memory_confidence = 1.0
         result.since_seen = 0.0
         return result, sight.strength
 
@@ -91,7 +116,16 @@ def _sight_step(
     # chase into a search. The target stays "visible" for a moment, but feeds
     # no certainty, so the guard does not get wiser for it.
     result.visible = state.visible and aged <= lose_grace_s
-    if aged > memory_duration_s:
+    # The memory fades instead of vanishing: a position seen long ago is a weaker
+    # reason to search than one seen a moment ago, and the field makes that
+    # visible to the decision and to the overlay. A guard that never saw
+    # anything has no memory to age.
+    if state.has_last_known:
+        confidence = 1.0 - aged / memory_duration_s if memory_duration_s > 0.0 else 0.0
+        result.memory_confidence = max(0.0, confidence)
+        result.has_last_known = result.memory_confidence > 0.0
+    else:
+        result.memory_confidence = 0.0
         result.has_last_known = False
     return result, 0.0
 

@@ -510,6 +510,12 @@ class Enemy(Entity):
             "perception_heard_loudness": self.perception.heard_loudness,
             "perception_since_heard": self.perception.since_heard,
             "perception_caution_timer": self.perception.caution_timer,
+            "perception_memory_confidence": self.perception.memory_confidence,
+            "perception_last_distance": self.perception.last_distance,
+            "perception_last_zone": self.perception.last_zone,
+            "perception_last_blocked": self.perception.last_blocked,
+            "perception_blocker_x": self.perception.blocker_x,
+            "perception_blocker_y": self.perception.blocker_y,
         }
         return snapshot
 
@@ -538,6 +544,12 @@ class Enemy(Entity):
             heard_loudness=float(extra.get("perception_heard_loudness", 0.0)),
             since_heard=float(extra.get("perception_since_heard", -1.0)),
             caution_timer=float(extra.get("perception_caution_timer", 0.0)),
+            memory_confidence=float(extra.get("perception_memory_confidence", 0.0)),
+            last_distance=float(extra.get("perception_last_distance", 0.0)),
+            last_zone=float(extra.get("perception_last_zone", 0.0)),
+            last_blocked=bool(extra.get("perception_last_blocked", False)),
+            blocker_x=float(extra.get("perception_blocker_x", 0.0)),
+            blocker_y=float(extra.get("perception_blocker_y", 0.0)),
         )
 
     def _on_reset(self) -> None:

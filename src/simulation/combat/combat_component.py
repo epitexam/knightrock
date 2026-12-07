@@ -330,7 +330,9 @@ class CombatComponent:
         self.combo.on_attack_started(definition.combo_reset)
         if self.noise_sink is not None:
             box = self._entity.hitbox
-            self.noise_sink.emit(Noise(box.centerx, box.centery, 1.0, "attack"))
+            self.noise_sink.emit(
+                Noise(box.centerx, box.centery, 1.0, "attack", priority=2, duration_s=0.1)
+            )
 
         # P1 starter seed: all starts happen during ``Entity.update``,
         # i.e. AFTER the tick-frontier capture, so without seeding ``prev``

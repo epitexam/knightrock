@@ -84,6 +84,20 @@ def test_sustained_sight_reaches_alert_and_silence_returns_to_unaware() -> None:
     assert state.phase is Phase.UNAWARE
 
 
+def test_the_memory_confidence_fades_until_the_position_is_forgotten() -> None:
+    config = AwarenessConfig()
+    seen = step_perception(
+        PerceptionState(), SightResult(True, 1.0, 10.0, 10.0, 10.0), None, config, 1 / 60
+    )
+    assert seen.memory_confidence == 1.0
+    half = step_perception(seen, SightResult(), None, config, 2.0, memory_duration_s=4.0)
+    assert half.memory_confidence == pytest.approx(0.5)
+    assert half.has_last_known is True
+    gone = step_perception(half, SightResult(), None, config, 2.5, memory_duration_s=4.0)
+    assert gone.memory_confidence == 0.0
+    assert gone.has_last_known is False
+
+
 def test_one_occluded_frame_keeps_the_target_visible_without_adding_certainty() -> None:
     config = AwarenessConfig()
     seen = step_perception(

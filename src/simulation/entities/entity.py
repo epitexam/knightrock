@@ -1041,6 +1041,7 @@ class Entity:
                     self.hitbox.centery,
                     PerceptionSettings.FOOTSTEP_LOUDNESS,
                     "footstep",
+                    duration_s=0.2,
                 )
             )
 
@@ -1374,7 +1375,13 @@ class Entity:
                 loudness = min(1.0, fall_speed / Physics.MAX_FALL_SPEED) if fall_speed > 0 else 0.0
                 if loudness > 0.0:
                     self.combat.noise_sink.emit(
-                        Noise(self.hitbox.centerx, self.hitbox.centery, loudness, "landing")
+                        Noise(
+                            self.hitbox.centerx,
+                            self.hitbox.centery,
+                            loudness,
+                            "landing",
+                            priority=1,
+                        )
                     )
         self._tick_juggle(delta_time, was_grounded)
         self._tick_stun(delta_time)

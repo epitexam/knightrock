@@ -355,7 +355,7 @@ class GameplayLoop(CombatLoop):
         for event in events:
             if event.kind in ("guard", "clash") and event.point is not None:
                 self.perception_system.noise_queue.emit(
-                    Noise(event.point[0], event.point[1], 1.0, "guard")
+                    Noise(event.point[0], event.point[1], 1.0, "guard", priority=2)
                 )
         return events
 
@@ -367,6 +367,12 @@ class GameplayLoop(CombatLoop):
         for event in events:
             loudness = min(1.0, 0.4 + event.strength / Physics.MAX_FALL_SPEED)
             self.perception_system.noise_queue.emit(
-                Noise(self._last_player_center[0], self._last_player_center[1], loudness, "hit")
+                Noise(
+                    self._last_player_center[0],
+                    self._last_player_center[1],
+                    loudness,
+                    "hit",
+                    priority=2,
+                )
             )
         return events

@@ -26,6 +26,7 @@ from src.simulation.perception.geometry import (
     in_cone,
     line_is_clear,
     sample_points,
+    segment_first_hit,
 )
 from src.simulation.perception.model import (
     Noise,
@@ -135,7 +136,7 @@ class PerceptionSystem:
             budget -= used
             noise, used = self._heard(perceiver, noises, spatial_hash, obstacles, budget)
             budget -= used
-            perceiver.perception = step_perception(
+            perceiver.perception = self._with_readout(
                 perceiver.perception,
                 sight,
                 noise,
@@ -146,6 +147,37 @@ class PerceptionSystem:
                 self.config.caution_floor,
                 self.config.caution_duration_s,
             )
+
+    @staticmethod
+    def _with_readout(
+        state: PerceptionState,
+        sight: SightResult,
+        noise: Noise | None,
+        config: AwarenessConfig,
+        delta_time: float,
+        memory_duration_s: float,
+        lose_grace_s: float,
+        caution_floor: float,
+        caution_duration_s: float,
+    ) -> PerceptionState:
+        """Advance the state, then record what the eye reported for the overlay."""
+        updated = step_perception(
+            state,
+            sight,
+            noise,
+            config,
+            delta_time,
+            memory_duration_s,
+            lose_grace_s,
+            caution_floor,
+            caution_duration_s,
+        )
+        updated.last_distance = sight.distance
+        updated.last_zone = sight.zone
+        updated.last_blocked = sight.blocked
+        if sight.blocker is not None:
+            updated.blocker_x, updated.blocker_y = sight.blocker
+        return updated
 
     def _sight(
         self,
@@ -167,6 +199,8 @@ class PerceptionSystem:
         facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
         half_angle = math.radians(perceiver.vision_fov_deg) / 2.0
         best = SightResult()
+        blocked = False
+        blocker: tuple[float, float] | None = None
         used = 0
         for point in sample_points(target.hitbox):
             distance = math.hypot(point[0] - eye[0], point[1] - eye[1])
@@ -178,14 +212,19 @@ class PerceptionSystem:
             strength = zone * distance_falloff(
                 distance, perceiver.vision_range, self.config.edge_strength
             )
-            if strength <= best.strength:
-                continue
-            clear, cost = self._clear(
+            clear, cost, hit = self._clear(
                 eye, point, perceiver, target, spatial_hash, obstacles, budget - used
             )
             used += cost
-            if clear:
-                best = SightResult(True, strength, point[0], point[1], distance)
+            if clear and strength > best.strength:
+                best = SightResult(True, strength, point[0], point[1], distance, zone)
+            elif not clear:
+                blocked = True
+                blocker = hit if blocker is None else blocker
+        if best.visible:
+            return best, used
+        if blocked:
+            return SightResult(blocked=True, blocker=blocker), used
         return best, used
 
     def _zone_strength(
@@ -226,16 +265,23 @@ class PerceptionSystem:
         spatial_hash: SpatialHash | None,
         obstacles: Iterable[object],
         budget: int,
-    ) -> tuple[bool, int]:
-        """Whether the segment is unobstructed, and how many rays it cost.
+    ) -> tuple[bool, int, tuple[float, float] | None]:
+        """Whether the segment is unobstructed, its ray cost, and where it hit.
 
         Past the ray budget the check is skipped rather than refused: a crowded
         frame loses precision, never sight altogether.
         """
         if not perceiver.vision_occluded or budget <= 0:
-            return True, 0
+            return True, 0, None
         boxes = self._boxes(start, end, spatial_hash, obstacles, (perceiver, target))
-        return line_is_clear(start, end, boxes), 1
+        fraction = segment_first_hit(start, end, boxes)
+        if fraction is None:
+            return True, 1, None
+        return (
+            False,
+            1,
+            (start[0] + (end[0] - start[0]) * fraction, start[1] + (end[1] - start[1]) * fraction),
+        )
 
     def _heard(
         self,
@@ -263,7 +309,7 @@ class PerceptionSystem:
                 boxes = self._boxes(ear, (noise.x, noise.y), spatial_hash, obstacles, (perceiver,))
                 if not line_is_clear(ear, (noise.x, noise.y), boxes):
                     reach *= self.config.wall_attenuation
-            if distance <= reach and distance < best_distance:
+            if distance <= reach and _outranks(noise, distance, best, best_distance):
                 best, best_distance = noise, distance
         return best, used
 
@@ -336,6 +382,24 @@ class NullPerceptionSystem:
         obstacles: Iterable[object] = (),
     ) -> None:
         """No-op with the same shape as the real stage."""
+
+
+def _outranks(
+    noise: Noise,
+    distance: float,
+    best: Noise | None,
+    best_distance: float,
+) -> bool:
+    """Whether a heard sound is a better candidate than the one held.
+
+    Priority first -- a gunshot beats a footstep however close the footstep is
+    -- then the nearest of equal priority.
+    """
+    if best is None:
+        return True
+    if noise.priority != best.priority:
+        return noise.priority > best.priority
+    return distance < best_distance
 
 
 def center(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:

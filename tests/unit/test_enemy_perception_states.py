@@ -106,6 +106,16 @@ def test_search_walks_toward_the_last_known_position() -> None:
     entity.apply_horizontal_movement.assert_called_once()
 
 
+def test_search_sweeps_the_next_point_once_it_reaches_the_first() -> None:
+    entity = _stub(last_known_x=100.0, search=5.0)
+    entity.hitbox.centerx = 100.0  # already on the remembered spot
+    state = EnemySearchState(entity)
+    state.enter()
+    assert state.point_index == 0
+    state.update(1 / 60)
+    assert state.point_index == 1
+
+
 def test_search_gives_up_without_a_memory_or_after_its_timer() -> None:
     entity = _stub(last_known_x=300.0, search=0.01)
     state = EnemySearchState(entity)
