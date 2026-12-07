@@ -23,7 +23,7 @@ from src.presentation.ui.world_overlay.metrics import (
 )
 from src.shared.colors import Color, Colors
 from src.simulation.perception.awareness import Phase
-from src.simulation.perception.geometry import ray_hit_distance
+from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Awareness as AwarenessSettings
 
@@ -47,6 +47,7 @@ def _cone_angles(
     eye: tuple[float, float],
     facing: float,
     half: float,
+    range_px: float,
     walls: list[pygame.Rect | pygame.FRect],
 ) -> list[float]:
     """Ray angles that outline the visible polygon: the cone edges and every wall corner.
@@ -69,6 +70,8 @@ def _cone_angles(
             dy = corner[1] - eye[1]
             if dx == 0.0 and dy == 0.0:
                 continue
+            if dx * dx + dy * dy > range_px * range_px:
+                continue
             angle = math.atan2(dy, dx)
             if abs(_angle_delta(angle, facing)) <= half:
                 angles.append(angle - epsilon)
@@ -80,9 +83,16 @@ def _cone_angles(
 class PerceptionLayer:
     """Draw cones, last-known positions and awareness for visible fighters."""
 
+    #: The fan is only reconsidered when the eye or the cone has really moved:
+    #: a guard that stands still costs nothing, and a crowd of them shares the
+    #: work across frames instead of recasting every ray every frame.
+    _CACHE_QUANTUM = 4.0
+    _CACHE_LIMIT = 64
+
     def __init__(self, renderer: PanelRenderer, metrics: MetricsCache) -> None:
         self.renderer = renderer
         self.metrics_cache = metrics
+        self._fan_cache: dict[int, tuple[tuple[object, ...], list[tuple[float, float]]]] = {}
 
     def draw(self, sprites: Iterable[pygame.sprite.Sprite], camera: Camera) -> None:
         """Draw one frame of perception hints into the renderer's surface."""
@@ -94,13 +104,16 @@ class PerceptionLayer:
             rect = getattr(sprite, "rect", None)
             if isinstance(rect, (pygame.Rect, pygame.FRect)):
                 walls.append(rect)
+        # One bucket per frame, shared by every enemy: a ray then tests only the
+        # walls in the cells it crosses instead of the whole level.
+        wall_index = BoxIndex(walls)
         for sprite in sprites:
             perception: PerceptionState | None = getattr(sprite, "perception", None)
             hitbox = getattr(sprite, "hitbox", None)
             if perception is None or hitbox is None:
                 continue
             eye = (hitbox.centerx, hitbox.centery)
-            self._cone(perception, sprite, eye, walls, camera, metrics.cone_line_width)
+            self._cone(perception, sprite, eye, walls, wall_index, camera, metrics.cone_line_width)
             self._last_known(perception, camera, metrics.lkp_ring_radius, metrics.lkp_ring_width)
             self._awareness(perception, hitbox, camera, metrics)
 
@@ -110,6 +123,7 @@ class PerceptionLayer:
         sprite: pygame.sprite.Sprite,
         eye: tuple[float, float],
         walls: list[pygame.Rect | pygame.FRect],
+        wall_index: BoxIndex,
         camera: Camera,
         width: int,
     ) -> None:
@@ -121,15 +135,7 @@ class PerceptionLayer:
         half = min(math.pi, math.radians(fov) / 2.0)
         color = _PHASE_COLORS.get(perception.phase, Colors.debug_cone)
         origin = self._screen_point(eye, camera)
-        for angle in _cone_angles(eye, facing, half, walls):
-            direction = (math.cos(angle), math.sin(angle))
-            distance = vision_range
-            if getattr(sprite, "vision_occluded", True):
-                distance = ray_hit_distance(eye, direction, vision_range, walls)
-            tip = (
-                eye[0] + direction[0] * distance,
-                eye[1] + direction[1] * distance,
-            )
+        for tip in self._fan(sprite, eye, facing, half, vision_range, walls, wall_index):
             pygame.draw.line(
                 self.renderer.surface,
                 color,
@@ -137,6 +143,47 @@ class PerceptionLayer:
                 self._screen_point(tip, camera),
                 width,
             )
+
+    def _fan(
+        self,
+        sprite: pygame.sprite.Sprite,
+        eye: tuple[float, float],
+        facing: float,
+        half: float,
+        vision_range: float,
+        walls: list[pygame.Rect | pygame.FRect],
+        wall_index: BoxIndex,
+    ) -> list[tuple[float, float]]:
+        """Ray tips for this cone, recomputed only when the cone really moved."""
+        quantum = self._CACHE_QUANTUM
+        key: tuple[object, ...] = (
+            round(eye[0] / quantum),
+            round(eye[1] / quantum),
+            facing,
+            round(vision_range),
+            round(half * 180.0 / math.pi),
+            bool(getattr(sprite, "vision_occluded", True)),
+        )
+        cached = self._fan_cache.get(id(sprite))
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        tips: list[tuple[float, float]] = []
+        for angle in _cone_angles(eye, facing, half, vision_range, walls):
+            direction = (math.cos(angle), math.sin(angle))
+            distance = vision_range
+            if getattr(sprite, "vision_occluded", True):
+                tip_full = (
+                    eye[0] + direction[0] * vision_range,
+                    eye[1] + direction[1] * vision_range,
+                )
+                distance = ray_hit_distance(
+                    eye, direction, vision_range, wall_index.near(eye, tip_full)
+                )
+            tips.append((eye[0] + direction[0] * distance, eye[1] + direction[1] * distance))
+        if len(self._fan_cache) >= self._CACHE_LIMIT and id(sprite) not in self._fan_cache:
+            self._fan_cache.pop(next(iter(self._fan_cache)))
+        self._fan_cache[id(sprite)] = (key, tips)
+        return tips
 
     def _last_known(
         self,

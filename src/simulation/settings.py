@@ -1102,6 +1102,10 @@ class Perception:
     BELIEF_CELL_SIZE_PX = 64.0
     BELIEF_SPREAD_PER_S = 0.6
     BELIEF_DECAY_PER_S = 0.25
+    #: Diffusion is batched: it runs once this many seconds have accumulated.
+    #: The spread is applied for the whole interval, so the result over time is
+    #: the same as running it every tick, at a fraction of the cost.
+    BELIEF_INTERVAL_S = 0.25
     BELIEF_MIN = 0.01
     BELIEF_MAX_CELLS = 512
 

@@ -6,6 +6,7 @@ import pygame
 import pytest
 
 from src.simulation.perception.belief_map import BeliefMap
+from src.simulation.perception.geometry import BoxIndex
 from src.simulation.perception.sound_path import path_length
 from src.simulation.settings import Perception as PerceptionSettings
 
@@ -53,7 +54,7 @@ def test_the_belief_forgets_what_a_guard_can_see() -> None:
     belief = BeliefMap(cell_size=32.0)
     belief.seed(16.0, 16.0)
     belief.seed(400.0, 16.0)
-    seen = belief.visible_from((16.0, 16.0), (1.0, 0.0), math.pi / 2.0, 500.0, [])
+    seen = belief.visible_from((16.0, 16.0), (1.0, 0.0), math.pi / 2.0, 500.0, BoxIndex([]))
     belief.wipe(seen)
     assert belief.cells == {}
 
@@ -62,8 +63,23 @@ def test_a_wall_hides_a_cell_from_a_guard() -> None:
     belief = BeliefMap(cell_size=32.0)
     belief.seed(400.0, 16.0)
     wall = pygame.FRect(200.0, -50.0, 20.0, 130.0)
-    seen = belief.visible_from((16.0, 16.0), (1.0, 0.0), math.pi / 2.0, 500.0, [wall])
+    seen = belief.visible_from((16.0, 16.0), (1.0, 0.0), math.pi / 2.0, 500.0, BoxIndex([wall]))
     assert seen == []
+
+
+def test_diffusion_is_batched_and_keeps_most_of_its_mass() -> None:
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(16.0, 16.0)
+    for _ in range(30):
+        belief.advance(1 / 60)
+    # Batched, the spread survives the minimum-value prune; per tick it did not.
+    assert len(belief.cells) > 1
+    assert sum(belief.cells.values()) == pytest.approx(1.0, rel=0.3)
+    # Nothing happens before the interval has accumulated.
+    fresh = BeliefMap(cell_size=32.0)
+    fresh.seed(16.0, 16.0)
+    fresh.advance(0.01)
+    assert fresh.cells == {(0, 0): 1.0}
 
 
 def test_the_belief_state_round_trips_and_is_bounded() -> None:

@@ -22,6 +22,7 @@ import pygame
 from src.simulation.perception.awareness import AwarenessConfig
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import (
+    BoxIndex,
     distance_falloff,
     eye_point,
     in_cone,
@@ -160,7 +161,7 @@ class PerceptionSystem:
                 self.config.caution_duration_s,
             )
         if self.config.belief_enabled:
-            self.belief_map.diffuse(delta_time)
+            self.belief_map.advance(delta_time)
 
     def _update_belief(
         self,
@@ -194,7 +195,7 @@ class PerceptionSystem:
             skip,
         )
         self.belief_map.wipe(
-            self.belief_map.visible_from(eye, facing, half, perceiver.vision_range, boxes)
+            self.belief_map.visible_from(eye, facing, half, perceiver.vision_range, BoxIndex(boxes))
         )
         self.belief_map.seed(sight.target_x, sight.target_y)
 

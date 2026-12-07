@@ -1,20 +1,25 @@
-"""Perception cost: one tick of sight and hearing for a crowd of guards.
+"""Perception cost: a tick of sight and hearing, a belief wipe and a debug cone.
 
 Not a correctness test: `tests/unit/test_benchmarks_runnable.py` only checks that
 the script runs and prints the keys a reader would grep for. Run it directly for
-a number; the shape of the line (N perceivers, one wall each) is what makes the
-measurement comparable between runs.
+a number; the shape of each line is what makes the measurements comparable
+between runs. The belief and cone lines are the two hotspots a past regression
+came from (17 fps in the debug overlay), kept here so it is measured, not
+remembered.
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 import statistics
 import time
 from dataclasses import dataclass, field
 
 import pygame
 
+from src.simulation.perception.belief_map import BeliefMap
+from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
 from src.simulation.perception.model import Noise, PerceptionState
 from src.simulation.perception.system import PerceptionConfig, PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
@@ -37,32 +42,57 @@ class Wall:
         self.rect = pygame.FRect(x, -40.0, 20.0, 240.0)
 
 
+def _median(runs: int, action: object) -> float:
+    samples: list[float] = []
+    for _ in range(runs):
+        start = time.perf_counter()
+        action()  # type: ignore[operator]
+        samples.append((time.perf_counter() - start) * 1_000_000.0)
+    return statistics.median(samples)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--iterations", type=int, default=2000)
+    parser.add_argument("--iterations", type=int, default=200)
     args = parser.parse_args()
+    runs = max(1, args.iterations)
 
     grid = SpatialHash()
     for index in range(8):
         grid.add(Wall(160.0 + index * 70.0))
-    guards = [
-        Guard(
-            hitbox=pygame.FRect(float(index * 60), 0.0, 20.0, 20.0),
-            perception=PerceptionState(),
-        )
-        for index in range(12)
-    ]
+    guards = [Guard(hitbox=pygame.FRect(float(index * 60), 0.0, 20.0, 20.0)) for index in range(12)]
     target = type("Target", (), {"hitbox": pygame.FRect(700.0, 0.0, 20.0, 20.0)})()
     system = PerceptionSystem(PerceptionConfig())
-    samples: list[float] = []
-    for _ in range(args.iterations):
-        system.noise_queue.emit(Noise(400.0, 10.0, 1.0, "footstep"))
-        start = time.perf_counter()
-        system.process(1 / 60, guards, target, grid, ())
-        samples.append((time.perf_counter() - start) * 1_000_000.0)
 
-    print(f"perception median_us={statistics.median(samples):.1f} guards={len(guards)}")
+    def tick() -> None:
+        system.noise_queue.emit(Noise(400.0, 10.0, 1.0, "footstep"))
+        system.process(1 / 60, guards, target, grid, ())
+
+    print(f"perception median_us={_median(runs, tick):.1f} guards={len(guards)}")
     print(f"rays_per_tick={len(guards) + 1}")
+
+    belief = BeliefMap(cell_size=64.0)
+    for index in range(512):
+        belief.seed(float((index % 32) * 64 + 32), float((index // 32) * 64 + 32))
+    walls = [pygame.FRect(float(index * 8), -100.0, 16.0, 900.0) for index in range(400)]
+    index = BoxIndex(walls)
+
+    def wipe() -> None:
+        belief.visible_from((300.0, 300.0), (1.0, 0.0), 0.9, 500.0, index)
+
+    print(f"belief_wipe_us={_median(runs, wipe):.1f} cells=512 walls={len(walls)}")
+    print(f"belief_diffuse_us={_median(runs, lambda: belief.diffuse(1 / 60)):.1f}")
+
+    directions = [
+        (math.cos(angle), math.sin(angle)) for angle in (i * math.pi / 160 for i in range(160))
+    ]
+
+    def cone() -> None:
+        for direction in directions:
+            tip = (300.0 + direction[0] * 500.0, 300.0 + direction[1] * 500.0)
+            ray_hit_distance((300.0, 300.0), direction, 500.0, index.near((300.0, 300.0), tip))
+
+    print(f"cone_rays_us={_median(runs, cone):.1f} rays={len(directions)}")
 
 
 if __name__ == "__main__":

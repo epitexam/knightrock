@@ -14,11 +14,9 @@ numbers, which keeps it visible to the rollback dedup token.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 
-import pygame
-
-from src.simulation.perception.geometry import in_cone, line_is_clear
+from src.simulation.perception.geometry import BoxIndex, in_cone, line_is_clear
 from src.simulation.settings import Perception as PerceptionSettings
 
 #: Neighbours a probability bleeds into: four, so the map spreads as a diamond
@@ -32,6 +30,21 @@ class BeliefMap:
     def __init__(self, cell_size: float = PerceptionSettings.BELIEF_CELL_SIZE_PX) -> None:
         self.cell_size = cell_size
         self.cells: dict[tuple[int, int], float] = {}
+        #: Time since the last diffusion. Diffusion is spread over time, so
+        #: running it every few ticks costs nothing in behaviour and keeps the
+        #: per-tick budget; the accumulator is part of the snapshot so a rewind
+        #: resumes the same cadence.
+        self.accumulator = 0.0
+
+    def advance(self, delta_time: float) -> None:
+        """Accumulate time and diffuse once per configured interval."""
+        if delta_time <= 0.0:
+            return
+        self.accumulator += delta_time
+        interval = PerceptionSettings.BELIEF_INTERVAL_S
+        if self.accumulator >= interval:
+            self.diffuse(self.accumulator)
+            self.accumulator = 0.0
 
     def _key(self, x: float, y: float) -> tuple[int, int]:
         return (math.floor(x / self.cell_size), math.floor(y / self.cell_size))
@@ -94,15 +107,25 @@ class BeliefMap:
         self.cells = dict(kept)
 
     def save_state(self) -> object:
-        """Sorted pairs of numbers, so two equal maps have equal ``repr``."""
-        return tuple(sorted((key[0], key[1], value) for key, value in self.cells.items()))
+        """Sorted pairs of numbers, so two equal maps have equal ``repr``.
+
+        The diffusion accumulator travels with the cells: restoring the map
+        but not the cadence would let a rewind diffuse at a different tick.
+        """
+        cells = tuple(sorted((key[0], key[1], value) for key, value in self.cells.items()))
+        return (self.accumulator, cells)
 
     def load_state(self, state: object) -> None:
         """Restore from :meth:`save_state`; an unknown shape clears the map."""
         self.cells = {}
-        if not isinstance(state, tuple):
+        self.accumulator = 0.0
+        if not isinstance(state, tuple) or len(state) != 2:
             return
-        for entry in state:
+        accumulator, cells = state
+        self.accumulator = float(accumulator)
+        if not isinstance(cells, tuple):
+            return
+        for entry in cells:
             if not isinstance(entry, tuple) or len(entry) != 3:
                 continue
             cx, cy, value = entry
@@ -114,17 +137,19 @@ class BeliefMap:
         facing: tuple[float, float],
         half_angle: float,
         range_px: float,
-        boxes: Sequence[pygame.Rect | pygame.FRect],
+        index: BoxIndex,
     ) -> list[tuple[int, int]]:
         """Cells of this map inside a cone with a clear line from ``eye``.
 
-        Sorted, so a wipe does not depend on dictionary order.
+        Sorted, so a wipe does not depend on dictionary order. The box index
+        means each cell's segment is tested only against the walls it crosses,
+        not against every wall in the vision circle.
         """
         seen: list[tuple[int, int]] = []
         for key in sorted(self.cells):
             point = self.center_of(key)
             if not in_cone(eye, facing, point, range_px, half_angle, 0.0):
                 continue
-            if line_is_clear(eye, point, boxes):
+            if line_is_clear(eye, point, index.near(eye, point)):
                 seen.append(key)
         return seen

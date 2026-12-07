@@ -51,6 +51,18 @@ def test_attention_falls_linearly_from_full_to_the_edge_factor() -> None:
     assert distance_falloff(10.0, 0.0, 0.4) == 0.0
 
 
+def test_the_box_index_returns_only_the_walls_a_segment_crosses() -> None:
+    from src.simulation.perception.geometry import BoxIndex
+
+    far = [pygame.FRect(float(i * 16), 400.0, 16.0, 40.0) for i in range(400)]
+    near = [pygame.FRect(100.0, -10.0, 10.0, 40.0)]
+    index = BoxIndex([*far, *near])
+    found = index.near((0.0, 0.0), (200.0, 0.0))
+    assert near[0] in found
+    assert len(found) < 40  # not the whole level's walls
+    assert index.near((0.0, 0.0), (200.0, 0.0)) == found
+
+
 def test_the_eye_is_high_on_the_body_and_the_samples_are_head_and_torso() -> None:
     box = pygame.FRect(0.0, 0.0, 40.0, 100.0)
     assert eye_point(box) == (20.0, 20.0)

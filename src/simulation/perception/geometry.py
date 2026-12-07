@@ -52,6 +52,50 @@ def in_cone(
     return dot >= math.cos(half_angle_rad)
 
 
+class BoxIndex:
+    """Coarse bucket of rectangles, so a query tests only its own neighbourhood.
+
+    A ray or a sight segment crosses a handful of cells; without this every one
+    of them paid for a slab test against every wall in the level. Bucketing once
+    turns that ``O(segments × walls)`` into ``O(segments × walls per cell)``.
+    """
+
+    def __init__(
+        self,
+        boxes: Sequence[pygame.Rect | pygame.FRect],
+        cell_size: float = 64.0,
+    ) -> None:
+        self.cell_size = cell_size
+        self._buckets: dict[tuple[int, int], list[pygame.Rect | pygame.FRect]] = {}
+        for box in boxes:
+            for key in self._keys(box):
+                self._buckets.setdefault(key, []).append(box)
+
+    def _keys(self, box: pygame.Rect | pygame.FRect) -> tuple[tuple[int, int], ...]:
+        x0 = math.floor(box.left / self.cell_size)
+        x1 = math.floor((box.right - 1e-6) / self.cell_size)
+        y0 = math.floor(box.top / self.cell_size)
+        y1 = math.floor((box.bottom - 1e-6) / self.cell_size)
+        return tuple((cx, cy) for cy in range(y0, y1 + 1) for cx in range(x0, x1 + 1))
+
+    def near(
+        self, start: tuple[float, float], end: tuple[float, float]
+    ) -> list[pygame.Rect | pygame.FRect]:
+        """Every box in a cell the segment crosses, each returned once."""
+        length = math.hypot(end[0] - start[0], end[1] - start[1])
+        steps = int(length / (self.cell_size * 0.5)) + 1
+        found: dict[int, pygame.Rect | pygame.FRect] = {}
+        for step in range(steps + 1):
+            t = step / steps
+            key = (
+                math.floor((start[0] + (end[0] - start[0]) * t) / self.cell_size),
+                math.floor((start[1] + (end[1] - start[1]) * t) / self.cell_size),
+            )
+            for box in self._buckets.get(key, ()):
+                found[id(box)] = box
+        return list(found.values())
+
+
 def distance_falloff(distance: float, range_px: float, edge_factor: float) -> float:
     """Attention left at ``distance``: 1 at the eye, ``edge_factor`` at the edge.
 

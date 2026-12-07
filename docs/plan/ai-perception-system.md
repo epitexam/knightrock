@@ -18,6 +18,16 @@
 >
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
+>
+> **Correctif de performance (2026-12-08)** : à 17 fps en mode debug, deux
+> hotspots mesurés ont été corrigés. Le cône de debug (160 rayons × tous les
+> murs, ~36 ms/ennemi/frame) teste désormais chaque rayon via un `BoxIndex`
+> partagé et cache l'éventail tant que l'ennemi n'a pas bougé (~9 ms pire cas,
+> proche de zéro sur un ennemi immobile). L'effacement de la carte de croyance
+> (512 cellules × 400 murs, ~12 ms/tick/garde) teste chaque cellule contre les
+> seuls murs traversés (~3 ms pire cas) et la diffusion est mise en lot
+> (`BELIEF_INTERVAL_S`), l'accumulateur étant snapshotté. Le benchmark
+> `perception_benchmark.py` mesure les trois chemins.
 > **Portée** : remplacer la détection distance-only des ennemis par un système de
 > perception complet (cône + occlusion, awareness graduée, mémoire/recherche,
 > ouïe), avec un overlay de debug, un comportement global nouveau (aucune
