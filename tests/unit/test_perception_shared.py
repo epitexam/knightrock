@@ -1,0 +1,84 @@
+"""The two shared perception pieces: sound pathing and the team belief map."""
+
+import math
+
+import pygame
+import pytest
+
+from src.simulation.perception.belief_map import BeliefMap
+from src.simulation.perception.sound_path import path_length
+from src.simulation.settings import Perception as PerceptionSettings
+
+
+def test_a_clear_path_is_the_straight_line() -> None:
+    length = path_length((0.0, 0.0), (160.0, 0.0), [], 16.0)
+    assert length is not None
+    assert length == pytest.approx(160.0, rel=0.1)
+
+
+def test_a_wall_forced_detour_is_longer_than_the_line() -> None:
+    wall = pygame.FRect(70.0, -10.0, 20.0, 20.0)
+    direct = path_length((0.0, 0.0), (160.0, 0.0), [], 16.0)
+    detour = path_length((0.0, 0.0), (160.0, 0.0), [wall], 16.0)
+    assert direct is not None and detour is not None
+    assert detour > direct
+
+
+def test_a_sealed_box_lets_no_sound_out() -> None:
+    walls = [
+        pygame.FRect(-10.0, -10.0, 120.0, 10.0),
+        pygame.FRect(-10.0, 100.0, 120.0, 10.0),
+        pygame.FRect(-10.0, -10.0, 10.0, 120.0),
+        pygame.FRect(100.0, -10.0, 10.0, 120.0),
+    ]
+    assert path_length((40.0, 40.0), (300.0, 40.0), walls, 10.0) is None
+
+
+def test_a_grid_too_large_for_the_budget_is_declined() -> None:
+    assert path_length((0.0, 0.0), (5000.0, 5000.0), [], 8.0, max_cells=64) is None
+    assert path_length((0.0, 0.0), (10.0, 10.0), [], 0.0) is None
+
+
+def test_the_belief_seeds_spreads_and_picks_its_likeliest_cell() -> None:
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(16.0, 16.0)
+    assert belief.best_point(0.0, 0.0) == (16.0, 16.0)
+    belief.diffuse(0.25)
+    belief.diffuse(0.25)
+    assert len(belief.cells) > 1
+    assert belief.best_point(0.0, 0.0) is not None
+
+
+def test_the_belief_forgets_what_a_guard_can_see() -> None:
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(16.0, 16.0)
+    belief.seed(400.0, 16.0)
+    seen = belief.visible_from((16.0, 16.0), (1.0, 0.0), math.pi / 2.0, 500.0, [])
+    belief.wipe(seen)
+    assert belief.cells == {}
+
+
+def test_a_wall_hides_a_cell_from_a_guard() -> None:
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(400.0, 16.0)
+    wall = pygame.FRect(200.0, -50.0, 20.0, 130.0)
+    seen = belief.visible_from((16.0, 16.0), (1.0, 0.0), math.pi / 2.0, 500.0, [wall])
+    assert seen == []
+
+
+def test_the_belief_state_round_trips_and_is_bounded() -> None:
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(16.0, 16.0)
+    belief.seed(48.0, 48.0)
+    saved = belief.save_state()
+    restored = BeliefMap(cell_size=32.0)
+    restored.load_state(saved)
+    assert restored.cells == belief.cells
+    assert repr(restored.save_state()) == repr(saved)
+
+    for step in range(PerceptionSettings.BELIEF_MAX_CELLS + 50):
+        belief.seed(float(step * 32), 0.0)
+    assert len(belief.cells) <= PerceptionSettings.BELIEF_MAX_CELLS
+
+    restored.load_state("not a tuple")
+    assert restored.cells == {}

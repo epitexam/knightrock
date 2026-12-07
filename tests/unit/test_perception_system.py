@@ -137,11 +137,21 @@ def test_a_wall_attenuates_a_sound_instead_of_silencing_it() -> None:
     grid.add(StubWall(100.0))
     near = StubPerceiver(hearing=800.0)
     far = StubPerceiver(hearing=300.0)
-    system = PerceptionSystem(config(wall_attenuation=0.3))
+    system = PerceptionSystem(config(wall_attenuation=0.3, path_hearing=False))
     system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
     system.process(0.1, [near, far], None, spatial_hash=grid)
     assert near.perception.heard_kind == "hit"
     assert far.perception.since_heard == -1.0
+
+
+def test_a_sound_round_a_wall_is_heard_by_its_path_not_its_line() -> None:
+    grid = SpatialHash()
+    grid.add(StubWall(100.0))
+    around = StubPerceiver(hearing=300.0)
+    system = PerceptionSystem(config(wall_attenuation=0.3, path_hearing=True))
+    system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
+    system.process(0.1, [around], None, spatial_hash=grid)
+    assert around.perception.heard_kind == "hit"
 
 
 def test_a_loud_noise_travels_further_than_a_quiet_one() -> None:

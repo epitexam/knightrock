@@ -176,8 +176,10 @@ LABEL_BAR_CLEARANCE = 2
 #: Toggleable overlay layers (F1-F6).
 OVERLAY_LAYERS = ("boxes", "labels", "velocities", "statics", "panels", "perception")
 
-#: Cone fan: rays drawn across the field of view, and their stroke width.
-CONE_RAY_COUNT = 24
+#: Cone fan: a cap on the rays drawn across the field of view, and their
+#: stroke width. Rays are cast at wall corners, so the cap only bites on a
+#: scene with more corners than this inside one cone.
+CONE_RAY_COUNT = 160
 CONE_LINE_WIDTH = 1
 
 #: Last-known-position ring and the certainty bar above a fighter.

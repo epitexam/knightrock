@@ -24,6 +24,7 @@ from src.shared.contracts import (
 from src.shared.events import EventBus, LevelStarted
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.data.provider import GameplayData
+from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.entity import EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player import Player
@@ -252,9 +253,8 @@ class Level:
         # A sound emitted this tick is heard on the next one; its queue is part
         # of the level state so a rewind replays exactly the same noises.
         self.register_snapshot_provider("perception_noises", self.perception_system.noise_queue)
-        for fighter in self.groups.fighters:
-            if isinstance(fighter.combat, CombatComponent):
-                fighter.combat.noise_sink = self.perception_system.noise_queue
+        self.register_snapshot_provider("perception_belief", self.perception_system.belief_map)
+        self._wire_perception()
         self.projectile_system = ProjectileSystem(
             self.groups,
             spatial_hash=self.spatial_hash,
@@ -301,6 +301,20 @@ class Level:
 
         if self.events is not None:
             self.events.emit(LevelStarted(level_id=self.level_id))
+
+    def _wire_perception(self) -> None:
+        """Give the placed fighters the level's shared perception state.
+
+        One loop instead of two: the noise queue is where a fighter's actions
+        announce themselves, and the belief map is what a searching guard reads.
+        Both belong to the level, so both are wired from here and restored by
+        the snapshot providers registered next to this call.
+        """
+        for fighter in self.groups.fighters:
+            if isinstance(fighter.combat, CombatComponent):
+                fighter.combat.noise_sink = self.perception_system.noise_queue
+            if isinstance(fighter, Enemy):
+                fighter.belief_map = self.perception_system.belief_map
 
     def reconvert_tiles(self) -> None:
         """Convert the frozen planes to the display format, if there is one."""

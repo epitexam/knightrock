@@ -38,6 +38,45 @@ _PHASE_COLORS: dict[Phase, Color] = {
 }
 
 
+def _angle_delta(angle: float, facing: float) -> float:
+    """Signed shortest rotation from ``facing`` to ``angle``, in [-pi, pi]."""
+    return (angle - facing + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def _cone_angles(
+    eye: tuple[float, float],
+    facing: float,
+    half: float,
+    walls: list[pygame.Rect | pygame.FRect],
+) -> list[float]:
+    """Ray angles that outline the visible polygon: the cone edges and every wall corner.
+
+    Casting at the corner angles (and a hair either side) is the standard trick
+    that makes the fan exact instead of approximate: between two consecutive
+    such angles the nearest wall cannot change, so no detail is missed. Capped
+    so a huge level cannot turn one debug frame into thousands of rays.
+    """
+    epsilon = 1e-4
+    angles = [facing - half, facing + half]
+    for wall in walls:
+        for corner in (
+            (wall.left, wall.top),
+            (wall.right, wall.top),
+            (wall.left, wall.bottom),
+            (wall.right, wall.bottom),
+        ):
+            dx = corner[0] - eye[0]
+            dy = corner[1] - eye[1]
+            if dx == 0.0 and dy == 0.0:
+                continue
+            angle = math.atan2(dy, dx)
+            if abs(_angle_delta(angle, facing)) <= half:
+                angles.append(angle - epsilon)
+                angles.append(angle + epsilon)
+    angles.sort(key=lambda angle: _angle_delta(angle, facing))
+    return angles[:CONE_RAY_COUNT]
+
+
 class PerceptionLayer:
     """Draw cones, last-known positions and awareness for visible fighters."""
 
@@ -82,8 +121,7 @@ class PerceptionLayer:
         half = min(math.pi, math.radians(fov) / 2.0)
         color = _PHASE_COLORS.get(perception.phase, Colors.debug_cone)
         origin = self._screen_point(eye, camera)
-        for step in range(CONE_RAY_COUNT + 1):
-            angle = facing - half + 2.0 * half * step / CONE_RAY_COUNT
+        for angle in _cone_angles(eye, facing, half, walls):
             direction = (math.cos(angle), math.sin(angle))
             distance = vision_range
             if getattr(sprite, "vision_occluded", True):

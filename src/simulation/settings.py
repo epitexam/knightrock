@@ -1093,6 +1093,17 @@ class Perception:
     LOSE_GRACE_S = 0.25
     #: Upper bound on occlusion rays in one tick; past it, sight is unclipped.
     MAX_RAYCASTS_PER_TICK = 64
+    #: Cell edge of the coarse grid a sound floods to find its way round walls.
+    #: Small enough to follow a doorway, large enough that one flood is cheap.
+    PATH_CELL_SIZE_PX = 32.0
+    # The shared belief map: a coarse grid of where the player probably is. The
+    # cell is large so the map stays a handful of hundreds of entries, and the
+    # spread/decay rates are per second so they follow the fixed tick.
+    BELIEF_CELL_SIZE_PX = 64.0
+    BELIEF_SPREAD_PER_S = 0.6
+    BELIEF_DECAY_PER_S = 0.25
+    BELIEF_MIN = 0.01
+    BELIEF_MAX_CELLS = 512
 
 
 class Awareness:

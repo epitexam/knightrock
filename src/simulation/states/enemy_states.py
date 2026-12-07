@@ -456,6 +456,18 @@ class EnemySearchState(State["Enemy"]):
         offsets = PerceptionSettings.SEARCH_OFFSETS_PX
         return self.entity.perception.last_known_x + offsets[self.point_index % len(offsets)]
 
+    def _belief_x(self) -> float | None:
+        """Where the team's shared belief puts the player, if it has a guess.
+
+        The belief is what lets a guard that never saw the player walk toward
+        where another one lost them; the per-point sweep below is the fallback.
+        """
+        belief = self.entity.belief_map
+        if belief is None:
+            return None
+        point = belief.best_point(self.entity.hitbox.centerx, self.entity.hitbox.centery)
+        return None if point is None else point[0]
+
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
         if _alerted(entity):
@@ -465,7 +477,7 @@ class EnemySearchState(State["Enemy"]):
         self.timer -= delta_time
         if self.timer <= 0.0:
             return EnemyState.PATROL
-        target_x = self._target_x()
+        target_x = self._belief_x() or self._target_x()
         offset = target_x - entity.hitbox.centerx
         if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0

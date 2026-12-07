@@ -42,6 +42,7 @@ def _stub(
         patrol_interval=2.0,
         suspicion_duration=suspicion,
         search_duration=search,
+        belief_map=None,
         face_towards=Mock(),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),

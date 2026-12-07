@@ -20,6 +20,7 @@ from typing import Protocol, cast
 import pygame
 
 from src.simulation.perception.awareness import AwarenessConfig
+from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import (
     distance_falloff,
     eye_point,
@@ -34,6 +35,7 @@ from src.simulation.perception.model import (
     SightResult,
     step_perception,
 )
+from src.simulation.perception.sound_path import path_length
 from src.simulation.physics.spatial_hash import SpatialHash, collider_box
 from src.simulation.settings import Perception as PerceptionSettings
 
@@ -71,6 +73,11 @@ class PerceptionConfig:
     lose_grace_s: float = PerceptionSettings.LOSE_GRACE_S
     caution_floor: float = PerceptionSettings.CAUTION_FLOOR
     caution_duration_s: float = PerceptionSettings.CAUTION_DURATION_S
+    #: Measure hearing around walls instead of just attenuating across them.
+    path_hearing: bool = True
+    path_cell_size: float = PerceptionSettings.PATH_CELL_SIZE_PX
+    #: Whether guards share a belief map of where the player probably is.
+    belief_enabled: bool = True
 
 
 class NoiseQueue:
@@ -112,6 +119,9 @@ class PerceptionSystem:
     def __init__(self, config: PerceptionConfig | None = None) -> None:
         self.config = config if config is not None else PerceptionConfig()
         self._noise_queue = NoiseQueue()
+        #: Where the player probably is, shared by every guard; a level state
+        #: restored by a rollback like the noise queue.
+        self.belief_map = BeliefMap()
 
     @property
     def noise_queue(self) -> NoiseQueue:
@@ -134,6 +144,8 @@ class PerceptionSystem:
         for perceiver in perceivers:
             sight, used = self._sight(perceiver, target, spatial_hash, obstacles, budget)
             budget -= used
+            if sight.visible:
+                self._update_belief(perceiver, sight, spatial_hash, obstacles, target)
             noise, used = self._heard(perceiver, noises, spatial_hash, obstacles, budget)
             budget -= used
             perceiver.perception = self._with_readout(
@@ -147,6 +159,44 @@ class PerceptionSystem:
                 self.config.caution_floor,
                 self.config.caution_duration_s,
             )
+        if self.config.belief_enabled:
+            self.belief_map.diffuse(delta_time)
+
+    def _update_belief(
+        self,
+        perceiver: Perceiver,
+        sight: SightResult,
+        spatial_hash: SpatialHash | None,
+        obstacles: Iterable[object],
+        target: Target | None,
+    ) -> None:
+        """A guard that sees the target clears what it sees and re-seeds it.
+
+        The whole vision circle is queried once for possible walls, so every
+        candidate cell is tested against the same superset instead of a fresh
+        search per cell.
+        """
+        if not self.config.belief_enabled:
+            return
+        eye = eye_point(perceiver.hitbox)
+        facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
+        half = math.radians(perceiver.vision_fov_deg) / 2.0
+        skip: tuple[object, ...] = (perceiver,) if target is None else (perceiver, target)
+        boxes = self._collect(
+            pygame.FRect(
+                eye[0] - perceiver.vision_range,
+                eye[1] - perceiver.vision_range,
+                perceiver.vision_range * 2.0,
+                perceiver.vision_range * 2.0,
+            ),
+            spatial_hash,
+            obstacles,
+            skip,
+        )
+        self.belief_map.wipe(
+            self.belief_map.visible_from(eye, facing, half, perceiver.vision_range, boxes)
+        )
+        self.belief_map.seed(sight.target_x, sight.target_y)
 
     @staticmethod
     def _with_readout(
@@ -307,11 +357,36 @@ class PerceptionSystem:
             if budget - used > 0 and distance > 0.0:
                 used += 1
                 boxes = self._boxes(ear, (noise.x, noise.y), spatial_hash, obstacles, (perceiver,))
-                if not line_is_clear(ear, (noise.x, noise.y), boxes):
-                    reach *= self.config.wall_attenuation
+                reach = self._after_walls(reach, ear, noise, distance, boxes)
             if distance <= reach and _outranks(noise, distance, best, best_distance):
                 best, best_distance = noise, distance
         return best, used
+
+    def _after_walls(
+        self,
+        reach: float,
+        ear: tuple[float, float],
+        noise: Noise,
+        distance: float,
+        boxes: list[pygame.FRect],
+    ) -> float:
+        """What is left of a sound's reach once the walls between are counted.
+
+        An unblocked sound is untouched. A blocked one is at least attenuated,
+        and when the walkable path around the walls can be measured, it is
+        scored by how much longer that path is than the straight line -- a
+        sound round a thin corner stays loud, one at the end of a corridor
+        fades. A sealed-off sound keeps the plain attenuation rather than
+        going silent, so a closed door is muffled, not deaf.
+        """
+        if line_is_clear(ear, (noise.x, noise.y), boxes):
+            return reach
+        factor = self.config.wall_attenuation
+        if self.config.path_hearing:
+            path = path_length(ear, (noise.x, noise.y), boxes, self.config.path_cell_size)
+            if path is not None and path > 0.0:
+                factor = max(factor, min(1.0, distance / path))
+        return reach * factor
 
     def _boxes(
         self,
@@ -328,6 +403,16 @@ class PerceptionSystem:
             abs(end[0] - start[0]),
             abs(end[1] - start[1]),
         )
+        return self._collect(query, spatial_hash, obstacles, skip)
+
+    def _collect(
+        self,
+        query: pygame.FRect,
+        spatial_hash: SpatialHash | None,
+        obstacles: Iterable[object],
+        skip: tuple[object, ...],
+    ) -> list[pygame.FRect]:
+        """The colliders overlapping a world-space query box."""
         if spatial_hash is not None:
             sprites: Iterable[object] = spatial_hash.get_nearby(query)
         else:

@@ -15,6 +15,7 @@ from src.simulation.entities.enemies.schema import EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.perception.awareness import Phase
+from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.model import PerceptionState
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.spatial_hash import SpatialHash
@@ -110,6 +111,9 @@ class Enemy(Entity):
     patrol_speed: float
     vision_range: float
     perception: PerceptionState
+    #: Where the team believes the player is; shared and owned by the level's
+    #: perception system, restored through its snapshot. None outside a level.
+    belief_map: BeliefMap | None = None
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool

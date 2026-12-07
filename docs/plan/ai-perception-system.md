@@ -1,14 +1,23 @@
 # Plan — Système de perception pour les IA
 
-> **Statut** : planifié le 2026-12-01. Sur la branche `feature/ai-perception-system`,
-> **les sept lots sont implémentés** : noyau pur, suppression de `can_see_player()`,
-> états SUSPICIOUS/SEARCH, snapshot de perception, stage dans le tick, profils
-> archétypaux, producteurs de bruits attaque/atterrissage/pas/block, overlay F12,
-> benchmark de perception et documentation. Suite au diagnostic du 2026-12-03 :
-> bruits de pas cadencés (distance), perception appliquée dès le premier tick des
-> ennemis apparus en cours de partie, et portées de vision relevées
-> (goblin 360, slime 200, shell 320, tooth 420). Digests recapturés avec preuve de
-> cause unique (RESPAWN inchangé). Tous les gates passent, y compris `DEBUG=1`.
+> **Statut** : planifié le 2026-12-01, étendu les 5–7 décembre 2026. Sur la
+> branche `feature/ai-perception-system`, **les sept lots du plan initial puis
+> les trois phases d'extension (P0, P1, P2) sont implémentés** :
+>
+> - socle : noyau pur, suppression de `can_see_player()`, états SUSPICIOUS/SEARCH,
+>   snapshot de perception, stage dans le tick, profils archétypaux, producteurs
+>   de bruits attaque/atterrissage/pas/block, overlay F12, benchmark de perception ;
+> - **P0** : cône à deux zones (focus/périphérie), dégressivité avec la distance,
+>   grâce à la perte de vue, plancher de prudence, points d'échantillonnage
+>   tête/torse ;
+> - **P1** : confidence de mémoire décroissante, stimuli typés (priorité), recherche
+>   multi-points, read-out de diagnostic dans l'overlay (seuils sur la jauge,
+>   marqueur du collider bloquant) ;
+> - **P2** : ouïe par chemin marchable autour des murs, carte de croyance partagée
+>   (SnapshotPort), cône exact de debug aux extrémités de murs.
+>
+> Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
+> ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 > **Portée** : remplacer la détection distance-only des ennemis par un système de
 > perception complet (cône + occlusion, awareness graduée, mémoire/recherche,
 > ouïe), avec un overlay de debug, un comportement global nouveau (aucune
