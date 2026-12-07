@@ -52,6 +52,36 @@ def in_cone(
     return dot >= math.cos(half_angle_rad)
 
 
+def distance_falloff(distance: float, range_px: float, edge_factor: float) -> float:
+    """Attention left at ``distance``: 1 at the eye, ``edge_factor`` at the edge.
+
+    Linear on purpose. A hard cut-off at the range boundary is a cliff the
+    player cannot read; a slope lets them notice they are being watched and
+    back out before certainty fills.
+    """
+    if range_px <= 0.0:
+        return 0.0
+    ratio = min(1.0, max(0.0, distance / range_px))
+    return 1.0 + (edge_factor - 1.0) * ratio
+
+
+def eye_point(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
+    """Where a fighter looks from: high on its body, not its feet."""
+    return (box.centerx, box.top + box.height * 0.2)
+
+
+def sample_points(box: pygame.Rect | pygame.FRect) -> tuple[tuple[float, float], ...]:
+    """Points of a body a sight ray may aim at: head and torso.
+
+    One visible point is enough to be seen, so low cover that hides the feet
+    but leaves the head exposed no longer makes a standing fighter invisible.
+    """
+    return (
+        (box.centerx, box.top + box.height * 0.25),
+        (box.centerx, box.top + box.height * 0.55),
+    )
+
+
 def _box_span(
     start: tuple[float, float],
     delta: tuple[float, float],

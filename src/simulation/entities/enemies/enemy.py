@@ -509,6 +509,7 @@ class Enemy(Entity):
             "perception_heard_kind": self.perception.heard_kind,
             "perception_heard_loudness": self.perception.heard_loudness,
             "perception_since_heard": self.perception.since_heard,
+            "perception_caution_timer": self.perception.caution_timer,
         }
         return snapshot
 
@@ -536,6 +537,7 @@ class Enemy(Entity):
             heard_kind=str(extra.get("perception_heard_kind", "")),
             heard_loudness=float(extra.get("perception_heard_loudness", 0.0)),
             since_heard=float(extra.get("perception_since_heard", -1.0)),
+            caution_timer=float(extra.get("perception_caution_timer", 0.0)),
         )
 
     def _on_reset(self) -> None:

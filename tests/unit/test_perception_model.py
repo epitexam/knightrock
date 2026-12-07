@@ -1,5 +1,7 @@
 """The perception state: what is remembered, and how it ages."""
 
+import pytest
+
 from src.simulation.perception.awareness import AwarenessConfig, Phase
 from src.simulation.perception.model import Noise, PerceptionState, SightResult, step_perception
 
@@ -80,6 +82,38 @@ def test_sustained_sight_reaches_alert_and_silence_returns_to_unaware() -> None:
     for _ in range(300):
         state = step_perception(state, SightResult(), None, config, 1 / 60)
     assert state.phase is Phase.UNAWARE
+
+
+def test_one_occluded_frame_keeps_the_target_visible_without_adding_certainty() -> None:
+    config = AwarenessConfig()
+    seen = step_perception(
+        PerceptionState(), SightResult(True, 1.0, 10.0, 10.0, 10.0), None, config, 1 / 60
+    )
+    in_grace = step_perception(seen, SightResult(), None, config, 1 / 60, lose_grace_s=0.25)
+    assert in_grace.visible is True
+    assert in_grace.awareness < seen.awareness  # decays, is not refreshed
+    past_grace = step_perception(in_grace, SightResult(), None, config, 0.5, lose_grace_s=0.25)
+    assert past_grace.visible is False
+
+
+def test_an_alert_leaves_a_caution_floor_that_decays_in_steps() -> None:
+    config = AwarenessConfig()
+    state = PerceptionState(awareness=1.0, phase=Phase.ALERT)
+    held = step_perception(
+        state, SightResult(), None, config, 0.1, caution_floor=0.5, caution_duration_s=1.0
+    )
+    assert held.caution_timer == pytest.approx(1.0)
+    assert held.awareness >= 0.5
+    released = step_perception(
+        PerceptionState(awareness=0.4, caution_timer=0.05),
+        SightResult(),
+        None,
+        config,
+        0.1,
+        caution_floor=0.5,
+    )
+    assert released.caution_timer == 0.0
+    assert released.awareness == pytest.approx(0.5)
 
 
 def test_a_frozen_tick_returns_the_same_state_object() -> None:

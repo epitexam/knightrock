@@ -31,8 +31,8 @@ class StubPerceiver:
 
 
 class StubTarget:
-    def __init__(self, x: float) -> None:
-        self.hitbox = pygame.FRect(x, 0.0, 20.0, 20.0)
+    def __init__(self, x: float, y: float = 0.0) -> None:
+        self.hitbox = pygame.FRect(x, y, 20.0, 20.0)
 
 
 class StubWall:
@@ -69,12 +69,22 @@ def test_the_linear_fallback_uses_the_obstacle_list() -> None:
     assert perceiver.perception.has_last_known is False
 
 
-def test_a_target_outside_the_cone_is_only_peripherally_seen() -> None:
+def test_a_target_outside_the_cone_is_not_seen_at_all() -> None:
     perceiver = StubPerceiver(fov=60.0)
     system = PerceptionSystem(config(peripheral_strength=0.25))
     system.process(0.1, [perceiver], StubTarget(-200.0))
+    assert perceiver.perception.visible is False
+    assert perceiver.perception.awareness == 0.0
+
+
+def test_a_target_between_the_focus_and_the_edge_is_only_peripherally_seen() -> None:
+    # Eye at (10, 10); this target sits at ~20 degrees, outside the 15-degree
+    # focus cone but inside the 30-degree opening.
+    perceiver = StubPerceiver(fov=60.0)
+    system = PerceptionSystem(config(peripheral_strength=0.25))
+    system.process(0.1, [perceiver], StubTarget(200.0, 70.0))
     assert perceiver.perception.visible is True
-    assert perceiver.perception.awareness == 0.25 * 8.0 * 0.1
+    assert 0.0 < perceiver.perception.awareness < 0.2
 
 
 def test_out_of_range_targets_and_missing_targets_are_not_seen() -> None:

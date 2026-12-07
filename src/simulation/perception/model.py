@@ -64,6 +64,36 @@ class PerceptionState:
     heard_kind: str = ""
     heard_loudness: float = 0.0
     since_heard: float = -1.0
+    #: Seconds left in which certainty is held above the caution floor.
+    caution_timer: float = 0.0
+
+
+def _sight_step(
+    state: PerceptionState,
+    sight: SightResult,
+    memory_duration_s: float,
+    lose_grace_s: float,
+    delta_time: float,
+) -> tuple[PerceptionState, float]:
+    """Apply one sight result: refresh, grace, or age the memory."""
+    result = replace(state)
+    if sight.visible:
+        result.visible = True
+        result.last_known_x = sight.target_x
+        result.last_known_y = sight.target_y
+        result.has_last_known = True
+        result.since_seen = 0.0
+        return result, sight.strength
+
+    aged = state.since_seen + delta_time if state.since_seen >= 0.0 else delta_time
+    result.since_seen = aged
+    # Grace: one occluded frame at a railing or a door frame must not flip a
+    # chase into a search. The target stays "visible" for a moment, but feeds
+    # no certainty, so the guard does not get wiser for it.
+    result.visible = state.visible and aged <= lose_grace_s
+    if aged > memory_duration_s:
+        result.has_last_known = False
+    return result, 0.0
 
 
 def step_perception(
@@ -73,31 +103,21 @@ def step_perception(
     config: AwarenessConfig,
     delta_time: float,
     memory_duration_s: float = PerceptionSettings.MEMORY_DURATION_S,
+    lose_grace_s: float = PerceptionSettings.LOSE_GRACE_S,
+    caution_floor: float = PerceptionSettings.CAUTION_FLOOR,
+    caution_duration_s: float = PerceptionSettings.CAUTION_DURATION_S,
 ) -> PerceptionState:
     """Fold one tick of sight and one optional noise into a new state.
 
     Seeing refreshes the last known position; losing sight ages it until the
     memory expires. A noise keeps its own age, so an enemy can investigate a
     sound without briefly knowing where the player is. The strength that drives
-    awareness is the strongest of what was seen and what was heard.
+    awareness is the strongest of what was seen and what was heard, and an
+    alert leaves a caution floor behind so certainty comes down in steps.
     """
     if delta_time <= 0.0:
         return state
-    result = replace(state)
-    strength = 0.0
-
-    if sight.visible:
-        result.visible = True
-        result.last_known_x = sight.target_x
-        result.last_known_y = sight.target_y
-        result.has_last_known = True
-        result.since_seen = 0.0
-        strength = sight.strength
-    else:
-        result.visible = False
-        result.since_seen = state.since_seen + delta_time if state.since_seen >= 0.0 else delta_time
-        if result.since_seen > memory_duration_s:
-            result.has_last_known = False
+    result, strength = _sight_step(state, sight, memory_duration_s, lose_grace_s, delta_time)
 
     if noise is not None:
         result.heard_x = noise.x
@@ -111,6 +131,15 @@ def step_perception(
     elif state.since_heard >= 0.0:
         result.since_heard = state.since_heard + delta_time
 
-    result.awareness = step(state.awareness, strength, config, delta_time)
+    awareness = step(state.awareness, strength, config, delta_time)
+    # Being at the peak (now or on the way down from it) re-arms the floor, so
+    # the guard stays wary for a full window after the last alert instead of
+    # forgetting the instant the gauge starts to fall.
+    if state.awareness >= config.alert_at or awareness >= config.alert_at:
+        result.caution_timer = caution_duration_s
+    elif result.caution_timer > 0.0:
+        result.caution_timer = max(0.0, result.caution_timer - delta_time)
+        awareness = max(awareness, caution_floor)
+    result.awareness = awareness
     result.phase = phase(result.awareness, config, state.phase)
     return result

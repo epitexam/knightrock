@@ -1066,6 +1066,16 @@ class Perception:
     #: How much of full attention a peripheral or heard stimulus carries.
     PERIPHERAL_STRENGTH = 0.4
     NOISE_AWARENESS_SCALE = 0.6
+    #: Fraction of the cone that counts as focused sight. Inside it the enemy is
+    #: certain; between it and the full opening it only has a peripheral glance.
+    FOCUS_RATIO = 0.5
+    #: Attention left at the very edge of the sight range. A cliff at the range
+    #: boundary is unreadable; a slope lets the player back out in time.
+    EDGE_STRENGTH_FACTOR = 0.35
+    #: After reaching ALERT, certainty does not fall below this for a while, so
+    #: a guard that caught a glimpse does not forget it on the next quiet tick.
+    CAUTION_FLOOR = 0.5
+    CAUTION_DURATION_S = 4.0
     #: How long the last known position stays worth searching for.
     MEMORY_DURATION_S = 4.0
     SEARCH_DURATION_S = 3.0

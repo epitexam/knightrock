@@ -20,7 +20,13 @@ from typing import Protocol, cast
 import pygame
 
 from src.simulation.perception.awareness import AwarenessConfig
-from src.simulation.perception.geometry import in_cone, line_is_clear
+from src.simulation.perception.geometry import (
+    distance_falloff,
+    eye_point,
+    in_cone,
+    line_is_clear,
+    sample_points,
+)
 from src.simulation.perception.model import (
     Noise,
     PerceptionState,
@@ -56,9 +62,14 @@ class PerceptionConfig:
 
     awareness: AwarenessConfig = field(default_factory=AwarenessConfig)
     peripheral_strength: float = PerceptionSettings.PERIPHERAL_STRENGTH
+    focus_ratio: float = PerceptionSettings.FOCUS_RATIO
+    edge_strength: float = PerceptionSettings.EDGE_STRENGTH_FACTOR
     wall_attenuation: float = PerceptionSettings.WALL_ATTENUATION
     max_raycasts_per_tick: int = PerceptionSettings.MAX_RAYCASTS_PER_TICK
     memory_duration_s: float = PerceptionSettings.MEMORY_DURATION_S
+    lose_grace_s: float = PerceptionSettings.LOSE_GRACE_S
+    caution_floor: float = PerceptionSettings.CAUTION_FLOOR
+    caution_duration_s: float = PerceptionSettings.CAUTION_DURATION_S
 
 
 class NoiseQueue:
@@ -131,6 +142,9 @@ class PerceptionSystem:
                 self.config.awareness,
                 delta_time,
                 self.config.memory_duration_s,
+                self.config.lose_grace_s,
+                self.config.caution_floor,
+                self.config.caution_duration_s,
             )
 
     def _sight(
@@ -141,32 +155,87 @@ class PerceptionSystem:
         obstacles: Iterable[object],
         budget: int,
     ) -> tuple[SightResult, int]:
+        """The best sample point this eye can see, or nothing.
+
+        Range and angle reject a point before any occlusion test, and the
+        strength carries two zones and a distance slope, so a sighting at the
+        very edge of the cone is a slow suspicion rather than a full alert.
+        """
         if target is None or perceiver.vision_range <= 0.0:
             return SightResult(), 0
-        eye = center(perceiver.hitbox)
-        seen = center(target.hitbox)
-        distance = math.hypot(seen[0] - eye[0], seen[1] - eye[1])
-        if distance > perceiver.vision_range:
-            return SightResult(), 0
+        eye = eye_point(perceiver.hitbox)
         facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
         half_angle = math.radians(perceiver.vision_fov_deg) / 2.0
-        in_front = in_cone(
+        best = SightResult()
+        used = 0
+        for point in sample_points(target.hitbox):
+            distance = math.hypot(point[0] - eye[0], point[1] - eye[1])
+            if distance > perceiver.vision_range:
+                continue
+            zone = self._zone_strength(perceiver, eye, facing, point, half_angle)
+            if zone <= 0.0:
+                continue
+            strength = zone * distance_falloff(
+                distance, perceiver.vision_range, self.config.edge_strength
+            )
+            if strength <= best.strength:
+                continue
+            clear, cost = self._clear(
+                eye, point, perceiver, target, spatial_hash, obstacles, budget - used
+            )
+            used += cost
+            if clear:
+                best = SightResult(True, strength, point[0], point[1], distance)
+        return best, used
+
+    def _zone_strength(
+        self,
+        perceiver: Perceiver,
+        eye: tuple[float, float],
+        facing: tuple[float, float],
+        point: tuple[float, float],
+        half_angle: float,
+    ) -> float:
+        """1 in the focused cone, a glance in the peripheral one, 0 outside."""
+        if in_cone(
             eye,
             facing,
-            seen,
+            point,
+            perceiver.vision_range,
+            half_angle * self.config.focus_ratio,
+            perceiver.vision_close_radius,
+        ):
+            return 1.0
+        if in_cone(
+            eye,
+            facing,
+            point,
             perceiver.vision_range,
             half_angle,
             perceiver.vision_close_radius,
-        )
-        strength = 1.0 if in_front else self.config.peripheral_strength
-        if not perceiver.vision_occluded:
-            return SightResult(True, strength, seen[0], seen[1], distance), 0
-        if budget <= 0:
-            return SightResult(True, strength, seen[0], seen[1], distance), 0
-        boxes = self._boxes(eye, seen, spatial_hash, obstacles, (perceiver, target))
-        if not line_is_clear(eye, seen, boxes):
-            return SightResult(), 1
-        return SightResult(True, strength, seen[0], seen[1], distance), 1
+        ):
+            return self.config.peripheral_strength
+        return 0.0
+
+    def _clear(
+        self,
+        start: tuple[float, float],
+        end: tuple[float, float],
+        perceiver: Perceiver,
+        target: Target,
+        spatial_hash: SpatialHash | None,
+        obstacles: Iterable[object],
+        budget: int,
+    ) -> tuple[bool, int]:
+        """Whether the segment is unobstructed, and how many rays it cost.
+
+        Past the ray budget the check is skipped rather than refused: a crowded
+        frame loses precision, never sight altogether.
+        """
+        if not perceiver.vision_occluded or budget <= 0:
+            return True, 0
+        boxes = self._boxes(start, end, spatial_hash, obstacles, (perceiver, target))
+        return line_is_clear(start, end, boxes), 1
 
     def _heard(
         self,

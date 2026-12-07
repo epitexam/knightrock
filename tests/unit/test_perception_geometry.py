@@ -3,11 +3,15 @@
 import math
 
 import pygame
+import pytest
 
 from src.simulation.perception.geometry import (
+    distance_falloff,
+    eye_point,
     in_cone,
     line_is_clear,
     ray_hit_distance,
+    sample_points,
     segment_first_hit,
 )
 
@@ -36,6 +40,23 @@ def test_a_zero_range_sees_nothing_and_a_full_angle_sees_everything() -> None:
 def test_a_zero_facing_cannot_look_and_a_target_at_the_eye_is_seen() -> None:
     assert in_cone((0.0, 0.0), (0.0, 0.0), (10.0, 0.0), 100.0, math.radians(60)) is False
     assert in_cone((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), 100.0, math.radians(60)) is True
+
+
+def test_attention_falls_linearly_from_full_to_the_edge_factor() -> None:
+    assert distance_falloff(0.0, 100.0, 0.4) == 1.0
+    assert distance_falloff(50.0, 100.0, 0.4) == pytest.approx(0.7)
+    assert distance_falloff(100.0, 100.0, 0.4) == pytest.approx(0.4)
+    # Past the edge it never grows again, and a zero range sees nothing.
+    assert distance_falloff(200.0, 100.0, 0.4) == pytest.approx(0.4)
+    assert distance_falloff(10.0, 0.0, 0.4) == 0.0
+
+
+def test_the_eye_is_high_on_the_body_and_the_samples_are_head_and_torso() -> None:
+    box = pygame.FRect(0.0, 0.0, 40.0, 100.0)
+    assert eye_point(box) == (20.0, 20.0)
+    head, torso = sample_points(box)
+    assert head == pytest.approx((20.0, 25.0))
+    assert torso == pytest.approx((20.0, 55.0))
 
 
 def test_a_wall_between_the_two_points_blocks_the_line() -> None:
