@@ -53,6 +53,8 @@ def _stub(
         recent_moves=(),
         boss_punish_timer=0.0,
         boss_speed_mult=1.0,
+        support_boost_timer=0.0,
+        support_speed_mult=1.0,
         chase_speed=120.0,
         speed=120.0,
         patrol_speed=60.0,
@@ -187,6 +189,11 @@ def test_a_support_type_heals_a_nearby_ally() -> None:
         is_dead=False,
         health=5.0,
         max_health=10.0,
+        support_boost_timer=0.0,
+        receive_support=lambda heal, boost_s: (
+            setattr(ally, "health", min(ally.max_health, ally.health + heal)),
+            setattr(ally, "support_boost_timer", max(ally.support_boost_timer, boost_s)),
+        ),
     )
     entity = _stub(role="support", behavior_flags=frozenset({"support"}))
     entity.roster = (ally, _player(0.0))
@@ -195,6 +202,7 @@ def test_a_support_type_heals_a_nearby_ally() -> None:
     state.support_timer = 0.0
     state.update(1 / 60)
     assert ally.health == 10.0
+    assert ally.support_boost_timer > 0.0
 
 
 def test_a_second_tank_may_not_attack_while_the_first_does() -> None:

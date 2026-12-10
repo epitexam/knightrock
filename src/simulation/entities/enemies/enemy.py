@@ -138,6 +138,7 @@ class Enemy(Entity):
     boss_phase: int
     recent_moves: tuple[str, ...]
     boss_punish_timer: float
+    support_boost_timer: float
     perception: PerceptionState
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
@@ -248,6 +249,8 @@ class Enemy(Entity):
         # strings is plain data, so it snapshots with the rest of the enemy.
         self.recent_moves = ()
         self.boss_punish_timer = 0.0
+        #: Seconds left of a speed boost from a nearby support type.
+        self.support_boost_timer = 0.0
         self.perception = PerceptionState()
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
@@ -414,6 +417,7 @@ class Enemy(Entity):
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
         self._update_boss_phase()
+        self.support_boost_timer = max(0.0, self.support_boost_timer - delta_time)
         # A cone only means something if it points where the enemy is looking.
         # Turning toward the player on every free tick made a 360-degree
         # detector out of any cone; now the face follows certainty instead.
@@ -455,6 +459,17 @@ class Enemy(Entity):
         self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
         if not self.is_dead:
             self.state_machine.change_state(EnemyState.IDLE, force=True)
+
+    def receive_support(self, heal: float, boost_s: float) -> None:
+        """Mend and urge on: what a nearby support type gives an ally."""
+        if self.health < self.max_health:
+            self.health = min(self.max_health, self.health + heal)
+        self.support_boost_timer = max(self.support_boost_timer, boost_s)
+
+    @property
+    def support_speed_mult(self) -> float:
+        """How much a nearby support type is urging this fighter on."""
+        return 1.15 if self.support_boost_timer > 0.0 else 1.0
 
     @property
     def boss_speed_mult(self) -> float:
@@ -639,6 +654,7 @@ class Enemy(Entity):
             "boss_phase": self.boss_phase,
             "recent_moves": self.recent_moves,
             "boss_punish_timer": self.boss_punish_timer,
+            "support_boost_timer": self.support_boost_timer,
         }
         return snapshot
 
@@ -672,6 +688,7 @@ class Enemy(Entity):
             tuple(str(name) for name in raw_moves) if isinstance(raw_moves, tuple) else ()
         )
         self.boss_punish_timer = float(extra.get("boss_punish_timer", 0.0))
+        self.support_boost_timer = float(extra.get("support_boost_timer", 0.0))
 
     def _on_reset(self) -> None:
         """Forget everything a previous life perceived."""
@@ -680,6 +697,7 @@ class Enemy(Entity):
         self.boss_phase = 0
         self.recent_moves = ()
         self.boss_punish_timer = 0.0
+        self.support_boost_timer = 0.0
 
     def _update_state_machine(self, delta_time: float) -> None:
         """Update AI state machine or apply passive friction if AI is disabled."""

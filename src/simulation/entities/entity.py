@@ -1266,6 +1266,15 @@ class Entity:
             heavy_knockback=heavy_knockback,
         )
 
+    def receive_support(self, heal: float, boost_s: float) -> None:
+        """Take help from an allied support type: nothing by default.
+
+        A base fighter has no support aura to receive; ``Enemy`` overrides this
+        to mend and speed up. Declared here so a squad loop can offer support to
+        every roster member without knowing which of them are enemies.
+        """
+        del heal, boost_s
+
     def stagger(self, duration: float) -> None:
         """Apply stagger, handling super armor and stunlock protection.
 

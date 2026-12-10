@@ -208,6 +208,7 @@ class EnemyChaseState(State["Enemy"]):
             self.entity.chase_speed
             * (0.6 + 0.4 * self.entity.aggression)
             * self.entity.boss_speed_mult
+            * self.entity.support_speed_mult
         )
         self.leap_glide_timer = 0.0
         self.planned_move = self.entity.plan_move() or ""
@@ -310,8 +311,10 @@ class EnemyChaseState(State["Enemy"]):
                 continue
             if abs(other.hitbox.centerx - entity.hitbox.centerx) > AI.SUPPORT_RADIUS_PX:
                 continue
-            if other.health < other.max_health:
-                other.health = min(other.max_health, other.health + AI.SUPPORT_HEAL_PER_S)
+            # The ally decides what support means for it: an enemy mends and
+            # speeds up, anything else ignores it. The support type needs no
+            # knowledge of the receiver's type.
+            other.receive_support(AI.SUPPORT_HEAL_PER_S, AI.SUPPORT_BOOST_S)
 
     def _glide_step(self, delta_time: float) -> bool:
         """Ballistic leap flight: no air steering while the timer runs.

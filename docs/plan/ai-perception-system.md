@@ -19,6 +19,19 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Écarts clos (2026-12-10)** : boss livré (type `warden`, bannière de vie,
+> spawn debug `O`, annonce de phase par flash) ; ouïe hors écran atténuée ;
+> slots de recherche exclusifs par rang déterministe ; riposte sur la vraie
+> position de l'attaquant (`source_center_x` mémorisé) ; cône « cercueil » ;
+> ambuscade qui lit l'orientation du joueur ; aura de support typée (soin +
+> impulsion de vitesse). Restent volontairement ouverts, avec leur raison :
+> **arène et entrée de boss** (nécessitent une scène de niveau et des assets) ;
+> **points d'échantillonnage selon posture** (la hitbox change déjà avec la
+> posture, donc les points dérivent d'elle) ; **carte de croyance plus fine**
+> (réglage `BELIEF_CELL_SIZE_PX`, coût mesuré) ; **LOD temporel** (la mesure
+> donne 0,6 ms pour 12 gardes, inutile pour l'instant) ; **polygone de debug**
+> (les rayons sont déjà lancés aux extrémités de murs).
+>
 > **Boss (2026-12-10)** : bloc `boss` optionnel dans `enemies.json` (phases
 > strictement décroissantes, moveset par phase, télégraphe minimum validé au
 > chargement, fenêtre de punition, invulnérabilité de transition). Côté runtime :
