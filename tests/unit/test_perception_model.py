@@ -3,7 +3,13 @@
 import pytest
 
 from src.simulation.perception.awareness import AwarenessConfig, Phase
-from src.simulation.perception.model import Noise, PerceptionState, SightResult, step_perception
+from src.simulation.perception.model import (
+    Noise,
+    PerceptionState,
+    SightResult,
+    best_stimulus,
+    step_perception,
+)
 
 
 def test_seeing_refreshes_the_last_known_position() -> None:
@@ -44,9 +50,11 @@ def test_a_noise_is_remembered_without_revealing_the_target() -> None:
         0.5,
     )
     assert state.visible is False
-    assert (state.heard_x, state.heard_y) == (300.0, 22.0)
-    assert state.heard_kind == "footstep"
-    assert state.since_heard == 0.0
+    stimulus = best_stimulus(state.stimuli)
+    assert stimulus is not None
+    assert (stimulus.x, stimulus.y) == (300.0, 22.0)
+    assert stimulus.kind == "footstep"
+    assert stimulus.age == 0.0
     assert state.awareness > 0.0
 
 
@@ -56,10 +64,36 @@ def test_the_age_of_a_heard_noise_grows_until_another_one_arrives() -> None:
         PerceptionState(), SightResult(), Noise(1.0, 2.0, 1.0, "hit"), config, 0.1
     )
     aged = step_perception(heard, SightResult(), None, config, 0.2)
-    assert aged.since_heard == 0.2
-    assert (aged.heard_x, aged.heard_y) == (1.0, 2.0)
-    assert aged.since_heard == 0.2
-    assert aged.awareness == step_perception(heard, SightResult(), None, config, 0.2).awareness
+    stimulus = best_stimulus(aged.stimuli)
+    assert stimulus is not None
+    assert stimulus.age == pytest.approx(0.2)
+    assert (stimulus.x, stimulus.y) == (1.0, 2.0)
+
+
+def test_no_stimulus_survives_longer_than_its_lifetime() -> None:
+    config = AwarenessConfig()
+    heard = step_perception(
+        PerceptionState(), SightResult(), Noise(1.0, 2.0, 1.0, "hit"), config, 0.1
+    )
+    gone = step_perception(heard, SightResult(), None, config, 10.0)
+    assert gone.stimuli == ()
+
+
+def test_only_three_stimuli_are_kept_and_a_repeat_replaces_its_kind() -> None:
+    config = AwarenessConfig()
+    state = PerceptionState()
+    for kind in ("footstep", "hit", "guard", "slam"):
+        state = step_perception(
+            state, SightResult(), Noise(0.0, 0.0, 1.0, kind, priority=_priority(kind)), config, 0.1
+        )
+    assert len(state.stimuli) == 3
+    kinds = [stimulus.kind for stimulus in state.stimuli]
+    assert "slam" in kinds
+    assert len(kinds) == len(set(kinds))
+
+
+def _priority(kind: str) -> int:
+    return {"footstep": 0, "hit": 2, "guard": 2, "slam": 3}[kind]
 
 
 def test_peripheral_sight_adds_less_certainty_than_full_sight() -> None:
@@ -77,7 +111,9 @@ def test_sustained_sight_reaches_alert_and_silence_returns_to_unaware() -> None:
     config = AwarenessConfig()
     state = PerceptionState()
     for _ in range(60):
-        state = step_perception(state, SightResult(True, 1.0, 5.0, 5.0, 5.0), None, config, 1 / 60)
+        state = step_perception(
+            state, SightResult(True, 1.0, 5.0, 5.0, 5.0, confirm=True), None, config, 1 / 60
+        )
     assert state.phase is Phase.ALERT
     for _ in range(300):
         state = step_perception(state, SightResult(), None, config, 1 / 60)
@@ -128,6 +164,20 @@ def test_an_alert_leaves_a_caution_floor_that_decays_in_steps() -> None:
     )
     assert released.caution_timer == 0.0
     assert released.awareness == pytest.approx(0.5)
+
+
+def test_a_glimpse_raises_suspicion_but_never_the_alarm() -> None:
+    config = AwarenessConfig()
+    state = PerceptionState()
+    for _ in range(120):
+        state = step_perception(
+            state,
+            SightResult(True, 0.4, 5.0, 5.0, 5.0, zone=0.4, confirm=False),
+            None,
+            config,
+            1 / 60,
+        )
+    assert state.phase is Phase.SUSPICIOUS
 
 
 def test_a_frozen_tick_returns_the_same_state_object() -> None:

@@ -6,10 +6,11 @@ from unittest.mock import Mock
 import pygame
 
 from src.simulation.perception.awareness import Phase
-from src.simulation.perception.model import PerceptionState
+from src.simulation.perception.model import PerceptionState, Stimulus
 from src.simulation.settings import Turn
 from src.simulation.states.enemy_states import (
     EnemyChaseState,
+    EnemyHurtState,
     EnemyPatrolState,
     EnemySearchState,
     EnemyState,
@@ -77,7 +78,7 @@ def test_patrol_chases_on_full_certainty() -> None:
 
 def test_suspicious_turns_toward_the_heard_position() -> None:
     entity = _stub(phase=Phase.SUSPICIOUS)
-    entity.perception.heard_x = 300.0
+    entity.perception.stimuli = (Stimulus("noise", 300.0, 0.0),)
     state = EnemySuspiciousState(entity)
     state.enter()
     state.update(1 / 60)
@@ -143,6 +144,27 @@ def test_a_third_searcher_stays_on_patrol_and_the_second_takes_the_next_point() 
     capped.enter()
     assert capped.stalled is True
     assert capped.update(1 / 60) == EnemyState.PATROL
+
+
+def test_search_heads_the_way_the_target_went() -> None:
+    entity = _stub(last_known_x=100.0, search=5.0)
+    entity.hitbox.centerx = 100.0
+    entity.perception.last_known_dir = -1.0
+    state = EnemySearchState(entity)
+    state.enter()
+    state.update(1 / 60)  # reaches the remembered spot, advances to the next point
+    state.update(1 / 60)
+    assert entity.move_axis == -1.0
+
+
+def test_a_blow_puts_the_enemy_on_alert_toward_the_attacker() -> None:
+    entity = _stub()
+    entity.velocity = pygame.math.Vector2(200.0, 0.0)  # pushed right: blow came from the left
+    state = EnemyHurtState(entity)
+    state.enter()
+    assert entity.perception.phase is Phase.ALERT
+    assert entity.perception.awareness == 1.0
+    assert entity.perception.last_known_x < entity.hitbox.centerx
 
 
 def test_search_gives_up_without_a_memory_or_after_its_timer() -> None:

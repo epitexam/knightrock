@@ -1115,6 +1115,12 @@ class Perception:
     #: drawn from the entity's random stream.
     SEARCH_OFFSETS_PX = (0.0, 48.0, -48.0)
     SUSPICION_DURATION_S = 1.5
+    #: How long a heard or glimpsed stimulus stays worth reacting to.
+    STIMULUS_LIFETIME_S = 3.0
+    #: An alerted guard passes a capped suspicion to allies within this radius:
+    #: enough to make them look, never enough to make them omniscient.
+    TEAM_ALERT_RADIUS_PX = 400.0
+    TEAM_ALERT_FLOOR = 0.55
     #: Distance a fighter covers between two footstep noises. Short enough that
     #: a runner is audible within a guard's hearing reach, long enough that a
     #: standing crowd does not flood the queue.

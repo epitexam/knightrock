@@ -9,7 +9,7 @@ the system, which is what makes the awareness rules testable with a fake world.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase, step
 from src.simulation.settings import Perception as PerceptionSettings
@@ -40,6 +40,52 @@ class NoiseSink(Protocol):
         """Record one sound for the next perception step."""
 
 
+class Stimulus(NamedTuple):
+    """One perceived thing, as plain values.
+
+    A NamedTuple and not a dataclass on purpose: the rollback walker reduces
+    tuples of primitives to comparable values, so a stimulus survives a rewind
+    and shows up in the dedup token without an adapter.
+    """
+
+    kind: str
+    x: float
+    y: float
+    priority: int = 0
+    strength: float = 0.0
+    age: float = 0.0
+
+
+def best_stimulus(
+    stimuli: tuple[Stimulus, ...], kinds: tuple[str, ...] | None = None
+) -> Stimulus | None:
+    """The most pressing stimulus, optionally only of some kinds.
+
+    Priority first, then the freshest -- the same order the noise queue uses.
+    """
+    best: Stimulus | None = None
+    for stimulus in stimuli:
+        if kinds is not None and stimulus.kind not in kinds:
+            continue
+        if best is None or (stimulus.priority, -stimulus.age) > (best.priority, -best.age):
+            best = stimulus
+    return best
+
+
+def remember_stimulus(
+    stimuli: tuple[Stimulus, ...], stimulus: Stimulus, limit: int = 3
+) -> tuple[Stimulus, ...]:
+    """Add a stimulus, replacing an older one of the same kind, keep the top few.
+
+    One per kind: a second footstep updates the first rather than pushing a
+    gunshot out of the list.
+    """
+    kept = [old for old in stimuli if old.kind != stimulus.kind]
+    kept.append(stimulus)
+    kept.sort(key=lambda old: (-old.priority, old.age))
+    return tuple(kept[:limit])
+
+
 @dataclass(frozen=True)
 class SightResult:
     """What one sight test found, with strength in [0, 1].
@@ -57,6 +103,11 @@ class SightResult:
     zone: float = 0.0
     blocked: bool = False
     blocker: tuple[float, float] | None = None
+    #: Which way the target was, for a search that heads the same way.
+    direction: float = 0.0
+    #: Whether this was a clear look, not a peripheral or partial glimpse:
+    #: only a confirmed look may raise certainty to ALERT.
+    confirm: bool = False
 
 
 @dataclass
@@ -70,11 +121,10 @@ class PerceptionState:
     last_known_y: float = 0.0
     has_last_known: bool = False
     since_seen: float = -1.0
-    heard_x: float = 0.0
-    heard_y: float = 0.0
-    heard_kind: str = ""
-    heard_loudness: float = 0.0
-    since_heard: float = -1.0
+    #: Which way the target went when last seen: -1 left, +1 right, 0 unknown.
+    last_known_dir: float = 0.0
+    #: What was heard or glimpsed, most pressing first, at most three.
+    stimuli: tuple[Stimulus, ...] = ()
     #: Seconds left in which certainty is held above the caution floor.
     caution_timer: float = 0.0
     #: How much the memory of the last known position is still trusted, from
@@ -98,6 +148,7 @@ def _sight_step(
         result.has_last_known = True
         result.memory_confidence = 1.0
         result.since_seen = 0.0
+        result.last_known_dir = sight.direction
         return result, sight.strength
 
     aged = state.since_seen + delta_time if state.since_seen >= 0.0 else delta_time
@@ -143,19 +194,29 @@ def step_perception(
         return state
     result, strength = _sight_step(state, sight, memory_duration_s, lose_grace_s, delta_time)
 
+    aged = tuple(stimulus._replace(age=stimulus.age + delta_time) for stimulus in state.stimuli)
+    stimuli = tuple(
+        stimulus for stimulus in aged if stimulus.age <= PerceptionSettings.STIMULUS_LIFETIME_S
+    )
     if noise is not None:
-        result.heard_x = noise.x
-        result.heard_y = noise.y
-        result.heard_kind = noise.kind
-        result.heard_loudness = noise.loudness
-        result.since_heard = 0.0
+        heard = Stimulus(
+            noise.kind,
+            noise.x,
+            noise.y,
+            noise.priority,
+            min(1.0, noise.loudness),
+        )
+        stimuli = remember_stimulus(stimuli, heard)
         strength = max(
             strength, min(1.0, noise.loudness * PerceptionSettings.NOISE_AWARENESS_SCALE)
         )
-    elif state.since_heard >= 0.0:
-        result.since_heard = state.since_heard + delta_time
+    result.stimuli = stimuli
 
     awareness = step(state.awareness, strength, config, delta_time)
+    # A glimpse -- peripheral, partial or merely heard -- can grow suspicion but
+    # never confirms a target. Without this cap, a footstep was as good as a look.
+    if not sight.confirm and state.awareness < config.alert_at:
+        awareness = min(awareness, config.alert_at - 1e-6)
     # Being at the peak (now or on the way down from it) re-arms the floor, so
     # the guard stays wary for a full window after the last alert instead of
     # forgetting the instant the gauge starts to fall.

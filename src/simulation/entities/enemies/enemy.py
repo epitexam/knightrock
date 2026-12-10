@@ -16,7 +16,7 @@ from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.belief_map import BeliefMap
-from src.simulation.perception.model import PerceptionState
+from src.simulation.perception.model import PerceptionState, Stimulus
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import AI, Locomotion
@@ -55,6 +55,21 @@ _FREE_STATES = (
     EnemyState.LEDGE,
     EnemyState.AMBUSH,
 )
+
+
+def _restore_stimuli(raw: object) -> tuple[Stimulus, ...]:
+    """Rebuild the stimulus tuple from its snapshot, dropping any wrong shape.
+
+    A snapshot may come from an older save or a corrupted file; a stimulus
+    that does not have the six plain fields is skipped rather than trusted.
+    """
+    if not isinstance(raw, tuple):
+        return ()
+    restored: list[Stimulus] = []
+    for entry in raw:
+        if isinstance(entry, tuple) and len(entry) == 6:
+            restored.append(Stimulus(*entry))
+    return tuple(restored)
 
 
 class PlayerReference(Protocol):
@@ -527,11 +542,8 @@ class Enemy(Entity):
             "perception_last_known_y": self.perception.last_known_y,
             "perception_has_last_known": self.perception.has_last_known,
             "perception_since_seen": self.perception.since_seen,
-            "perception_heard_x": self.perception.heard_x,
-            "perception_heard_y": self.perception.heard_y,
-            "perception_heard_kind": self.perception.heard_kind,
-            "perception_heard_loudness": self.perception.heard_loudness,
-            "perception_since_heard": self.perception.since_heard,
+            "perception_last_known_dir": self.perception.last_known_dir,
+            "perception_stimuli": self.perception.stimuli,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
         }
@@ -556,11 +568,8 @@ class Enemy(Entity):
             last_known_y=float(extra.get("perception_last_known_y", 0.0)),
             has_last_known=bool(extra.get("perception_has_last_known", False)),
             since_seen=float(extra.get("perception_since_seen", -1.0)),
-            heard_x=float(extra.get("perception_heard_x", 0.0)),
-            heard_y=float(extra.get("perception_heard_y", 0.0)),
-            heard_kind=str(extra.get("perception_heard_kind", "")),
-            heard_loudness=float(extra.get("perception_heard_loudness", 0.0)),
-            since_heard=float(extra.get("perception_since_heard", -1.0)),
+            last_known_dir=float(extra.get("perception_last_known_dir", 0.0)),
+            stimuli=_restore_stimuli(extra.get("perception_stimuli", ())),
             caution_timer=float(extra.get("perception_caution_timer", 0.0)),
             memory_confidence=float(extra.get("perception_memory_confidence", 0.0)),
         )

@@ -20,7 +20,7 @@ from typing import Protocol, cast
 import pygame
 
 from src.shared.render_hints import RenderHints
-from src.simulation.perception.awareness import AwarenessConfig
+from src.simulation.perception.awareness import AwarenessConfig, Phase, phase
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import (
     BoxIndex,
@@ -35,6 +35,8 @@ from src.simulation.perception.model import (
     Noise,
     PerceptionState,
     SightResult,
+    Stimulus,
+    remember_stimulus,
     step_perception,
 )
 from src.simulation.perception.sound_path import path_length
@@ -147,7 +149,8 @@ class PerceptionSystem:
             return
         noises = self._noise_queue.drain()
         budget = self.config.max_raycasts_per_tick
-        for perceiver in perceivers:
+        watchers = list(perceivers)
+        for perceiver in watchers:
             sight, used = self._sight(perceiver, target, spatial_hash, obstacles, budget)
             budget -= used
             if sight.visible:
@@ -167,6 +170,55 @@ class PerceptionSystem:
             )
         if self.config.belief_enabled:
             self.belief_map.advance(delta_time)
+        self._share_alerts(watchers)
+
+    def _share_alerts(self, watchers: list[Perceiver]) -> None:
+        """An alerted guard raises its neighbours' suspicion, never their sight.
+
+        One pass reads who is alerted, a second writes, so the result does not
+        depend on the order the roster happens to be in. The ally gets a capped
+        awareness and a team stimulus at the remembered position: it turns and
+        looks, but it has not seen the player.
+        """
+        alerted = [
+            watcher
+            for watcher in watchers
+            if watcher.perception.phase is Phase.ALERT and watcher.perception.visible
+        ]
+        if not alerted:
+            return
+        radius = PerceptionSettings.TEAM_ALERT_RADIUS_PX
+        for watcher in watchers:
+            if watcher.perception.phase is Phase.ALERT:
+                continue
+            source = next(
+                (
+                    other
+                    for other in alerted
+                    if other is not watcher
+                    and math.hypot(
+                        other.hitbox.centerx - watcher.hitbox.centerx,
+                        other.hitbox.centery - watcher.hitbox.centery,
+                    )
+                    <= radius
+                ),
+                None,
+            )
+            if source is None:
+                continue
+            perception = watcher.perception
+            perception.awareness = max(perception.awareness, PerceptionSettings.TEAM_ALERT_FLOOR)
+            perception.phase = phase(perception.awareness, self.config.awareness, perception.phase)
+            perception.stimuli = remember_stimulus(
+                perception.stimuli,
+                Stimulus(
+                    "team",
+                    source.perception.last_known_x,
+                    source.perception.last_known_y,
+                    1,
+                    PerceptionSettings.TEAM_ALERT_FLOOR,
+                ),
+            )
 
     def _update_belief(
         self,
@@ -284,7 +336,7 @@ class PerceptionSystem:
             else:
                 blocked = True
                 blocker = hit if blocker is None else hit
-        best = self._best_seen(seen, len(points), reach)
+        best = self._best_seen(seen, len(points), reach, eye)
         if best.visible:
             return best, used
         if blocked:
@@ -307,8 +359,13 @@ class PerceptionSystem:
         seen: list[tuple[float, float, float, float]],
         total_points: int,
         reach: float,
+        eye: tuple[float, float],
     ) -> SightResult:
-        """Strongest visible point, weighted by the share of the body exposed."""
+        """Strongest visible point, weighted by the share of the body exposed.
+
+        Only a point in the focused zone counts as confirmation; a peripheral
+        or partly covered glimpse raises suspicion but cannot raise the alarm.
+        """
         fraction = len(seen) / total_points if total_points else 0.0
         exposure = 0.5 + 0.5 * fraction
         best = SightResult()
@@ -317,7 +374,16 @@ class PerceptionSystem:
                 zone * distance_falloff(distance, reach, self.config.edge_strength) * exposure
             )
             if strength > best.strength:
-                best = SightResult(True, strength, x, y, distance, zone)
+                best = SightResult(
+                    True,
+                    strength,
+                    x,
+                    y,
+                    distance,
+                    zone,
+                    direction=1.0 if x >= eye[0] else -1.0,
+                    confirm=zone >= 1.0,
+                )
         return best
 
     def _zone_strength(

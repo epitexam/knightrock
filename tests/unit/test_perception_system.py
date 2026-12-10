@@ -3,8 +3,8 @@
 import pygame
 
 from src.shared.render_hints import RenderHints
-from src.simulation.perception.awareness import AwarenessConfig
-from src.simulation.perception.model import Noise, PerceptionState
+from src.simulation.perception.awareness import AwarenessConfig, Phase
+from src.simulation.perception.model import Noise, PerceptionState, best_stimulus
 from src.simulation.perception.system import NoiseQueue, PerceptionConfig, PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 
@@ -120,7 +120,7 @@ def test_no_emitted_noise_is_heard_outside_the_hearing_range() -> None:
     system = PerceptionSystem(config())
     system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
     system.process(0.1, [perceiver], None)
-    assert perceiver.perception.since_heard == -1.0
+    assert best_stimulus(perceiver.perception.stimuli) is None
     assert perceiver.perception.awareness == 0.0
 
 
@@ -129,8 +129,9 @@ def test_a_heard_noise_lands_in_the_memory() -> None:
     system = PerceptionSystem(config())
     system.noise_queue.emit(Noise(150.0, 10.0, 1.0, "footstep"))
     system.process(0.1, [perceiver], None)
-    assert perceiver.perception.heard_kind == "footstep"
-    assert perceiver.perception.since_heard == 0.0
+    stimulus = best_stimulus(perceiver.perception.stimuli)
+    assert stimulus is not None and stimulus.kind == "footstep"
+    assert stimulus.age == 0.0
     assert perceiver.perception.awareness > 0.0
 
 
@@ -142,8 +143,9 @@ def test_a_wall_attenuates_a_sound_instead_of_silencing_it() -> None:
     system = PerceptionSystem(config(wall_attenuation=0.3, path_hearing=False))
     system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
     system.process(0.1, [near, far], None, spatial_hash=grid)
-    assert near.perception.heard_kind == "hit"
-    assert far.perception.since_heard == -1.0
+    near_stimulus = best_stimulus(near.perception.stimuli)
+    assert near_stimulus is not None and near_stimulus.kind == "hit"
+    assert best_stimulus(far.perception.stimuli) is None
 
 
 def test_a_sound_round_a_wall_is_heard_by_its_path_not_its_line() -> None:
@@ -153,7 +155,8 @@ def test_a_sound_round_a_wall_is_heard_by_its_path_not_its_line() -> None:
     system = PerceptionSystem(config(wall_attenuation=0.3, path_hearing=True))
     system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "hit"))
     system.process(0.1, [around], None, spatial_hash=grid)
-    assert around.perception.heard_kind == "hit"
+    around_stimulus = best_stimulus(around.perception.stimuli)
+    assert around_stimulus is not None and around_stimulus.kind == "hit"
 
 
 def test_a_loud_noise_travels_further_than_a_quiet_one() -> None:
@@ -162,8 +165,9 @@ def test_a_loud_noise_travels_further_than_a_quiet_one() -> None:
     system.noise_queue.emit(Noise(150.0, 10.0, 0.5, "step"))
     system.noise_queue.emit(Noise(150.0, 10.0, 2.0, "slam"))
     system.process(0.1, [perceiver], None)
-    assert perceiver.perception.heard_kind == "slam"
-    assert perceiver.perception.heard_loudness == 2.0
+    stimulus = best_stimulus(perceiver.perception.stimuli)
+    assert stimulus is not None and stimulus.kind == "slam"
+    assert stimulus.strength == 1.0
 
 
 def test_a_priority_noise_outranks_a_nearer_ordinary_one() -> None:
@@ -172,7 +176,8 @@ def test_a_priority_noise_outranks_a_nearer_ordinary_one() -> None:
     system.noise_queue.emit(Noise(60.0, 10.0, 1.0, "footstep", priority=0))
     system.noise_queue.emit(Noise(200.0, 10.0, 1.0, "gunshot", priority=3))
     system.process(0.1, [perceiver], None)
-    assert perceiver.perception.heard_kind == "gunshot"
+    stimulus = best_stimulus(perceiver.perception.stimuli)
+    assert stimulus is not None and stimulus.kind == "gunshot"
 
 
 def test_the_readout_records_distance_zone_and_blocker() -> None:
@@ -188,6 +193,22 @@ def test_the_readout_records_distance_zone_and_blocker() -> None:
     assert open_perceiver.render_hints.perception_blocked is False
     assert open_perceiver.render_hints.perception_zone == 1.0
     assert open_perceiver.render_hints.perception_distance > 0.0
+
+
+def test_an_alert_guard_raises_a_neighbours_suspicion_not_its_sight() -> None:
+    source = StubPerceiver(x=0.0)
+    source.perception = PerceptionState(
+        visible=True, phase=Phase.ALERT, awareness=1.0, last_known_x=90.0
+    )
+    ally = StubPerceiver(x=200.0)
+    far = StubPerceiver(x=2000.0)
+    PerceptionSystem(config())._share_alerts([source, ally, far])  # noqa: SLF001
+    assert ally.perception.phase is Phase.SUSPICIOUS
+    assert ally.perception.visible is False
+    team = best_stimulus(ally.perception.stimuli)
+    assert team is not None and team.kind == "team"
+    assert (team.x, team.y) == (90.0, 0.0)
+    assert far.perception.phase is Phase.UNAWARE
 
 
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:

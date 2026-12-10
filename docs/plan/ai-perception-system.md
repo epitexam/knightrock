@@ -19,6 +19,13 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Percepts enrichis (2026-12-10)** : liste bornée de 3 stimuli typés (kind,
+> position, priorité, force, âge) remplaçant le dernier bruit ; direction
+> mémorisée avec la LKP ; alerte d'équipe plafonnée (jamais `visible`) ; riposte
+> immédiate sur dégât ; un aperçu périphérique ou partiel ne peut plus confirmer
+> une cible (seuil ALERT réservé à la vue focus non occluse). Digests recapturés
+> avec preuve de cause unique (RESPAWN et RIDE inchangés).
+>
 > **Archétypes (2026-12-10)** : `role`, `preferred_range`, `aggression`,
 > `retreat_health` et `behavior_flags` dans `enemies.json` ; distance préférée
 > (kiter qui recule), plafonds d'attaque par rôle, états `AMBUSH` et `FLEE`, et

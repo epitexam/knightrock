@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.awareness import Phase
+from src.simulation.perception.model import best_stimulus
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
@@ -502,7 +503,12 @@ class EnemySuspiciousState(State["Enemy"]):
             return EnemyState.PATROL
         if not self.turned:
             perception = entity.perception
-            where = perception.last_known_x if perception.has_last_known else perception.heard_x
+            stimulus = best_stimulus(perception.stimuli)
+            where = (
+                perception.last_known_x
+                if perception.has_last_known
+                else (stimulus.x if stimulus is not None else entity.hitbox.centerx)
+            )
             entity.face_towards(where)
             self.turned = True
         self.timer -= delta_time
@@ -538,7 +544,10 @@ class EnemySearchState(State["Enemy"]):
         entity.speed = entity.patrol_speed
 
     def _target_x(self) -> float:
+        direction = self.entity.perception.last_known_dir
         offsets = PerceptionSettings.SEARCH_OFFSETS_PX
+        if direction < 0.0:
+            offsets = (offsets[0], -offsets[1], -offsets[2])
         return self.entity.perception.last_known_x + offsets[self.point_index % len(offsets)]
 
     def _belief_x(self) -> float | None:
@@ -704,6 +713,28 @@ class EnemyHurtState(HurtState["Enemy"]):
 
     def __init__(self, entity: Enemy):
         super().__init__(entity, exit_resolver=lambda: EnemyState.IDLE, tags=[])
+
+    def enter(self, previous: str | None = None, **kwargs: object) -> None:
+        """A blow is a stimulus: go straight to alert, toward where it came from.
+
+        The hurter is not passed down here, so the direction is read from the
+        push the reaction applied -- the enemy was thrown *away* from the blow,
+        so the attacker is on the other side. This is a heuristic, and it is
+        honest about being one: it aims a search, it does not reveal a position.
+        """
+        super().enter(previous, **kwargs)
+        perception = self.entity.perception
+        perception.awareness = 1.0
+        perception.phase = Phase.ALERT
+        perception.caution_timer = PerceptionSettings.CAUTION_DURATION_S
+        push = self.entity.velocity
+        if push.x != 0.0:
+            away = 1.0 if push.x > 0.0 else -1.0
+            perception.last_known_x = self.entity.hitbox.centerx - away * 120.0
+            perception.last_known_y = self.entity.hitbox.centery
+            perception.has_last_known = True
+            perception.memory_confidence = 1.0
+            perception.last_known_dir = -away
 
 
 class EnemyKnockbackState(KnockbackState["Enemy"]):
