@@ -219,7 +219,7 @@ class PerceptionLayer:
         reads that a guard is starting to notice them.
         """
         metrics = self.metrics_cache.current
-        font = self.renderer.world_title_font
+        font = self.renderer.world_mark_font
         for sprite in sprites:
             perception: PerceptionState | None = getattr(sprite, "perception", None)
             hitbox = getattr(sprite, "hitbox", None)
@@ -239,7 +239,27 @@ class PerceptionLayer:
             y = top - metrics.mark_gap - text.get_height()
             if y < 0:
                 continue
-            self.renderer.surface.blit(text, (x, y))
+            self._blit_outlined(glyph, font, color, (x, y))
+
+    def _blit_outlined(
+        self,
+        glyph: str,
+        font: pygame.font.Font,
+        color: Color,
+        position: tuple[float, float],
+    ) -> None:
+        """Blit a glyph with a dark rim, so it reads on sky as well as stone.
+
+        The rim is the same cached glyph in the outline colour, stamped around
+        the centre: cheap because ``render_text`` caches by (font, text, colour),
+        so a whole fight reuses a handful of surfaces.
+        """
+        outline = self.renderer.render_text(glyph, font, Colors.debug_shape_outline)
+        text = self.renderer.render_text(glyph, font, color)
+        x, y = position
+        for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+            self.renderer.surface.blit(outline, (x + ox, y + oy))
+        self.renderer.surface.blit(text, (x, y))
 
     def _last_known(
         self,

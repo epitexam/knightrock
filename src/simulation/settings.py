@@ -764,6 +764,8 @@ class Debug:
     #: draws, so a card stays compact next to a ~48 px tall sprite.
     WORLD_TITLE_FONT_SIZE = 8
     WORLD_LABEL_FONT_SIZE = 8
+    #: The ?/! intent marks: gameplay feedback, so larger than a debug card.
+    WORLD_MARK_FONT_SIZE = 16
 
     _override: bool | None = None
 

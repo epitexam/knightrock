@@ -82,7 +82,7 @@ def _band_above_bar(world_ui: WorldUI, enemy: SimpleNamespace) -> pygame.Rect:
         world_ui.surface, enemy, Camera(Framing(float(SIZE[0]), float(SIZE[1]))).apply(enemy.hitbox)
     )
     assert bar is not None
-    return pygame.Rect(bar.left, max(0, bar.top - 16), bar.width, 16)
+    return pygame.Rect(bar.left, max(0, bar.top - 48), bar.width, 48)
 
 
 def _band_is_lit(world_ui: WorldUI, band: pygame.Rect) -> bool:

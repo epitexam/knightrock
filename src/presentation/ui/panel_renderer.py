@@ -209,6 +209,11 @@ class PanelRenderer:
         self.world_label_font = menu_font(
             menu_font_size(Debug.WORLD_LABEL_FONT_SIZE, self._world_scale)
         )
+        # The intent marks are read at a glance during a fight, so they get
+        # their own, larger size rather than sharing a card's tiny label font.
+        self.world_mark_font = menu_font(
+            menu_font_size(Debug.WORLD_MARK_FONT_SIZE, self._world_scale)
+        )
 
     def set_surface(self, surface: pygame.Surface, density: float = 1.0) -> None:
         """Adopt a new render target, and re-derive the scales from it.
