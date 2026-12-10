@@ -13,7 +13,7 @@ of guards cannot turn one frame into a long chain of segment tests.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Protocol, cast
 
@@ -137,8 +137,14 @@ class PerceptionSystem:
         target: Target | None,
         spatial_hash: SpatialHash | None = None,
         obstacles: Iterable[object] = (),
+        on_screen: Callable[[float, float], bool] | None = None,
     ) -> None:
-        """Step every perceiver's perception. A frozen tick changes nothing."""
+        """Step every perceiver's perception. A frozen tick changes nothing.
+
+        ``on_screen`` answers whether a world point is inside the view; it is
+        optional because a headless tick has no view, and the rule it enables
+        only ever lowers what a guard hears.
+        """
         if delta_time <= 0.0:
             return
         noises = self._noise_queue.drain()
@@ -149,7 +155,7 @@ class PerceptionSystem:
             budget -= used
             if sight.visible:
                 self._update_belief(perceiver, sight, spatial_hash, obstacles, target)
-            noise, used = self._heard(perceiver, noises, spatial_hash, obstacles, budget)
+            noise, used = self._heard(perceiver, noises, spatial_hash, obstacles, budget, on_screen)
             budget -= used
             perceiver.perception = self._with_readout(
                 perceiver,
@@ -453,15 +459,19 @@ class PerceptionSystem:
         spatial_hash: SpatialHash | None,
         obstacles: Iterable[object],
         budget: int,
+        on_screen: Callable[[float, float], bool] | None = None,
     ) -> tuple[Noise | None, int]:
         if perceiver.hearing_range <= 0.0 or not noises:
             return None, 0
         ear = center(perceiver.hitbox)
+        off_screen = on_screen is not None and not on_screen(ear[0], ear[1])
         best: Noise | None = None
         best_distance = math.inf
         used = 0
         for noise in noises:
             reach = perceiver.hearing_range * max(0.0, noise.loudness)
+            if off_screen and noise.priority == 0:
+                reach *= AI.OFF_SCREEN_HEARING_FACTOR
             if reach <= 0.0:
                 continue
             distance = math.hypot(noise.x - ear[0], noise.y - ear[1])
@@ -578,6 +588,7 @@ class NullPerceptionSystem:
         target: Target | None,
         spatial_hash: SpatialHash | None = None,
         obstacles: Iterable[object] = (),
+        on_screen: Callable[[float, float], bool] | None = None,
     ) -> None:
         """No-op with the same shape as the real stage."""
 

@@ -253,6 +253,10 @@ class Entity:
         # ``vars()`` and a field that only exists on the class is invisible to
         # it until the first write.
         self.step_accum = 0.0
+        #: Where the last damaging blow came from, on the x axis. The target
+        #: knows this at the moment it is hit (``source_center_x``), and an
+        #: alerted enemy should look at it rather than guess from its push.
+        self.last_hit_from_x = 0.0
 
         self.image = pygame.Surface(size)
         self.image.fill(color)
@@ -1243,6 +1247,8 @@ class Entity:
 
         if actual_damage > 0:
             self.render_hints.flash_timer = HitFlash.DURATION
+            if source_center_x is not None:
+                self.last_hit_from_x = source_center_x
 
         if actual_damage > 0 and knockback is not None:
             self._apply_knockback(knockback, source_center_x)
@@ -1435,6 +1441,7 @@ class Entity:
             "stun_duration": self.stun_duration,
             "stun_decay_delay": self.stun_decay_delay,
             "step_accum": self.step_accum,
+            "last_hit_from_x": self.last_hit_from_x,
         }
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
@@ -1475,3 +1482,4 @@ class Entity:
         self.stun_duration = float(extra.get("stun_duration", 0.0))
         self.stun_decay_delay = float(extra.get("stun_decay_delay", 0.0))
         self.step_accum = float(extra.get("step_accum", 0.0))
+        self.last_hit_from_x = float(extra.get("last_hit_from_x", 0.0))

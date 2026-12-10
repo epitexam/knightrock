@@ -297,6 +297,7 @@ class Level:
             held_keys=held_keys,
             perception_system=self.perception_system,
             spatial_hash=self.spatial_hash,
+            view_size=surface.get_size(),
         )
 
         if self.events is not None:

@@ -1073,6 +1073,10 @@ class AI:
     #: Support types mend nearby allies instead of pressing the attack.
     SUPPORT_RADIUS_PX = 260.0
     SUPPORT_HEAL_PER_S = 6.0
+    #: A guard the player cannot see hears minor sounds (footsteps, landings) at
+    #: this fraction of its reach. Being detected by something off screen feels
+    #: unfair however correct the simulation is; major sounds are untouched.
+    OFF_SCREEN_HEARING_FACTOR = 0.5
 
 
 class Perception:

@@ -182,6 +182,7 @@ class GameplayLoop(CombatLoop):
         held_keys: Callable[[], Sequence[bool]] | None = None,
         perception_system: PerceptionSystem | NullPerceptionSystem | None = None,
         spatial_hash: SpatialHash | None = None,
+        view_size: tuple[int, int] | None = None,
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -204,6 +205,9 @@ class GameplayLoop(CombatLoop):
             perception_system if perception_system is not None else NullPerceptionSystem()
         )
         self.spatial_hash = spatial_hash
+        # The view the player sees, for the off-screen hearing rule. None in a
+        # headless tick, where the rule simply does not apply.
+        self.view_size = view_size
         # Tick-local origin for hit noises; refreshed in ``update`` before any
         # combat runs, so no hit is announced from a stale position.
         self._last_player_center: tuple[float, float] = (0.0, 0.0)
@@ -280,6 +284,7 @@ class GameplayLoop(CombatLoop):
                 player,
                 self.spatial_hash,
                 groups.collision_sprites,
+                self._on_screen(player),
             )
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
@@ -314,6 +319,24 @@ class GameplayLoop(CombatLoop):
             exit_reached=self.progression_system.exit_reached,
         )
         self.tick_system.process(level, rollback)
+
+    def _on_screen(self, player: Player) -> Callable[[float, float], bool] | None:
+        """A view test centred on the player, or None without a view size.
+
+        The camera follows the player, so the view is approximated as the
+        viewport around it. That is deliberately a rule about the camera and
+        not about the guard: it only lowers what an off-screen guard hears.
+        """
+        if self.view_size is None:
+            return None
+        half_width = self.view_size[0] / 2.0
+        half_height = self.view_size[1] / 2.0
+        center_x, center_y = player.hitbox.centerx, player.hitbox.centery
+
+        def visible(x: float, y: float) -> bool:
+            return abs(x - center_x) <= half_width and abs(y - center_y) <= half_height
+
+        return visible
 
     def _launch_shots(self, combatants: Iterable[Combatant]) -> None:
         """Put in flight every shot a phase threw this tick, from the hand forward."""

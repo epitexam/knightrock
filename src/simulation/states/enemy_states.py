@@ -550,12 +550,33 @@ class EnemySearchState(State["Enemy"]):
         self.stalled = self.point_index >= AI.MAX_SEARCHERS
         entity.speed = entity.patrol_speed
 
+    def _slot(self) -> int | None:
+        """This searcher's place among the squad, or None when it is alone.
+
+        A rank rather than a reservation: the roster and the ids are stable, so
+        two searchers compute different slots every tick without any shared
+        state to snapshot. It is not a full claim system -- a searcher that
+        leaves frees its slot for the next rank -- but it stops the whole squad
+        from converging on one point.
+        """
+        searchers = [
+            other
+            for other in self.entity.roster
+            if other.state_machine.current_state_name == EnemyState.SEARCH
+        ]
+        if len(searchers) <= 1:
+            return None
+        ordered = sorted(searchers, key=lambda other: other.id)
+        return next((index for index, other in enumerate(ordered) if other is self.entity), 0)
+
     def _target_x(self) -> float:
         direction = self.entity.perception.last_known_dir
         offsets = PerceptionSettings.SEARCH_OFFSETS_PX
         if direction < 0.0:
             offsets = (offsets[0], -offsets[1], -offsets[2])
-        return self.entity.perception.last_known_x + offsets[self.point_index % len(offsets)]
+        slot = self._slot()
+        index = self.point_index if slot is None else slot
+        return self.entity.perception.last_known_x + offsets[index % len(offsets)]
 
     def _belief_x(self) -> float | None:
         """Where the team's shared belief puts the player, if it has a guess.
@@ -742,14 +763,24 @@ class EnemyHurtState(HurtState["Enemy"]):
         perception.awareness = 1.0
         perception.phase = Phase.ALERT
         perception.caution_timer = PerceptionSettings.CAUTION_DURATION_S
-        push = self.entity.velocity
-        if push.x != 0.0:
+        source_x = self.entity.last_hit_from_x
+        if source_x != 0.0:
+            # Exact: the target was told where the blow came from when it was
+            # applied, so the search heads at the attacker, not at a guess.
+            perception.last_known_x = source_x
+            perception.last_known_dir = 1.0 if source_x >= self.entity.hitbox.centerx else -1.0
+        else:
+            # Fallback for damage without a source: the push went away from the
+            # blow, so the attacker is on the other side.
+            push = self.entity.velocity
+            if push.x == 0.0:
+                return
             away = 1.0 if push.x > 0.0 else -1.0
             perception.last_known_x = self.entity.hitbox.centerx - away * 120.0
-            perception.last_known_y = self.entity.hitbox.centery
-            perception.has_last_known = True
-            perception.memory_confidence = 1.0
             perception.last_known_dir = -away
+        perception.last_known_y = self.entity.hitbox.centery
+        perception.has_last_known = True
+        perception.memory_confidence = 1.0
 
 
 class EnemyKnockbackState(KnockbackState["Enemy"]):

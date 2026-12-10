@@ -27,6 +27,7 @@ def _stub(
     search: float = 1.0,
 ) -> SimpleNamespace:
     return SimpleNamespace(
+        id="enemy",
         hitbox=pygame.FRect(100.0, 150.0, 40.0, 48.0),
         perception=PerceptionState(
             visible=visible,
@@ -57,6 +58,7 @@ def _stub(
         behavior_flags=frozenset(),
         health=10.0,
         max_health=10.0,
+        last_hit_from_x=0.0,
         face_towards=Mock(),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
@@ -131,8 +133,11 @@ def test_search_sweeps_the_next_point_once_it_reaches_the_first() -> None:
     assert state.point_index == 1
 
 
-def _searcher() -> SimpleNamespace:
-    return SimpleNamespace(state_machine=SimpleNamespace(current_state_name=EnemyState.SEARCH))
+def _searcher(name: str = "searcher") -> SimpleNamespace:
+    return SimpleNamespace(
+        id=name,
+        state_machine=SimpleNamespace(current_state_name=EnemyState.SEARCH),
+    )
 
 
 def test_a_third_searcher_stays_on_patrol_and_the_second_takes_the_next_point() -> None:
@@ -162,14 +167,44 @@ def test_search_heads_the_way_the_target_went() -> None:
     assert entity.move_axis == -1.0
 
 
-def test_a_blow_puts_the_enemy_on_alert_toward_the_attacker() -> None:
+def test_a_blow_puts_the_enemy_on_alert_at_the_attackers_position() -> None:
     entity = _stub()
-    entity.velocity = pygame.math.Vector2(200.0, 0.0)  # pushed right: blow came from the left
+    entity.last_hit_from_x = 260.0  # the attacker was on the right
     state = EnemyHurtState(entity)
     state.enter()
     assert entity.perception.phase is Phase.ALERT
     assert entity.perception.awareness == 1.0
+    assert entity.perception.last_known_x == 260.0
+    assert entity.perception.last_known_dir == 1.0
+
+
+def test_a_blow_without_a_source_falls_back_to_the_push_direction() -> None:
+    entity = _stub()
+    entity.velocity = pygame.math.Vector2(200.0, 0.0)  # pushed right: blow came from the left
+    state = EnemyHurtState(entity)
+    state.enter()
     assert entity.perception.last_known_x < entity.hitbox.centerx
+    assert entity.perception.last_known_dir == -1.0
+
+
+def test_two_searchers_hold_different_points_of_the_sweep() -> None:
+    first = _stub(last_known_x=100.0, search=5.0)
+    second = _stub(last_known_x=100.0, search=5.0)
+    first.id = "a"
+    second.id = "b"
+    first.state_machine.current_state_name = EnemyState.SEARCH
+    second.state_machine.current_state_name = EnemyState.SEARCH
+    first.roster = (first, second)
+    second.roster = (first, second)
+
+    first_state = EnemySearchState(first)
+    second_state = EnemySearchState(second)
+    first_state.enter()
+    second_state.enter()
+
+    assert first_state._slot() == 0  # noqa: SLF001
+    assert second_state._slot() == 1  # noqa: SLF001
+    assert first_state._target_x() != second_state._target_x()  # noqa: SLF001
 
 
 def test_search_gives_up_without_a_memory_or_after_its_timer() -> None:

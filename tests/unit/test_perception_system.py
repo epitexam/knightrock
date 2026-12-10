@@ -244,6 +244,31 @@ def test_sight_casts_at_most_three_rays_per_guard() -> None:
     assert 0 < system.rays <= 3 * len(guards)
 
 
+def test_an_off_screen_guard_hears_minor_sounds_at_half_reach() -> None:
+    guard = StubPerceiver(x=800.0, hearing=100.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(880.0, 10.0, 1.0, "footstep", priority=0))
+    system.process(0.1, [guard], None, on_screen=lambda x, y: x < 500.0)
+    assert best_stimulus(guard.perception.stimuli) is None
+
+
+def test_an_off_screen_guard_still_hears_a_major_sound() -> None:
+    guard = StubPerceiver(x=800.0, hearing=100.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(880.0, 10.0, 1.0, "attack", priority=2))
+    system.process(0.1, [guard], None, on_screen=lambda x, y: x < 500.0)
+    stimulus = best_stimulus(guard.perception.stimuli)
+    assert stimulus is not None and stimulus.kind == "attack"
+
+
+def test_without_a_view_the_off_screen_rule_does_not_apply() -> None:
+    guard = StubPerceiver(x=800.0, hearing=100.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(880.0, 10.0, 1.0, "footstep", priority=0))
+    system.process(0.1, [guard], None)
+    assert best_stimulus(guard.perception.stimuli) is not None
+
+
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue = NoiseQueue()
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))
