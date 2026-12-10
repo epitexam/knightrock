@@ -80,6 +80,7 @@ class PlayerReference(Protocol):
     """
 
     hitbox: pygame.FRect
+    facing_right: bool
 
 
 class Enemy(Entity):

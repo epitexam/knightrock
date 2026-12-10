@@ -1139,6 +1139,9 @@ class Perception:
     #: distance by construction, which makes far peripheral targets feel seen
     #: too easily; this gives the "sweet spot" that widens then narrows.
     FAR_CONE_RATIO = 0.6
+    #: Where the cone is widest, as a fraction of the sight range: inside it the
+    #: vision is an ordinary cone, past it the shape narrows like a coffin.
+    CONE_PEAK_RATIO = 0.5
     #: Upper bound on occlusion rays in one tick; past it, sight is unclipped.
     MAX_RAYCASTS_PER_TICK = 64
     #: Cell edge of the coarse grid a sound floods to find its way round walls.

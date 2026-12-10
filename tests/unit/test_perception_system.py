@@ -80,11 +80,12 @@ def test_a_target_outside_the_cone_is_not_seen_at_all() -> None:
 
 
 def test_a_target_between_the_focus_and_the_edge_is_only_peripherally_seen() -> None:
-    # Eye at (10, 10); this target sits at ~20 degrees, outside the 15-degree
-    # focus cone but inside the 30-degree opening.
-    perceiver = StubPerceiver(fov=60.0)
+    # A 180-degree opening keeps the plain cone (the coffin does not narrow a
+    # sense that wide), so this target sits clearly outside the 45-degree focus
+    # cone while staying inside the 90-degree edge.
+    perceiver = StubPerceiver(fov=180.0)
     system = PerceptionSystem(config(peripheral_strength=0.25))
-    system.process(0.1, [perceiver], StubTarget(200.0, 70.0))
+    system.process(0.1, [perceiver], StubTarget(90.0, 167.0))
     assert perceiver.perception.visible is True
     assert 0.0 < perceiver.perception.awareness < 0.2
 

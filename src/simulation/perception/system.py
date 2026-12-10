@@ -24,6 +24,7 @@ from src.simulation.perception.awareness import AwarenessConfig, Phase, phase
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import (
     BoxIndex,
+    coffin_half_angle,
     distance_falloff,
     eye_point,
     in_cone,
@@ -404,7 +405,13 @@ class PerceptionSystem:
         extends, which would make a far-off target in the corner of the eye as
         visible as one straight ahead at arm's length.
         """
-        effective = half_angle * self._cone_shrink(distance, reach)
+        effective = coffin_half_angle(
+            distance,
+            reach,
+            half_angle,
+            PerceptionSettings.CONE_PEAK_RATIO,
+            PerceptionSettings.FAR_CONE_RATIO,
+        )
         if in_cone(
             eye,
             facing,
@@ -417,13 +424,6 @@ class PerceptionSystem:
         if in_cone(eye, facing, point, reach, effective, perceiver.vision_close_radius):
             return self.config.peripheral_strength
         return 0.0
-
-    def _cone_shrink(self, distance: float, reach: float) -> float:
-        """1 near the eye, ``far_cone_ratio`` at the sight limit."""
-        if reach <= 0.0:
-            return 1.0
-        ratio = min(1.0, max(0.0, distance / reach))
-        return 1.0 + (PerceptionSettings.FAR_CONE_RATIO - 1.0) * ratio
 
     def _clear(
         self,

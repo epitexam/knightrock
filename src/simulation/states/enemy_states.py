@@ -644,11 +644,18 @@ class EnemyAmbushState(State["Enemy"]):
         if _suspecting(entity):
             return EnemyState.SUSPICIOUS
         player = entity.player
-        if (
-            player is not None
-            and abs(player.hitbox.centerx - entity.hitbox.centerx) <= AI.AMBUSH_RANGE_PX
-        ):
-            return EnemyState.CHASE
+        if player is not None:
+            offset = player.hitbox.centerx - entity.hitbox.centerx
+            # Facing away is the best moment to strike, and the one a waiting
+            # enemy can read without a full concealment system: a player looking
+            # the other way is a player not looking here.
+            facing_away = (player.facing_right and offset > 0.0) or (
+                not player.facing_right and offset < 0.0
+            )
+            if abs(offset) <= AI.AMBUSH_RANGE_PX and (
+                facing_away or abs(offset) <= AI.AMBUSH_RANGE_PX * 0.5
+            ):
+                return EnemyState.CHASE
         self.timer -= delta_time
         if self.timer <= 0.0:
             return EnemyState.PATROL

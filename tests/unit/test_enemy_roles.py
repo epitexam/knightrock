@@ -20,6 +20,7 @@ def _player(x: float) -> SimpleNamespace:
     """The fields a fighter really exposes, not just the one a test happens to read."""
     return SimpleNamespace(
         hitbox=pygame.FRect(x, 150.0, 40.0, 48.0),
+        facing_right=True,
         faction="player",
         is_dead=False,
         health=10.0,
@@ -131,6 +132,27 @@ def test_ambush_commits_when_the_player_comes_close() -> None:
     state = EnemyAmbushState(entity)
     state.enter()
     assert state.update(1 / 60) == EnemyState.CHASE
+
+
+def test_ambush_strikes_a_player_who_turns_away_from_a_distance() -> None:
+    entity = _stub(player_x=300.0, behavior_flags=frozenset({"ambush"}))
+    entity.player.facing_right = True  # player on the right, looking right: away
+    state = EnemyAmbushState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.CHASE
+
+
+def test_ambush_waits_while_a_watched_player_stands_far() -> None:
+    entity = _stub(
+        player_x=300.0,
+        behavior_flags=frozenset({"ambush"}),
+        phase=Phase.UNAWARE,
+        visible=False,
+    )
+    entity.player.facing_right = False  # looking back at the enemy
+    state = EnemyAmbushState(entity)
+    state.enter()
+    assert state.update(1 / 60) is None
 
 
 def test_ambush_ignores_a_far_player_and_expires_to_patrol() -> None:

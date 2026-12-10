@@ -63,6 +63,21 @@ def test_the_box_index_returns_only_the_walls_a_segment_crosses() -> None:
     assert index.near((0.0, 0.0), (200.0, 0.0)) == found
 
 
+def test_the_coffin_is_a_cone_near_then_narrows_far_away() -> None:
+    from src.simulation.perception.geometry import coffin_half_angle
+
+    half = math.radians(55)
+    assert coffin_half_angle(10.0, 300.0, half, 0.5, 0.6) == half
+    assert coffin_half_angle(150.0, 300.0, half, 0.5, 0.6) == half
+    far = coffin_half_angle(300.0, 300.0, half, 0.5, 0.6)
+    assert 0.0 < far < half
+    middle = coffin_half_angle(225.0, 300.0, half, 0.5, 0.6)
+    assert far < middle < half
+    # A very wide sense keeps its opening: its edge is not the problem.
+    wide = math.radians(100)
+    assert coffin_half_angle(300.0, 300.0, wide, 0.5, 0.6) == wide
+
+
 def test_the_eye_is_high_on_the_body_and_the_samples_are_head_and_torso() -> None:
     box = pygame.FRect(0.0, 0.0, 40.0, 100.0)
     assert eye_point(box) == (20.0, 20.0)

@@ -96,6 +96,32 @@ class BoxIndex:
         return list(found.values())
 
 
+def coffin_half_angle(
+    distance: float,
+    range_px: float,
+    half_angle: float,
+    peak_ratio: float,
+    far_ratio: float,
+) -> float:
+    """Half-angle of the vision shape at a distance: the "coffin".
+
+    A plain cone widens forever, so a far target in the corner of the eye is as
+    visible as a near one straight ahead. Here the lateral width grows like a
+    cone up to the sweet spot, then narrows -- wide where it matters, tight far
+    away. Very wide openings (a 360-degree sense) are left alone: their edge is
+    not where the problem is.
+    """
+    if range_px <= 0.0 or distance <= 0.0 or half_angle >= math.pi / 2.0:
+        return half_angle
+    peak_distance = range_px * peak_ratio
+    if distance <= peak_distance:
+        return half_angle
+    peak_lateral = peak_distance * math.tan(half_angle)
+    t = min(1.0, (distance - peak_distance) / (range_px - peak_distance))
+    lateral = peak_lateral * (1.0 - (1.0 - far_ratio) * t)
+    return math.atan2(lateral, distance)
+
+
 def distance_falloff(distance: float, range_px: float, edge_factor: float) -> float:
     """Attention left at ``distance``: 1 at the eye, ``edge_factor`` at the edge.
 
