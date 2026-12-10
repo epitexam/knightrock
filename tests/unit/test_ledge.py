@@ -245,6 +245,13 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         move_range=Mock(return_value=60.0),
         attack_slot_free=Mock(return_value=True),
         perception=PerceptionState(visible=True, phase=Phase.ALERT),
+        role="rusher",
+        preferred_range=None,
+        aggression=1.0,
+        retreat_health=0.0,
+        behavior_flags=frozenset(),
+        health=10.0,
+        max_health=10.0,
         is_at_ledge=Mock(return_value=at_ledge),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity

@@ -27,7 +27,9 @@ from src.simulation.data.errors import (
     read_json_object,
     read_number,
     read_optional_string,
+    read_string,
     read_string_mapping,
+    read_strings,
     reject_unknown,
     triple_of_ints,
 )
@@ -36,6 +38,7 @@ from src.simulation.data.errors import (
 )
 from src.simulation.entities.enemies.schema import EnemyConfig, EnemyMove
 from src.simulation.entities.hurtbox_zones import hurtbox_zones_to_dict, read_hurtbox_zones
+from src.simulation.settings import AI
 
 ENEMIES_FILENAME = "enemies.json"
 ENEMIES_VERSION = 1
@@ -88,6 +91,37 @@ def _read_nonnegative(raw: JsonValue, where: str) -> float:
     if value < 0.0:
         raise GameplayDataError(f"{where}: must not be negative, got {raw!r}")
     return value
+
+
+def _read_role(raw: JsonValue, where: str) -> str:
+    """A combat role from the one vocabulary in settings."""
+    role = read_string(raw, where)
+    if role not in AI.ROLES:
+        raise GameplayDataError(f"{where}: unknown role {role!r}; expected one of {AI.ROLES}")
+    return role
+
+
+def _read_preferred_range(raw: JsonValue, where: str) -> tuple[float, float] | None:
+    """The distance band a type holds, or None to simply close in."""
+    if raw is None:
+        return None
+    low, high = pair_of_floats(raw, where)
+    if low < 0.0 or high < low:
+        raise GameplayDataError(f"{where}: expected 0 <= min <= max, got {raw!r}")
+    return low, high
+
+
+def _read_behavior_flags(raw: JsonValue, where: str) -> frozenset[str]:
+    """The optional behaviours a type turns on, each from the known set."""
+    if raw is None:
+        return frozenset()
+    flags = read_strings(raw, where)
+    unknown = sorted(set(flags) - set(AI.BEHAVIOR_FLAGS))
+    if unknown:
+        raise GameplayDataError(
+            f"{where}: unknown behaviors {unknown}; expected {AI.BEHAVIOR_FLAGS}"
+        )
+    return frozenset(flags)
 
 
 def _read_moves(
@@ -186,6 +220,17 @@ def read_enemy_config(
                 raw.get("search_duration", 3.0), f"{where}.search_duration"
             ),
             attack_range=read_number(raw.get("attack_range", 60.0), f"{where}.attack_range"),
+            role=_read_role(raw.get("role", "rusher"), f"{where}.role"),
+            preferred_range=_read_preferred_range(
+                raw.get("preferred_range"), f"{where}.preferred_range"
+            ),
+            aggression=_read_nonnegative(raw.get("aggression", 1.0), f"{where}.aggression"),
+            retreat_health=_read_nonnegative(
+                raw.get("retreat_health", 0.0), f"{where}.retreat_health"
+            ),
+            behavior_flags=_read_behavior_flags(
+                raw.get("behavior_flags"), f"{where}.behavior_flags"
+            ),
             patrol_interval=read_number(
                 raw.get("patrol_interval", 2.0), f"{where}.patrol_interval"
             ),
@@ -282,6 +327,15 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         ),
         "chase_speed": config.chase_speed,
         **({"patrol_speed": config.patrol_speed} if config.patrol_speed is not None else {}),
+        "role": config.role,
+        **(
+            {"preferred_range": list(config.preferred_range)}
+            if config.preferred_range is not None
+            else {}
+        ),
+        "aggression": config.aggression,
+        "retreat_health": config.retreat_health,
+        "behavior_flags": sorted(config.behavior_flags),
         "vision_range": config.vision_range,
         "vision_fov_deg": config.vision_fov_deg,
         "vision_close_radius": config.vision_close_radius,

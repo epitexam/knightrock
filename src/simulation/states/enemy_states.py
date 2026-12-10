@@ -31,6 +31,8 @@ class EnemyState(StrEnum):
     TURN = StateName.TURN.value
     SUSPICIOUS = StateName.SUSPICIOUS.value
     SEARCH = StateName.SEARCH.value
+    AMBUSH = StateName.AMBUSH.value
+    FLEE = StateName.FLEE.value
     ATTACK = StateName.ATTACK.value
     CHARGE = StateName.CHARGE.value
     HURT = StateName.HURT.value
@@ -122,6 +124,8 @@ class EnemyIdleState(State["Enemy"]):
                 return EnemyState.SUSPICIOUS
             if _can_search(self.entity):
                 return EnemyState.SEARCH
+            if "ambush" in self.entity.behavior_flags:
+                return EnemyState.AMBUSH
             return EnemyState.PATROL
         return None
 
@@ -171,7 +175,12 @@ class EnemyPatrolState(State["Enemy"]):
 
 
 class EnemyChaseState(State["Enemy"]):
-    snapshot_fields = ("jump_cooldown_timer", "leap_glide_timer", "planned_move")
+    snapshot_fields = (
+        "jump_cooldown_timer",
+        "leap_glide_timer",
+        "planned_move",
+        "support_timer",
+    )
 
     """Chase state: the enemy moves towards the player."""
 
@@ -182,13 +191,16 @@ class EnemyChaseState(State["Enemy"]):
         # StateMachineSnapshot.state_attrs like every other state scalar.
         self.jump_cooldown_timer = 0.0
         self.leap_glide_timer = 0.0
+        self.support_timer = 0.0
         # The attack this chase closes in for, chosen on entry.
         self.planned_move = ""
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         """Enter the state, face the player, pick up chase speed and choose the attack."""
         self.entity.face_player()
-        self.entity.speed = self.entity.chase_speed
+        # Aggression scales the approach speed only: the attack data, and so
+        # the telegraph, is never a function of it.
+        self.entity.speed = self.entity.chase_speed * (0.6 + 0.4 * self.entity.aggression)
         self.leap_glide_timer = 0.0
         self.planned_move = self.entity.plan_move() or ""
 
@@ -200,6 +212,9 @@ class EnemyChaseState(State["Enemy"]):
         """
         if self.entity.player is None:
             return EnemyState.IDLE
+        if self._should_flee():
+            return EnemyState.FLEE
+        self._support_step(delta_time)
         reach = self.entity.move_range(self.planned_move or None)
         if self.entity.is_player_in_range(reach) and not self.entity.attack_slot_free():
             self.entity.move_axis = 0.0
@@ -207,20 +222,8 @@ class EnemyChaseState(State["Enemy"]):
             self.entity.apply_horizontal_movement(delta_time)
             return None
 
-        player_center = self.entity.player.hitbox.centerx
-        enemy_center = self.entity.hitbox.centerx
-        if abs(player_center - enemy_center) < AI.CHASE_STOP_DISTANCE_PX:
-            self.entity.move_axis = 0.0
-        else:
-            self.entity.move_axis = 1.0 if player_center > enemy_center else -1.0
-            # The player crossing to the other side of the enemy is a reversal
-            # exactly as a stick reversal is for the player, and it is asked
-            # before the facing is written below -- otherwise this line undoes
-            # it on the same tick, which is the bug the whole pivot exists to
-            # not have.
-            if request_turn(self.entity):
-                return None
-            self.entity.facing_right = self.entity.move_axis > 0
+        if not self._steer():
+            return None
 
         jumped = self._try_jump(delta_time)
         at_ledge = self.entity.is_at_ledge()
@@ -239,6 +242,68 @@ class EnemyChaseState(State["Enemy"]):
         if not self.entity.perception.visible:
             return EnemyState.SEARCH
         return None
+
+    def _steer(self) -> bool:
+        """Pick this tick's horizontal axis; False when a pivot took the tick.
+
+        A type with a preferred band gives ground inside it -- still facing the
+        player -- while a rusher always closes in. The pivot is asked before
+        the facing is written, so the same tick cannot undo it.
+        """
+        entity = self.entity
+        player = entity.player
+        if player is None:
+            return True
+        offset = player.hitbox.centerx - entity.hitbox.centerx
+        toward = 1.0 if offset > 0.0 else -1.0
+        band = entity.preferred_range
+        backing = (
+            band is not None and abs(offset) < band[0] and entity.role not in ("rusher", "swarm")
+        )
+        if abs(offset) < AI.CHASE_STOP_DISTANCE_PX:
+            entity.move_axis = 0.0
+            return True
+        if backing:
+            entity.move_axis = -toward
+            entity.facing_right = toward > 0.0
+            return True
+        entity.move_axis = toward
+        if request_turn(entity):
+            return False
+        entity.facing_right = entity.move_axis > 0
+        return True
+
+    def _should_flee(self) -> bool:
+        """Whether this type runs from a fight it is losing."""
+        entity = self.entity
+        return (
+            "flee" in entity.behavior_flags
+            and entity.retreat_health > 0.0
+            and entity.max_health > 0.0
+            and entity.health / entity.max_health < entity.retreat_health
+        )
+
+    def _support_step(self, delta_time: float) -> None:
+        """A support type mends nearby allies once a second instead of pressing.
+
+        The heal is the reason it becomes the priority target: killing it first
+        is the answer to a squad that keeps getting back up. It only ever
+        touches its own faction, never the player.
+        """
+        entity = self.entity
+        if entity.role != "support" or "support" not in entity.behavior_flags:
+            return
+        self.support_timer -= delta_time
+        if self.support_timer > 0.0:
+            return
+        self.support_timer = 1.0
+        for other in entity.roster:
+            if other is entity or other.is_dead or other.faction != entity.faction:
+                continue
+            if abs(other.hitbox.centerx - entity.hitbox.centerx) > AI.SUPPORT_RADIUS_PX:
+                continue
+            if other.health < other.max_health:
+                other.health = min(other.max_health, other.health + AI.SUPPORT_HEAL_PER_S)
 
     def _glide_step(self, delta_time: float) -> bool:
         """Ballistic leap flight: no air steering while the timer runs.
@@ -513,6 +578,75 @@ class EnemySearchState(State["Enemy"]):
             self.direction *= -1.0
             entity.move_axis = self.direction
         entity.facing_right = self.direction > 0.0
+        entity.apply_horizontal_movement(delta_time)
+        return None
+
+    def exit(self, next_state: str | None = None) -> None:
+        self.entity.move_axis = 0.0
+
+
+class EnemyAmbushState(State["Enemy"]):
+    """Lie in wait, then commit the moment the player is close enough.
+
+    No chase and no patrol while waiting: the point of an ambusher is that it is
+    where you did not look. It still gives up after a while so a level cannot
+    stall on one enemy that never got triggered.
+    """
+
+    snapshot_fields = ("timer",)
+
+    def enter(self, previous: str | None = None, **kwargs: object) -> None:
+        self.timer = AI.AMBUSH_DURATION_S
+        self.entity.move_axis = 0.0
+        self.entity.speed = self.entity.patrol_speed
+
+    def update(self, delta_time: float) -> str | None:
+        entity = self.entity
+        if _alerted(entity):
+            return EnemyState.CHASE
+        if _suspecting(entity):
+            return EnemyState.SUSPICIOUS
+        player = entity.player
+        if (
+            player is not None
+            and abs(player.hitbox.centerx - entity.hitbox.centerx) <= AI.AMBUSH_RANGE_PX
+        ):
+            return EnemyState.CHASE
+        self.timer -= delta_time
+        if self.timer <= 0.0:
+            return EnemyState.PATROL
+        return None
+
+
+class EnemyFleeState(State["Enemy"]):
+    """Run from the player for a short while once badly hurt, then re-engage."""
+
+    snapshot_fields = ("timer", "direction")
+
+    def enter(self, previous: str | None = None, **kwargs: object) -> None:
+        self.timer = AI.FLEE_DURATION_S
+        player = self.entity.player
+        self.direction = (
+            1.0 if player is None or player.hitbox.centerx > self.entity.hitbox.centerx else -1.0
+        )
+        self.entity.speed = self.entity.chase_speed
+
+    def update(self, delta_time: float) -> str | None:
+        entity = self.entity
+        self.timer -= delta_time
+        if self.timer <= 0.0:
+            return EnemyState.IDLE
+        player = entity.player
+        if player is not None:
+            self.direction = 1.0 if player.hitbox.centerx > entity.hitbox.centerx else -1.0
+            self.direction *= -1.0
+            entity.facing_right = self.direction > 0.0
+        # A cornered enemy stops at the edge: running into the void is not
+        # fleeing, and the player would just get the kill for free.
+        if entity.is_at_ledge():
+            entity.move_axis = 0.0
+            return None
+        entity.move_axis = self.direction
         entity.apply_horizontal_movement(delta_time)
         return None
 

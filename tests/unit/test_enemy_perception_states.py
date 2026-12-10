@@ -44,6 +44,13 @@ def _stub(
         search_duration=search,
         belief_map=None,
         roster=(),
+        role="rusher",
+        preferred_range=None,
+        aggression=1.0,
+        retreat_health=0.0,
+        behavior_flags=frozenset(),
+        health=10.0,
+        max_health=10.0,
         face_towards=Mock(),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
@@ -119,9 +126,7 @@ def test_search_sweeps_the_next_point_once_it_reaches_the_first() -> None:
 
 
 def _searcher() -> SimpleNamespace:
-    return SimpleNamespace(
-        state_machine=SimpleNamespace(current_state_name=EnemyState.SEARCH)
-    )
+    return SimpleNamespace(state_machine=SimpleNamespace(current_state_name=EnemyState.SEARCH))
 
 
 def test_a_third_searcher_stays_on_patrol_and_the_second_takes_the_next_point() -> None:

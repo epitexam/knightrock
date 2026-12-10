@@ -67,6 +67,10 @@
         }
       ],
       "chase_speed": 120.0,
+      "role": "rusher",
+      "aggression": 1.0,
+      "retreat_health": 0.0,
+      "behavior_flags": [],
       "vision_range": 360.0,
       "vision_fov_deg": 110.0,
       "vision_close_radius": 40.0,
@@ -126,6 +130,14 @@
         0.0
       ],
       "chase_speed": 80.0,
+      "role": "artillery",
+      "preferred_range": [
+        120.0,
+        200.0
+      ],
+      "aggression": 0.6,
+      "retreat_health": 0.0,
+      "behavior_flags": [],
       "vision_range": 200.0,
       "vision_fov_deg": 200.0,
       "vision_close_radius": 48.0,
@@ -211,6 +223,10 @@
         0.0
       ],
       "chase_speed": 0.0,
+      "role": "rusher",
+      "aggression": 1.0,
+      "retreat_health": 0.0,
+      "behavior_flags": [],
       "vision_range": 0.0,
       "vision_fov_deg": 0.0,
       "vision_close_radius": 0.0,
@@ -284,6 +300,16 @@
         }
       ],
       "chase_speed": 65.0,
+      "role": "tank",
+      "preferred_range": [
+        40.0,
+        70.0
+      ],
+      "aggression": 0.4,
+      "retreat_health": 0.0,
+      "behavior_flags": [
+        "ambush"
+      ],
       "vision_range": 320.0,
       "vision_fov_deg": 70.0,
       "vision_close_radius": 36.0,
@@ -390,6 +416,16 @@
         }
       ],
       "chase_speed": 165.0,
+      "role": "skirmisher",
+      "preferred_range": [
+        60.0,
+        120.0
+      ],
+      "aggression": 1.0,
+      "retreat_health": 0.25,
+      "behavior_flags": [
+        "flee"
+      ],
       "vision_range": 420.0,
       "vision_fov_deg": 140.0,
       "vision_close_radius": 44.0,

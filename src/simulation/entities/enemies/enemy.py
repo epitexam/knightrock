@@ -25,12 +25,14 @@ from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Guard as GuardSettings
 from src.simulation.states.enemy_states import (
+    EnemyAmbushState,
     EnemyAttackState,
     EnemyChargeState,
     EnemyChaseState,
     EnemyDizzyState,
     EnemyDoomedState,
     EnemyDownedState,
+    EnemyFleeState,
     EnemyHurtState,
     EnemyIdleState,
     EnemyKnockbackState,
@@ -51,6 +53,7 @@ _FREE_STATES = (
     EnemyState.CHASE,
     EnemyState.TURN,
     EnemyState.LEDGE,
+    EnemyState.AMBUSH,
 )
 
 
@@ -110,6 +113,11 @@ class Enemy(Entity):
     chase_speed: float
     patrol_speed: float
     vision_range: float
+    role: str
+    preferred_range: tuple[float, float] | None
+    aggression: float
+    retreat_health: float
+    behavior_flags: frozenset[str]
     perception: PerceptionState
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
@@ -205,6 +213,15 @@ class Enemy(Entity):
             else config.chase_speed * Locomotion.ENEMY_PATROL_SPEED_MULT
         )
         self.vision_range = config.vision_range
+        self.role = config.role
+        self.preferred_range = (
+            None
+            if config.preferred_range is None
+            else (float(config.preferred_range[0]), float(config.preferred_range[1]))
+        )
+        self.aggression = config.aggression
+        self.retreat_health = config.retreat_health
+        self.behavior_flags = config.behavior_flags
         self.perception = PerceptionState()
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
@@ -301,6 +318,8 @@ class Enemy(Entity):
         self.state_machine.add_state(EnemyState.PATROL, EnemyPatrolState(self))
         self.state_machine.add_state(EnemyState.SUSPICIOUS, EnemySuspiciousState(self))
         self.state_machine.add_state(EnemyState.SEARCH, EnemySearchState(self))
+        self.state_machine.add_state(EnemyState.AMBUSH, EnemyAmbushState(self))
+        self.state_machine.add_state(EnemyState.FLEE, EnemyFleeState(self))
         self.state_machine.add_state(EnemyState.CHASE, EnemyChaseState(self))
         self.state_machine.add_state(EnemyState.TURN, EnemyTurnState(self))
         self.state_machine.add_state(EnemyState.ATTACK, EnemyAttackState(self))
@@ -601,17 +620,24 @@ class Enemy(Entity):
         return self.attack_range
 
     def attack_slot_free(self) -> bool:
-        """Whether fewer than ``AI.MAX_ATTACKERS`` others are attacking the same player.
+        """Whether this enemy may strike now: room overall and for its role.
 
         Counted from the roster's states each time it is asked, so nothing is
-        held between ticks and a rollback has nothing to restore.
+        held between ticks and a rollback has nothing to restore. The global
+        cap keeps the fight fair; the per-role cap keeps a squad readable --
+        one tank or one artillery strikes at a time, rushers share.
         """
+        limit = AI.ROLE_ATTACK_LIMITS.get(self.role, AI.MAX_ATTACKERS)
         busy = 0
+        same_role = 0
         for other in self.roster:
             if other is self or not isinstance(other, Enemy) or other.player is not self.player:
                 continue
-            if other.state_machine.current_state_name in (EnemyState.ATTACK, EnemyState.CHARGE):
-                busy += 1
-                if busy >= AI.MAX_ATTACKERS:
-                    return False
+            if other.state_machine.current_state_name not in (EnemyState.ATTACK, EnemyState.CHARGE):
+                continue
+            busy += 1
+            if other.role == self.role:
+                same_role += 1
+            if busy >= AI.MAX_ATTACKERS or same_role >= limit:
+                return False
         return True

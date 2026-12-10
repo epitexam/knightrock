@@ -53,6 +53,18 @@ class EnemyConfig:
     #: Seconds spent searching the last known position before giving up.
     search_duration: float = 3.0
     attack_range: float = 60.0
+    #: Combat role, one of ``settings.AI.ROLES``: what the type does in a fight
+    #: and which attack slot it competes for.
+    role: str = "rusher"
+    #: Distance band [min, max] the type tries to hold. None means "close in".
+    #: A skirmisher or artillery backs off inside the band; a rusher ignores it.
+    preferred_range: Sequence[float] | None = None
+    #: 0..1: how hard it presses. Scales the chase speed, never the attack data.
+    aggression: float = 1.0
+    #: Fraction of max health under which it flees; 0 never flees.
+    retreat_health: float = 0.0
+    #: Optional behaviours the type turns on: "ambush", "flee", "support".
+    behavior_flags: frozenset[str] = frozenset()
     patrol_interval: float = 2.0
     idle_duration: float = 0.5
     has_ai: bool = True

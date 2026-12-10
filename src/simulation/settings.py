@@ -1049,6 +1049,30 @@ class AI:
     #: A search tests body points nearest this, in world px, before it trusts
     #: one sighting: farther away, one clear point is enough evidence.
     DETAIL_DISTANCE_PX = 260.0
+    #: The role vocabulary. An archetype is a stat block plus one of these,
+    #: never a separate brain.
+    ROLES = ("rusher", "skirmisher", "tank", "artillery", "swarm", "support")
+    #: Behaviours a type may turn on in its data.
+    BEHAVIOR_FLAGS = ("ambush", "flee", "support")
+    #: How many of each role may be attacking at once, on top of the global
+    #: ``MAX_ATTACKERS``. A tank or an artillery gets its turn alone; rushers
+    #: share. This is what makes a group read as a squad rather than a pile.
+    ROLE_ATTACK_LIMITS = {
+        "rusher": 2,
+        "skirmisher": 2,
+        "tank": 1,
+        "artillery": 1,
+        "swarm": 3,
+        "support": 1,
+    }
+    #: Ambush: lie in wait, then commit when the player comes this close.
+    AMBUSH_RANGE_PX = 220.0
+    AMBUSH_DURATION_S = 6.0
+    #: Flee: run away this long once badly hurt before facing the player again.
+    FLEE_DURATION_S = 2.5
+    #: Support types mend nearby allies instead of pressing the attack.
+    SUPPORT_RADIUS_PX = 260.0
+    SUPPORT_HEAL_PER_S = 6.0
 
 
 class Perception:

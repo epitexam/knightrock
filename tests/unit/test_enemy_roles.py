@@ -1,0 +1,198 @@
+"""Archetypes: preferred range, per-role attack caps, ambush, flee and support."""
+
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pygame
+
+from src.simulation.perception.awareness import Phase
+from src.simulation.perception.model import PerceptionState
+from src.simulation.settings import Turn
+from src.simulation.states.enemy_states import (
+    EnemyAmbushState,
+    EnemyChaseState,
+    EnemyFleeState,
+    EnemyState,
+)
+
+
+def _player(x: float) -> SimpleNamespace:
+    """The fields a fighter really exposes, not just the one a test happens to read."""
+    return SimpleNamespace(
+        hitbox=pygame.FRect(x, 150.0, 40.0, 48.0),
+        faction="player",
+        is_dead=False,
+        health=10.0,
+        max_health=10.0,
+    )
+
+
+def _stub(
+    *,
+    player_x: float = 300.0,
+    enemy_x: float = 100.0,
+    role: str = "rusher",
+    preferred_range: tuple[float, float] | None = None,
+    retreat_health: float = 0.0,
+    health: float = 10.0,
+    max_health: float = 10.0,
+    behavior_flags: frozenset[str] = frozenset(),
+    phase: Phase = Phase.ALERT,
+    visible: bool = True,
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        hitbox=pygame.FRect(enemy_x, 150.0, 40.0, 48.0),
+        player=_player(player_x),
+        perception=PerceptionState(visible=visible, phase=phase),
+        role=role,
+        preferred_range=preferred_range,
+        aggression=1.0,
+        chase_speed=120.0,
+        speed=120.0,
+        patrol_speed=60.0,
+        patrol_direction=1,
+        retreat_health=retreat_health,
+        health=health,
+        max_health=max_health,
+        behavior_flags=behavior_flags,
+        roster=(),
+        faction="enemy",
+        facing_right=True,
+        move_axis=0.0,
+        can_jump=False,
+        jump_height=0.0,
+        on_surface={"floor": True, "left": False, "right": False},
+        velocity=pygame.math.Vector2(),
+        is_at_ledge=Mock(return_value=False),
+        apply_horizontal_movement=Mock(),
+        face_player=Mock(),
+        face_towards=Mock(),
+        is_player_in_range=Mock(return_value=False),
+        plan_move=Mock(return_value="claw_swipe"),
+        move_range=Mock(return_value=60.0),
+        attack_slot_free=Mock(return_value=True),
+        turn_enabled=False,
+        turn_delay_s=Turn.DELAY_S,
+        turn_min_speed_px_s=Turn.MIN_SPEED_PX_S,
+        state_machine=SimpleNamespace(change_state=Mock(), current_state_name=EnemyState.IDLE),
+    )
+
+
+def _chase(entity: SimpleNamespace) -> EnemyChaseState:
+    state = EnemyChaseState(entity)
+    state.enter()
+    return state
+
+
+def test_a_kiter_backs_off_inside_its_band_while_still_watching() -> None:
+    entity = _stub(player_x=130.0, role="artillery", preferred_range=(100.0, 200.0))
+    _chase(entity).update(1 / 60)
+    assert entity.move_axis == -1.0
+    assert entity.facing_right is True
+
+
+def test_a_rusher_ignores_the_band_and_closes_in() -> None:
+    entity = _stub(player_x=130.0, role="rusher", preferred_range=(100.0, 200.0))
+    _chase(entity).update(1 / 60)
+    assert entity.move_axis == 1.0
+
+
+def test_a_hurt_fleer_leaves_the_chase() -> None:
+    entity = _stub(retreat_health=0.5, health=2.0, behavior_flags=frozenset({"flee"}))
+    assert _chase(entity).update(1 / 60) == EnemyState.FLEE
+
+
+def test_flee_runs_away_then_gives_up_at_the_timer() -> None:
+    entity = _stub()
+    state = EnemyFleeState(entity)
+    state.enter()
+    state.update(1 / 60)
+    assert entity.move_axis == -1.0
+    assert entity.facing_right is False
+    assert state.update(10.0) == EnemyState.IDLE
+
+
+def test_flee_stops_at_a_ledge_instead_of_running_off() -> None:
+    entity = _stub()
+    entity.is_at_ledge.return_value = True
+    state = EnemyFleeState(entity)
+    state.enter()
+    state.update(1 / 60)
+    assert entity.move_axis == 0.0
+
+
+def test_ambush_commits_when_the_player_comes_close() -> None:
+    entity = _stub(player_x=160.0, behavior_flags=frozenset({"ambush"}))
+    state = EnemyAmbushState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.CHASE
+
+
+def test_ambush_ignores_a_far_player_and_expires_to_patrol() -> None:
+    entity = _stub(
+        player_x=900.0,
+        behavior_flags=frozenset({"ambush"}),
+        phase=Phase.UNAWARE,
+        visible=False,
+    )
+    state = EnemyAmbushState(entity)
+    state.enter()
+    assert state.update(1 / 60) is None
+    assert state.update(10.0) == EnemyState.PATROL
+
+
+def test_ambush_reacts_to_a_suspicion_before_the_player_is_close() -> None:
+    entity = _stub(
+        player_x=900.0,
+        behavior_flags=frozenset({"ambush"}),
+        phase=Phase.SUSPICIOUS,
+        visible=False,
+    )
+    state = EnemyAmbushState(entity)
+    state.enter()
+    assert state.update(1 / 60) == EnemyState.SUSPICIOUS
+
+
+def test_a_support_type_heals_a_nearby_ally() -> None:
+    ally = SimpleNamespace(
+        hitbox=pygame.FRect(120.0, 150.0, 40.0, 48.0),
+        faction="enemy",
+        is_dead=False,
+        health=5.0,
+        max_health=10.0,
+    )
+    entity = _stub(role="support", behavior_flags=frozenset({"support"}))
+    entity.roster = (ally, _player(0.0))
+    state = _chase(entity)
+    state.update(1 / 60)
+    state.support_timer = 0.0
+    state.update(1 / 60)
+    assert ally.health == 10.0
+
+
+def test_a_second_tank_may_not_attack_while_the_first_does() -> None:
+    from src.simulation.data.provider import shipped_gameplay_data
+    from src.simulation.entities.enemies.factory import create_enemy
+
+    data = shipped_gameplay_data()
+    config = data.enemies["shell"]
+    player = _player(100.0)
+    tanks = [
+        create_enemy(
+            "shell",
+            config=config,
+            pos=(float(100 + index * 40), 100.0),
+            groups=pygame.sprite.Group(),
+            collision_sprites=pygame.sprite.Group(),
+            player_reference=player,
+        )
+        for index in range(2)
+    ]
+    for tank in tanks:
+        tank.player = player
+        tank.role = "tank"
+        tank.roster = tanks
+    tanks[0].state_machine = SimpleNamespace(current_state_name=EnemyState.ATTACK)
+    assert tanks[1].attack_slot_free() is False
+    tanks[0].state_machine = SimpleNamespace(current_state_name=EnemyState.CHASE)
+    assert tanks[1].attack_slot_free() is True

@@ -314,9 +314,7 @@ class PerceptionSystem:
         best = SightResult()
         for x, y, distance, zone in seen:
             strength = (
-                zone
-                * distance_falloff(distance, reach, self.config.edge_strength)
-                * exposure
+                zone * distance_falloff(distance, reach, self.config.edge_strength) * exposure
             )
             if strength > best.strength:
                 best = SightResult(True, strength, x, y, distance, zone)

@@ -38,6 +38,8 @@ class StateName(StrEnum):
     CHASE = "chase"
     SUSPICIOUS = "suspicious"
     SEARCH = "search"
+    AMBUSH = "ambush"
+    FLEE = "flee"
     DOWNED = "downed"
     DOOMED = "doomed"
     LEDGE = "ledge"

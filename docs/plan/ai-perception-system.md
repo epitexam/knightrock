@@ -19,6 +19,11 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Archétypes (2026-12-10)** : `role`, `preferred_range`, `aggression`,
+> `retreat_health` et `behavior_flags` dans `enemies.json` ; distance préférée
+> (kiter qui recule), plafonds d'attaque par rôle, états `AMBUSH` et `FLEE`, et
+> soin de support. Voir `docs/plan/` et les tests `test_enemy_roles.py`.
+>
 > **Raffinement (2026-12-10)** : rayon de perte plus long que le rayon de vue,
 > cône qui se resserre avec la distance, force pondérée par la fraction du corps
 > exposée (tête/torse/pieds, détail à la demande), plafond `MAX_SEARCHERS` avec

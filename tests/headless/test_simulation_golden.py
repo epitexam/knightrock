@@ -251,7 +251,10 @@ def build_respawn_level() -> Level:
 # search at once. Sole-cause evidence: RESPAWN, the one scenario with no enemy,
 # is bit-identical to the digest above it; only PHYSICS and RIDE, both of which
 # place a goblin, moved.
-PHYSICS_DIGEST = "783ee52075323b76e86c503af211df6ca5f36a8b2db9564cb277ddff82fed6ee"
+# Re-captured 2026-12-10 for the enemy archetypes: roles, preferred ranges,
+# per-role attack caps and the ambush state change how a goblin in the PHYSICS
+# scenario closes in. RESPAWN (no enemy) is unchanged, and RIDE did not move.
+PHYSICS_DIGEST = "3d82a7c269c7292f859e26cd592f376ce269c5d3790794e16a57e9f2c647a62b"
 RIDE_DIGEST = "adb6fa7c835348570c64445c8e112c167fcce69905dfd7d0fb7fd0d27911e55d"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
