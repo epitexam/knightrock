@@ -58,6 +58,59 @@ def _enemy() -> SimpleNamespace:
     )
 
 
+@pytest.mark.parametrize(
+    ("perception", "expected"),
+    [
+        (PerceptionState(), None),
+        (PerceptionState(phase=Phase.SUSPICIOUS, awareness=0.4), "?"),
+        (PerceptionState(phase=Phase.SUSPICIOUS, awareness=0.8), "??"),
+        (PerceptionState(phase=Phase.ALERT, awareness=1.0), "!"),
+        (PerceptionState(phase=Phase.ALERT, awareness=1.0, visible=True), "!!"),
+    ],
+)
+def test_the_mark_follows_certainty(perception: PerceptionState, expected: str | None) -> None:
+    from src.presentation.ui.world_overlay.perception import _mark_for
+
+    mark = _mark_for(perception)
+    assert (None if mark is None else mark[0]) == expected
+
+
+def _band_above_bar(world_ui: WorldUI, enemy: SimpleNamespace) -> pygame.Rect:
+    from src.presentation.ui.world_overlay.bars import health_bar_rect
+
+    bar = health_bar_rect(
+        world_ui.surface, enemy, Camera(Framing(float(SIZE[0]), float(SIZE[1]))).apply(enemy.hitbox)
+    )
+    assert bar is not None
+    return pygame.Rect(bar.left, max(0, bar.top - 16), bar.width, 16)
+
+
+def _band_is_lit(world_ui: WorldUI, band: pygame.Rect) -> bool:
+    return any(
+        world_ui.surface.get_at((x, y))[:3] != (0, 0, 0)
+        for x in range(band.left, band.right)
+        for y in range(band.top, band.bottom)
+    )
+
+
+def test_an_alerted_enemy_gets_a_mark_on_the_always_on_pass(
+    world_ui: WorldUI, camera: Camera
+) -> None:
+    enemy = overlay_entity(
+        perception=PerceptionState(phase=Phase.ALERT, awareness=1.0, visible=True)
+    )
+    world_ui.surface.fill((0, 0, 0))
+    world_ui.draw_health_bars([enemy], camera)
+    assert _band_is_lit(world_ui, _band_above_bar(world_ui, enemy))
+
+
+def test_a_calm_enemy_gets_no_mark(world_ui: WorldUI, camera: Camera) -> None:
+    enemy = overlay_entity(perception=PerceptionState())
+    world_ui.surface.fill((0, 0, 0))
+    world_ui.draw_health_bars([enemy], camera)
+    assert not _band_is_lit(world_ui, _band_above_bar(world_ui, enemy))
+
+
 def test_perception_layer_off_draws_nothing(world_ui: WorldUI, camera: Camera) -> None:
     world_ui.draw_debug_overlays([_enemy()], camera)
     assert lit_pixels(world_ui.surface) == 0

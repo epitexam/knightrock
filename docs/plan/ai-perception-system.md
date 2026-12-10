@@ -19,6 +19,10 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Marques d'intention (2026-12-10)** : `?`/`??`/`!`/`!!` toujours affichés
+> au-dessus de la barre de vie ennemie (police pixelisée, cache de texte),
+> lisibles par le joueur et non seulement en debug.
+>
 > **Écarts clos (2026-12-10)** : boss livré (type `warden`, bannière de vie,
 > spawn debug `O`, annonce de phase par flash) ; ouïe hors écran atténuée ;
 > slots de recherche exclusifs par rang déterministe ; riposte sur la vraie

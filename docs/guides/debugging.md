@@ -64,7 +64,11 @@ The full list is recalled on screen by the `DEBUG KEYS` panel.
 - **Labels** — short cards, with a second line only during an attack or when a
   flag is set. Projectiles show speed, lifetime and pierce; tiles are skipped.
 - **Multi-box indices** — in-situ vector points, first filled, the rest hollow.
-- **AI perception** — a ray fan shows the vision cone clipped by static geometry;
+- **Enemy intent marks** (always on, not debug) — `?` when an enemy is
+  suspicious, `??` once it is close to confirming, `!` when alerted without
+  contact and `!!` when alerted with the target in sight, drawn above its health
+  bar. They are the player-facing read of the awareness meter.
+- **AI perception** (F12) — a ray fan shows the vision cone clipped by static geometry;
   the colour follows certainty (cyan calm, gold suspicious, red alert). A gold
   ring marks the last known position, and a bar above the fighter shows how sure
   it is. Enabled with `F12`; off by default because a cone per guard is noisy.

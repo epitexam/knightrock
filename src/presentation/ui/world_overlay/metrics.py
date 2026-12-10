@@ -47,6 +47,7 @@ __all__ = [
     "AWARENESS_BAR_GAP",
     "LKP_RING_RADIUS",
     "LKP_RING_WIDTH",
+    "MARK_GAP_PX",
     "HEALTH_BAR_ANCHOR_GAP",
     "HEALTH_BAR_HEIGHT",
     "HEALTH_BAR_LABEL_GAP",
@@ -188,6 +189,9 @@ LKP_RING_WIDTH = 2
 AWARENESS_BAR_WIDTH = 28
 AWARENESS_BAR_HEIGHT = 3
 AWARENESS_BAR_GAP = 4
+
+#: Space between the health bar (or the head) and the ``?``/``!`` mark above it.
+MARK_GAP_PX = 3
 
 #: Health bar geometry: bar height, gap entity->bar, gap bar->label card.
 #: The bar width stays responsive (80% of the on-screen sprite width,
@@ -338,6 +342,10 @@ class WorldOverlayMetrics:
     @property
     def awareness_bar_gap(self) -> int:
         return scaled_world_px(AWARENESS_BAR_GAP, self.scale)
+
+    @property
+    def mark_gap(self) -> int:
+        return scaled_world_px(MARK_GAP_PX, self.scale)
 
     @property
     def zone_outline(self) -> int:

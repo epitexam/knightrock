@@ -10,12 +10,13 @@ occlusion the AI uses without giving the renderer a copy of the physics world.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 import pygame
 
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.panel_renderer import PanelRenderer
+from src.presentation.ui.world_overlay.bars import health_bar_rect
 from src.presentation.ui.world_overlay.metrics import (
     CONE_RAY_COUNT,
     MetricsCache,
@@ -36,6 +37,21 @@ _PHASE_COLORS: dict[Phase, Color] = {
     Phase.SUSPICIOUS: Colors.debug_lkp,
     Phase.ALERT: Colors.debug_awareness,
 }
+
+
+def _mark_for(perception: PerceptionState) -> tuple[str, Color] | None:
+    """The gameplay mark for what an enemy believes, or None when it is calm.
+
+    Two characters at most, so the read stays instant: ``?`` doubt, ``??`` about
+    to confirm, ``!`` alerted without contact, ``!!`` alerted with the target in
+    sight.
+    """
+    if perception.phase is Phase.ALERT:
+        return ("!!" if perception.visible else "!"), Colors.debug_awareness
+    if perception.phase is Phase.SUSPICIOUS:
+        midpoint = (AwarenessSettings.SUSPICIOUS_AT + AwarenessSettings.ALERT_AT) / 2.0
+        return ("??" if perception.awareness >= midpoint else "?"), Colors.debug_lkp
+    return None
 
 
 def _angle_delta(angle: float, facing: float) -> float:
@@ -190,6 +206,40 @@ class PerceptionLayer:
             self._fan_cache.pop(next(iter(self._fan_cache)))
         self._fan_cache[id(sprite)] = (key, tips)
         return tips
+
+    def draw_marks(
+        self,
+        sprites: Iterable[pygame.sprite.Sprite],
+        camera: Camera,
+        screen_rects: Mapping[int, pygame.Rect | pygame.FRect] | None = None,
+    ) -> None:
+        """Draw the always-on ``?``/``!`` mark over every visible enemy.
+
+        Part of the gameplay pass, not the F12 layer: it is how the player
+        reads that a guard is starting to notice them.
+        """
+        metrics = self.metrics_cache.current
+        font = self.renderer.world_title_font
+        for sprite in sprites:
+            perception: PerceptionState | None = getattr(sprite, "perception", None)
+            hitbox = getattr(sprite, "hitbox", None)
+            if perception is None or hitbox is None or not camera.is_visible(hitbox):
+                continue
+            mark = _mark_for(perception)
+            if mark is None:
+                continue
+            glyph, color = mark
+            text = self.renderer.render_text(glyph, font, color)
+            screen_rect = (screen_rects.get(id(sprite)) if screen_rects else None) or camera.apply(
+                hitbox
+            )
+            bar = health_bar_rect(self.renderer.surface, sprite, screen_rect)
+            top = bar.top if bar is not None else screen_rect.top
+            x = screen_rect.centerx - text.get_width() // 2
+            y = top - metrics.mark_gap - text.get_height()
+            if y < 0:
+                continue
+            self.renderer.surface.blit(text, (x, y))
 
     def _last_known(
         self,

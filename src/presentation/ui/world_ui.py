@@ -221,5 +221,14 @@ class WorldUI:
         camera: Camera,
         screen_rects: Mapping[int, pygame.Rect | pygame.FRect] | None = None,
     ) -> list[pygame.Rect]:
-        """Draw the always-on HP bars; return the rects they occupy."""
-        return _draw_health_bars(self.surface, entities, camera, screen_rects)
+        """Draw the always-on HP bars and perception marks; return the bar rects.
+
+        The marks are gameplay feedback, not diagnostics -- ``?`` for a
+        guard that is unsure, ``!`` for one that is alerted -- so they ride this
+        pass, which runs on every frame, rather than the F12 debug layer.
+        """
+        fighters = tuple(entities)
+        # Marks first: they sit above the bars, so the bar pass never paints
+        # over them, and the bar drawing itself stays the delegated call.
+        self._perception.draw_marks(fighters, camera, screen_rects)
+        return _draw_health_bars(self.surface, fighters, camera, screen_rects)
