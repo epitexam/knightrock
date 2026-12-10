@@ -331,7 +331,7 @@ class CombatComponent:
         if self.noise_sink is not None:
             box = self._entity.hitbox
             self.noise_sink.emit(
-                Noise(box.centerx, box.centery, 1.0, "attack", priority=2, duration_s=0.1)
+                Noise(box.centerx, box.centery, 1.0, "attack", priority=2)
             )
 
         # P1 starter seed: all starts happen during ``Entity.update``,

@@ -245,16 +245,14 @@ def build_respawn_level() -> Level:
 # their original lengths for every fighter -- only recovery stayed scaled --
 # and the enemy hit-stop became tiered. PHYSICS and RESPAWN do not observe
 # those timings and did not move.
-# Re-captured 2026-12-07 for the perception P0/P1/P2 pass: the cone has a
-# focused and a peripheral zone, attention slopes down with distance, one
-# occluded frame keeps a target visible, an alert leaves a caution floor, the
-# memory fades by confidence, a search sweeps several points, noises carry a
-# priority, hearing follows the walkable path round walls and guards share a
-# belief map. Sole-cause evidence: RESPAWN, the one scenario with no enemy, is
-# bit-identical to the digest above it; only RIDE moved as the P1/P2 changes
-# landed, and PHYSICS stayed at its P0 value.
-PHYSICS_DIGEST = "448c61b2b2053977dac5082b9854da6e8e25108e8c2c63bf7b1d31f1b585af6d"
-RIDE_DIGEST = "cb376432a47e3364885345989b9b8288094cb1d042ed383c7efd92be2172a025"
+# Re-captured 2026-12-10 for the perception refinement pass: a seen target is
+# kept out to a longer lose radius, the cone narrows with distance, the share of
+# the body exposed weights a sighting, and the squad caps how many guards
+# search at once. Sole-cause evidence: RESPAWN, the one scenario with no enemy,
+# is bit-identical to the digest above it; only PHYSICS and RIDE, both of which
+# place a goblin, moved.
+PHYSICS_DIGEST = "783ee52075323b76e86c503af211df6ca5f36a8b2db9564cb277ddff82fed6ee"
+RIDE_DIGEST = "adb6fa7c835348570c64445c8e112c167fcce69905dfd7d0fb7fd0d27911e55d"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

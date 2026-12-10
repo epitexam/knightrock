@@ -114,7 +114,13 @@ class PerceptionLayer:
                 continue
             eye = (hitbox.centerx, hitbox.centery)
             self._cone(perception, sprite, eye, walls, wall_index, camera, metrics.cone_line_width)
-            self._last_known(perception, camera, metrics.lkp_ring_radius, metrics.lkp_ring_width)
+            self._last_known(
+                perception,
+                getattr(sprite, "render_hints", None),
+                camera,
+                metrics.lkp_ring_radius,
+                metrics.lkp_ring_width,
+            )
             self._awareness(perception, hitbox, camera, metrics)
 
     def _cone(
@@ -188,6 +194,7 @@ class PerceptionLayer:
     def _last_known(
         self,
         perception: PerceptionState,
+        hints: object,
         camera: Camera,
         radius: int,
         width: int,
@@ -198,8 +205,9 @@ class PerceptionLayer:
         # A ring's opacity follows the confidence: a stale memory is a faint one.
         color = Colors.debug_lkp if perception.memory_confidence > 0.5 else Colors.text_muted
         pygame.draw.circle(self.renderer.surface, color, point, radius, width)
-        if perception.last_blocked:
-            marker = self._screen_point((perception.blocker_x, perception.blocker_y), camera)
+        blocker = getattr(hints, "perception_blocker", None)
+        if getattr(hints, "perception_blocked", False) and blocker is not None:
+            marker = self._screen_point(blocker, camera)
             pygame.draw.line(
                 self.renderer.surface,
                 Colors.debug_awareness,

@@ -52,6 +52,20 @@ def _suspecting(entity: Enemy) -> bool:
     return entity.perception.phase is Phase.SUSPICIOUS
 
 
+def _searchers(entity: Enemy) -> int:
+    """How many other fighters are already walking the search."""
+    return sum(
+        1
+        for other in entity.roster
+        if other is not entity and other.state_machine.current_state_name == EnemyState.SEARCH
+    )
+
+
+def _can_search(entity: Enemy) -> bool:
+    """Whether a search is worth starting: something remembered, room in the squad."""
+    return entity.perception.has_last_known and _searchers(entity) < AI.MAX_SEARCHERS
+
+
 class EnemyTurnState(TurnState["Enemy"]):
     """An enemy's pivot: the shared hold with an enemy's way back.
 
@@ -84,7 +98,7 @@ class EnemyTurnState(TurnState["Enemy"]):
         """
         if _alerted(self.entity):
             return EnemyState.CHASE
-        if self.entity.perception.has_last_known:
+        if _can_search(self.entity):
             return EnemyState.SEARCH
         return EnemyState.PATROL
 
@@ -106,7 +120,7 @@ class EnemyIdleState(State["Enemy"]):
                 return EnemyState.CHASE
             if _suspecting(self.entity):
                 return EnemyState.SUSPICIOUS
-            if self.entity.perception.has_last_known:
+            if _can_search(self.entity):
                 return EnemyState.SEARCH
             return EnemyState.PATROL
         return None
@@ -428,7 +442,7 @@ class EnemySuspiciousState(State["Enemy"]):
             self.turned = True
         self.timer -= delta_time
         if self.timer <= 0.0:
-            return EnemyState.SEARCH if entity.perception.has_last_known else EnemyState.PATROL
+            return EnemyState.SEARCH if _can_search(entity) else EnemyState.PATROL
         return None
 
     def exit(self, next_state: str | None = None) -> None:
@@ -444,13 +458,19 @@ class EnemySearchState(State["Enemy"]):
     rewind resumes the same sweep.
     """
 
-    snapshot_fields = ("timer", "direction", "point_index")
+    snapshot_fields = ("timer", "direction", "point_index", "stalled")
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
-        self.timer = self.entity.search_duration
-        self.direction = float(self.entity.patrol_direction)
-        self.point_index = 0
-        self.entity.speed = self.entity.patrol_speed
+        entity = self.entity
+        self.timer = entity.search_duration
+        self.direction = float(entity.patrol_direction)
+        # Staggered start: the guards already searching have claimed the first
+        # points around the remembered spot, so this one takes the next.
+        self.point_index = _searchers(entity)
+        # Two searchers are enough. A third would converge on the same spot and
+        # leave the rest of the level unwatched; it stays on patrol instead.
+        self.stalled = self.point_index >= AI.MAX_SEARCHERS
+        entity.speed = entity.patrol_speed
 
     def _target_x(self) -> float:
         offsets = PerceptionSettings.SEARCH_OFFSETS_PX
@@ -472,7 +492,7 @@ class EnemySearchState(State["Enemy"]):
         entity = self.entity
         if _alerted(entity):
             return EnemyState.CHASE
-        if not entity.perception.has_last_known:
+        if self.stalled or not entity.perception.has_last_known:
             return EnemyState.PATROL
         self.timer -= delta_time
         if self.timer <= 0.0:

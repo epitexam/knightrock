@@ -31,9 +31,6 @@ class Noise:
     #: Higher wins when several noises compete for one guard's attention;
     #: a gunshot should outrank a footstep.
     priority: int = 0
-    #: How long the sound goes on. A walking fighter emits one event per
-    #: stride, so a duration keeps a continuous sound audible between them.
-    duration_s: float = 0.0
 
 
 class NoiseSink(Protocol):
@@ -83,13 +80,6 @@ class PerceptionState:
     #: How much the memory of the last known position is still trusted, from
     #: 1 on the tick it was seen to 0 when it is forgotten.
     memory_confidence: float = 0.0
-    #: Read-out of the last sight test, for the debug overlay only. A rule
-    #: never branches on these; they explain the decision after the fact.
-    last_distance: float = 0.0
-    last_zone: float = 0.0
-    last_blocked: bool = False
-    blocker_x: float = 0.0
-    blocker_y: float = 0.0
 
 
 def _sight_step(

@@ -66,9 +66,10 @@ def test_the_box_index_returns_only_the_walls_a_segment_crosses() -> None:
 def test_the_eye_is_high_on_the_body_and_the_samples_are_head_and_torso() -> None:
     box = pygame.FRect(0.0, 0.0, 40.0, 100.0)
     assert eye_point(box) == (20.0, 20.0)
-    head, torso = sample_points(box)
+    torso, head, feet = sample_points(box)
+    assert torso == pytest.approx((20.0, 50.0))
     assert head == pytest.approx((20.0, 25.0))
-    assert torso == pytest.approx((20.0, 55.0))
+    assert feet == pytest.approx((20.0, 85.0))
 
 
 def test_a_wall_between_the_two_points_blocks_the_line() -> None:

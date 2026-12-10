@@ -19,6 +19,13 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Raffinement (2026-12-10)** : rayon de perte plus long que le rayon de vue,
+> cône qui se resserre avec la distance, force pondérée par la fraction du corps
+> exposée (tête/torse/pieds, détail à la demande), plafond `MAX_SEARCHERS` avec
+> points de recherche décalés, readout de debug déplacé dans `RenderHints` (hors
+> snapshot) et suppression du champ mort `Noise.duration_s`. Digests recapturés
+> avec preuve de cause unique (RESPAWN inchangé).
+>
 > **Correctif de performance (2026-12-08)** : à 17 fps en mode debug, deux
 > hotspots mesurés ont été corrigés. Le cône de debug (160 rayons × tous les
 > murs, ~36 ms/ennemi/frame) teste désormais chaque rayon via un `BoxIndex`

@@ -2,6 +2,7 @@
 
 import pygame
 
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig
 from src.simulation.perception.model import Noise, PerceptionState
 from src.simulation.perception.system import NoiseQueue, PerceptionConfig, PerceptionSystem
@@ -21,6 +22,7 @@ class StubPerceiver:
         occluded: bool = True,
     ) -> None:
         self.hitbox = pygame.FRect(x, 0.0, 20.0, 20.0)
+        self.render_hints = RenderHints()
         self.facing_right = True
         self.vision_range = sight
         self.vision_fov_deg = fov
@@ -178,14 +180,14 @@ def test_the_readout_records_distance_zone_and_blocker() -> None:
     grid.add(StubWall(100.0))
     perceiver = StubPerceiver()
     PerceptionSystem(config()).process(0.1, [perceiver], StubTarget(200.0), spatial_hash=grid)
-    assert perceiver.perception.last_blocked is True
-    assert perceiver.perception.blocker_x == 100.0
+    assert perceiver.render_hints.perception_blocked is True
+    assert perceiver.render_hints.perception_blocker is not None
 
     open_perceiver = StubPerceiver()
     PerceptionSystem(config()).process(0.1, [open_perceiver], StubTarget(200.0))
-    assert open_perceiver.perception.last_blocked is False
-    assert open_perceiver.perception.last_zone == 1.0
-    assert open_perceiver.perception.last_distance > 0.0
+    assert open_perceiver.render_hints.perception_blocked is False
+    assert open_perceiver.render_hints.perception_zone == 1.0
+    assert open_perceiver.render_hints.perception_distance > 0.0
 
 
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:

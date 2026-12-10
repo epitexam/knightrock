@@ -1042,6 +1042,13 @@ class AI:
     #: striking distance for a slot, so a crowd takes turns instead of landing
     #: every blow on the same frame.
     MAX_ATTACKERS = 2
+    #: How many enemies may be walking the search at once. Beyond this the
+    #: others stay on patrol: a whole squad converging on one remembered spot
+    #: is both unfair and expensive.
+    MAX_SEARCHERS = 2
+    #: A search tests body points nearest this, in world px, before it trusts
+    #: one sighting: farther away, one clear point is enough evidence.
+    DETAIL_DISTANCE_PX = 260.0
 
 
 class Perception:
@@ -1091,6 +1098,13 @@ class Perception:
     FOOTSTEP_LOUDNESS = 0.5
     #: Grace after losing sight before a chase gives way to a search.
     LOSE_GRACE_S = 0.25
+    #: A target already seen is kept until this much past the sight range --
+    #: Unreal's "Lose Sight Radius". Without it the target flickers at the edge.
+    LOSE_RANGE_MULT = 1.25
+    #: How much the cone narrows at maximum distance. A cone widens with
+    #: distance by construction, which makes far peripheral targets feel seen
+    #: too easily; this gives the "sweet spot" that widens then narrows.
+    FAR_CONE_RATIO = 0.6
     #: Upper bound on occlusion rays in one tick; past it, sight is unclipped.
     MAX_RAYCASTS_PER_TICK = 64
     #: Cell edge of the coarse grid a sound floods to find its way round walls.

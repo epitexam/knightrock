@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 import pygame
 
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
 from src.simulation.perception.model import Noise, PerceptionState
@@ -28,6 +29,7 @@ from src.simulation.physics.spatial_hash import SpatialHash
 @dataclass
 class Guard:
     hitbox: pygame.FRect
+    render_hints: RenderHints = field(default_factory=RenderHints)
     facing_right: bool = True
     vision_range: float = 400.0
     vision_fov_deg: float = 110.0

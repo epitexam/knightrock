@@ -35,6 +35,18 @@ class RenderHints:
     until the first tick a fighter lives through.
     """
 
+    perception_distance: float = 0.0
+    """Distance to the target of the last sight test, for the debug overlay."""
+
+    perception_zone: float = 0.0
+    """Which cone the last sight test landed in: 1 focused, less peripheral."""
+
+    perception_blocked: bool = False
+    """Whether the last sight test was stopped by geometry before anything cleared."""
+
+    perception_blocker: tuple[float, float] | None = None
+    """Where along the eye-to-target segment the first blocking wall was crossed."""
+
     def tick(self, delta_time: float) -> None:
         """Run the three timers down; the other two are written each tick by their owners."""
         if self.flash_timer > 0.0:

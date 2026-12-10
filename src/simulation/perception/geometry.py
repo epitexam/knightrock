@@ -115,14 +115,17 @@ def eye_point(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
 
 
 def sample_points(box: pygame.Rect | pygame.FRect) -> tuple[tuple[float, float], ...]:
-    """Points of a body a sight ray may aim at: head and torso.
+    """Points of a body a sight ray may aim at, most telling first.
 
-    One visible point is enough to be seen, so low cover that hides the feet
-    but leaves the head exposed no longer makes a standing fighter invisible.
+    Torso leads because it is what most cover leaves exposed. Head and feet
+    follow so that a fighter behind a low wall is still seen by the head, and
+    one behind a high wall by the feet -- and so the *share* of visible points
+    can stand for how exposed it really is.
     """
     return (
+        (box.centerx, box.top + box.height * 0.5),
         (box.centerx, box.top + box.height * 0.25),
-        (box.centerx, box.top + box.height * 0.55),
+        (box.centerx, box.top + box.height * 0.85),
     )
 
 

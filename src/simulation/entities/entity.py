@@ -1041,7 +1041,6 @@ class Entity:
                     self.hitbox.centery,
                     PerceptionSettings.FOOTSTEP_LOUDNESS,
                     "footstep",
-                    duration_s=0.2,
                 )
             )
 

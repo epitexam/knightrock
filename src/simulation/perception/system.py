@@ -19,6 +19,7 @@ from typing import Protocol, cast
 
 import pygame
 
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import (
@@ -38,6 +39,7 @@ from src.simulation.perception.model import (
 )
 from src.simulation.perception.sound_path import path_length
 from src.simulation.physics.spatial_hash import SpatialHash, collider_box
+from src.simulation.settings import AI
 from src.simulation.settings import Perception as PerceptionSettings
 
 
@@ -45,6 +47,7 @@ class Perceiver(Protocol):
     """The slice of a fighter the perception pass reads."""
 
     hitbox: pygame.FRect
+    render_hints: RenderHints
     facing_right: bool
     vision_range: float
     vision_fov_deg: float
@@ -68,6 +71,8 @@ class PerceptionConfig:
     peripheral_strength: float = PerceptionSettings.PERIPHERAL_STRENGTH
     focus_ratio: float = PerceptionSettings.FOCUS_RATIO
     edge_strength: float = PerceptionSettings.EDGE_STRENGTH_FACTOR
+    lose_range_mult: float = PerceptionSettings.LOSE_RANGE_MULT
+    far_cone_ratio: float = PerceptionSettings.FAR_CONE_RATIO
     wall_attenuation: float = PerceptionSettings.WALL_ATTENUATION
     max_raycasts_per_tick: int = PerceptionSettings.MAX_RAYCASTS_PER_TICK
     memory_duration_s: float = PerceptionSettings.MEMORY_DURATION_S
@@ -150,7 +155,7 @@ class PerceptionSystem:
             noise, used = self._heard(perceiver, noises, spatial_hash, obstacles, budget)
             budget -= used
             perceiver.perception = self._with_readout(
-                perceiver.perception,
+                perceiver,
                 sight,
                 noise,
                 self.config.awareness,
@@ -201,7 +206,7 @@ class PerceptionSystem:
 
     @staticmethod
     def _with_readout(
-        state: PerceptionState,
+        perceiver: Perceiver,
         sight: SightResult,
         noise: Noise | None,
         config: AwarenessConfig,
@@ -211,9 +216,13 @@ class PerceptionSystem:
         caution_floor: float,
         caution_duration_s: float,
     ) -> PerceptionState:
-        """Advance the state, then record what the eye reported for the overlay."""
+        """Advance the state, then record what the eye reported for the overlay.
+
+        The read-out goes to ``RenderHints``, which is presentation-only and
+        outside the rollback snapshot: a debug number is not simulation state.
+        """
         updated = step_perception(
-            state,
+            perceiver.perception,
             sight,
             noise,
             config,
@@ -223,11 +232,11 @@ class PerceptionSystem:
             caution_floor,
             caution_duration_s,
         )
-        updated.last_distance = sight.distance
-        updated.last_zone = sight.zone
-        updated.last_blocked = sight.blocked
-        if sight.blocker is not None:
-            updated.blocker_x, updated.blocker_y = sight.blocker
+        hints = perceiver.render_hints
+        hints.perception_distance = sight.distance
+        hints.perception_zone = sight.zone
+        hints.perception_blocked = sight.blocked
+        hints.perception_blocker = sight.blocker
         return updated
 
     def _sight(
@@ -249,34 +258,69 @@ class PerceptionSystem:
         eye = eye_point(perceiver.hitbox)
         facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
         half_angle = math.radians(perceiver.vision_fov_deg) / 2.0
-        best = SightResult()
+        reach = self._reach(perceiver)
+        points = sample_points(target.hitbox)
+        seen: list[tuple[float, float, float, float]] = []
         blocked = False
         blocker: tuple[float, float] | None = None
         used = 0
-        for point in sample_points(target.hitbox):
+        for point in points:
             distance = math.hypot(point[0] - eye[0], point[1] - eye[1])
-            if distance > perceiver.vision_range:
+            if distance > reach:
                 continue
-            zone = self._zone_strength(perceiver, eye, facing, point, half_angle)
+            zone = self._zone_strength(perceiver, eye, facing, point, half_angle, distance, reach)
             if zone <= 0.0:
                 continue
-            strength = zone * distance_falloff(
-                distance, perceiver.vision_range, self.config.edge_strength
-            )
             clear, cost, hit = self._clear(
                 eye, point, perceiver, target, spatial_hash, obstacles, budget - used
             )
             used += cost
-            if clear and strength > best.strength:
-                best = SightResult(True, strength, point[0], point[1], distance, zone)
-            elif not clear:
+            if clear:
+                seen.append((point[0], point[1], distance, zone))
+                # Detail follows need: two clear points, or one at long range,
+                # already settle it, and the third ray is not cast.
+                if len(seen) >= 2 or distance > AI.DETAIL_DISTANCE_PX:
+                    break
+            else:
                 blocked = True
-                blocker = hit if blocker is None else blocker
+                blocker = hit if blocker is None else hit
+        best = self._best_seen(seen, len(points), reach)
         if best.visible:
             return best, used
         if blocked:
             return SightResult(blocked=True, blocker=blocker), used
         return best, used
+
+    @staticmethod
+    def _reach(perceiver: Perceiver) -> float:
+        """Sight reach, longer for a target already seen (Unreal's lose radius).
+
+        Without the extra reach a target at the boundary alternates between seen
+        and unseen every frame, which reads as a flickering, broken guard.
+        """
+        if perceiver.perception.visible:
+            return perceiver.vision_range * PerceptionSettings.LOSE_RANGE_MULT
+        return perceiver.vision_range
+
+    def _best_seen(
+        self,
+        seen: list[tuple[float, float, float, float]],
+        total_points: int,
+        reach: float,
+    ) -> SightResult:
+        """Strongest visible point, weighted by the share of the body exposed."""
+        fraction = len(seen) / total_points if total_points else 0.0
+        exposure = 0.5 + 0.5 * fraction
+        best = SightResult()
+        for x, y, distance, zone in seen:
+            strength = (
+                zone
+                * distance_falloff(distance, reach, self.config.edge_strength)
+                * exposure
+            )
+            if strength > best.strength:
+                best = SightResult(True, strength, x, y, distance, zone)
+        return best
 
     def _zone_strength(
         self,
@@ -285,27 +329,35 @@ class PerceptionSystem:
         facing: tuple[float, float],
         point: tuple[float, float],
         half_angle: float,
+        distance: float,
+        reach: float,
     ) -> float:
-        """1 in the focused cone, a glance in the peripheral one, 0 outside."""
+        """1 in the focused cone, a glance in the peripheral one, 0 outside.
+
+        The cone narrows with distance: a cone's lateral width grows as it
+        extends, which would make a far-off target in the corner of the eye as
+        visible as one straight ahead at arm's length.
+        """
+        effective = half_angle * self._cone_shrink(distance, reach)
         if in_cone(
             eye,
             facing,
             point,
-            perceiver.vision_range,
-            half_angle * self.config.focus_ratio,
+            reach,
+            effective * self.config.focus_ratio,
             perceiver.vision_close_radius,
         ):
             return 1.0
-        if in_cone(
-            eye,
-            facing,
-            point,
-            perceiver.vision_range,
-            half_angle,
-            perceiver.vision_close_radius,
-        ):
+        if in_cone(eye, facing, point, reach, effective, perceiver.vision_close_radius):
             return self.config.peripheral_strength
         return 0.0
+
+    def _cone_shrink(self, distance: float, reach: float) -> float:
+        """1 near the eye, ``far_cone_ratio`` at the sight limit."""
+        if reach <= 0.0:
+            return 1.0
+        ratio = min(1.0, max(0.0, distance / reach))
+        return 1.0 + (self.config.far_cone_ratio - 1.0) * ratio
 
     def _clear(
         self,

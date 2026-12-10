@@ -43,6 +43,7 @@ def _stub(
         suspicion_duration=suspicion,
         search_duration=search,
         belief_map=None,
+        roster=(),
         face_towards=Mock(),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
@@ -117,13 +118,37 @@ def test_search_sweeps_the_next_point_once_it_reaches_the_first() -> None:
     assert state.point_index == 1
 
 
+def _searcher() -> SimpleNamespace:
+    return SimpleNamespace(
+        state_machine=SimpleNamespace(current_state_name=EnemyState.SEARCH)
+    )
+
+
+def test_a_third_searcher_stays_on_patrol_and_the_second_takes_the_next_point() -> None:
+    first = _stub(last_known_x=100.0)
+    first.roster = (_searcher(),)
+    second = EnemySearchState(first)
+    second.enter()
+    assert second.stalled is False
+    assert second.point_index == 1
+
+    third = _stub(last_known_x=100.0)
+    third.roster = (_searcher(), _searcher())
+    capped = EnemySearchState(third)
+    capped.enter()
+    assert capped.stalled is True
+    assert capped.update(1 / 60) == EnemyState.PATROL
+
+
 def test_search_gives_up_without_a_memory_or_after_its_timer() -> None:
     entity = _stub(last_known_x=300.0, search=0.01)
     state = EnemySearchState(entity)
     state.enter()
     assert state.update(0.1) == EnemyState.PATROL
     empty = _stub()
-    assert EnemySearchState(empty).update(1 / 60) == EnemyState.PATROL
+    empty_state = EnemySearchState(empty)
+    empty_state.enter()
+    assert empty_state.update(1 / 60) == EnemyState.PATROL
 
 
 def test_search_reacquires_the_target_and_refuses_to_walk_off_a_ledge() -> None:
