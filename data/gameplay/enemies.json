@@ -454,6 +454,108 @@
       },
       "reverse": null,
       "guards": true
+    },
+    "warden": {
+      "size": [
+        56.0,
+        72.0
+      ],
+      "color": [
+        150,
+        60,
+        90
+      ],
+      "health": 520.0,
+      "attacks": "shell",
+      "attack_name": "shell_bash",
+      "moves": [
+        {
+          "name": "shell_bash",
+          "range": 60.0,
+          "weight": 2.0
+        },
+        {
+          "name": "shell_roll",
+          "range": 180.0,
+          "weight": 1.0
+        }
+      ],
+      "max_health": null,
+      "hitbox_inflate": [
+        0.0,
+        0.0
+      ],
+      "hurtbox_inflate": [
+        0.0,
+        0.0
+      ],
+      "chase_speed": 95.0,
+      "patrol_speed": 45.0,
+      "role": "tank",
+      "preferred_range": [
+        40.0,
+        90.0
+      ],
+      "aggression": 0.7,
+      "retreat_health": 0.0,
+      "behavior_flags": [],
+      "vision_range": 340.0,
+      "vision_fov_deg": 100.0,
+      "vision_close_radius": 48.0,
+      "vision_occluded": true,
+      "hearing_range": 180.0,
+      "suspicion_duration": 1.4,
+      "search_duration": 4.0,
+      "attack_range": 60.0,
+      "patrol_interval": 3.0,
+      "idle_duration": 1.0,
+      "has_ai": true,
+      "pushable": false,
+      "super_armor": true,
+      "passive_friction": 12.0,
+      "weight": 2.0,
+      "can_jump": false,
+      "jump_height": 500.0,
+      "jump_cooldown": 1.0,
+      "leap_speed_mult": 1.0,
+      "stun_max": 140.0,
+      "stun_duration": 2.0,
+      "guards": true,
+      "boss": {
+        "phases": [
+          {
+            "health_threshold": 1.0,
+            "moves": [
+              "shell_bash"
+            ],
+            "speed_mult": 1.0,
+            "telegraph_min_s": 0.0,
+            "punish_window_s": 1.4
+          },
+          {
+            "health_threshold": 0.6,
+            "moves": [
+              "shell_bash",
+              "shell_roll"
+            ],
+            "speed_mult": 1.15,
+            "telegraph_min_s": 0.0,
+            "punish_window_s": 1.7
+          },
+          {
+            "health_threshold": 0.3,
+            "moves": [
+              "shell_bash",
+              "shell_roll"
+            ],
+            "speed_mult": 1.3,
+            "telegraph_min_s": 0.0,
+            "punish_window_s": 2.0
+          }
+        ],
+        "transition_invuln_s": 0.8
+      },
+      "animations": {}
     }
   }
 }

@@ -1143,6 +1143,7 @@ class Perception:
     # The shared belief map: a coarse grid of where the player probably is. The
     # cell is large so the map stays a handful of hundreds of entries, and the
     # spread/decay rates are per second so they follow the fixed tick.
+    BELIEF_ENABLED = True
     BELIEF_CELL_SIZE_PX = 64.0
     BELIEF_SPREAD_PER_S = 0.6
     BELIEF_DECAY_PER_S = 0.25

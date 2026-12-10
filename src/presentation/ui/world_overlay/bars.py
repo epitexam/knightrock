@@ -36,6 +36,7 @@ from src.presentation.ui.world_overlay.metrics import (
 from src.shared.colors import Color
 
 __all__ = [
+    "draw_boss_bar",
     "draw_guard_marks",
     "draw_health_bars",
     "has_health_bar",
@@ -43,6 +44,12 @@ __all__ = [
     "health_colour",
     "stun_gauge",
 ]
+
+#: The boss banner: a wide bar pinned to the top of the screen, with a notch at
+#: every phase threshold so the player can see where the next phase starts.
+BOSS_BAR_MARGIN = 16
+BOSS_BAR_HEIGHT = 12
+BOSS_BAR_WIDTH_RATIO = 0.6
 
 #: The stun strip under a health bar: amber while it fills, pale while the
 #: fighter is stunned and the strip counts the stun down.
@@ -169,6 +176,35 @@ def stun_gauge(sprite: pygame.sprite.Sprite) -> tuple[float, Color] | None:
     return (ratio, STUN_COLOUR) if ratio > 0.0 else None
 
 
+def draw_boss_bar(surface: pygame.Surface, boss: pygame.sprite.Sprite) -> pygame.Rect | None:
+    """The boss banner at the top of the screen, or ``None`` for a non-boss.
+
+    Always on, like the small bars: a boss's health is the fight's clock. The
+    notches are the phase thresholds, so the player reads the next phase coming
+    instead of being surprised by it.
+    """
+    boss_config = getattr(boss, "boss_config", None)
+    max_health = getattr(boss, "max_health", 0)
+    if boss_config is None or not max_health or getattr(boss, "is_dead", False):
+        return None
+    width = max(120, int(surface.get_width() * BOSS_BAR_WIDTH_RATIO))
+    rect = pygame.Rect((surface.get_width() - width) // 2, BOSS_BAR_MARGIN, width, BOSS_BAR_HEIGHT)
+    health = float(getattr(boss, "health", 0.0))
+    pygame.draw.rect(surface, (35, 37, 40), rect)
+    ratio = max(0.0, min(1.0, health / max_health))
+    if ratio > 0.0:
+        pygame.draw.rect(
+            surface,
+            health_colour(health, max_health),
+            (rect.x, rect.y, int(rect.width * ratio), rect.height),
+        )
+    pygame.draw.rect(surface, PANEL_BORDER, rect, width=1)
+    for phase in boss_config.phases:
+        notch = rect.x + rect.width * phase.health_threshold
+        pygame.draw.line(surface, TEXT_WARN, (notch, rect.y), (notch, rect.bottom))
+    return rect
+
+
 def draw_health_bars(
     surface: pygame.Surface,
     entities: Iterable[pygame.sprite.Sprite],
@@ -197,6 +233,10 @@ def draw_health_bars(
     """
     drawn: list[pygame.Rect] = []
     fighters = tuple(entities)
+    for entity in fighters:
+        banner = draw_boss_bar(surface, entity)
+        if banner is not None:
+            drawn.append(banner)
     for entity in fighters:
         max_health = getattr(entity, "max_health", 0)
         if not max_health:

@@ -449,7 +449,11 @@ class Enemy(Entity):
             self.vitals.invincibility_timer, boss.transition_invuln_s
         )
         self.boss_punish_timer = 0.0
-        self.state_machine.change_state(EnemyState.IDLE, force=True)
+        # A white wash over the sprite is the phase announcement: the pause is
+        # already there, and this is what makes it read as a change.
+        self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
+        if not self.is_dead:
+            self.state_machine.change_state(EnemyState.IDLE, force=True)
 
     @property
     def boss_speed_mult(self) -> float:

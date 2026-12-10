@@ -67,25 +67,19 @@ class Target(Protocol):
 
 @dataclass(frozen=True)
 class PerceptionConfig:
-    """Global rules of the pass; per-type range and angle live on the perceiver."""
+    """The few rules a caller may override at runtime.
+
+    Everything else is read straight from :class:`settings.Perception`, the one
+    tuning table: a mirrored field here would agree with it only until someone
+    edited one of the two.
+    """
 
     awareness: AwarenessConfig = field(default_factory=AwarenessConfig)
     peripheral_strength: float = PerceptionSettings.PERIPHERAL_STRENGTH
-    focus_ratio: float = PerceptionSettings.FOCUS_RATIO
-    edge_strength: float = PerceptionSettings.EDGE_STRENGTH_FACTOR
-    lose_range_mult: float = PerceptionSettings.LOSE_RANGE_MULT
-    far_cone_ratio: float = PerceptionSettings.FAR_CONE_RATIO
     wall_attenuation: float = PerceptionSettings.WALL_ATTENUATION
     max_raycasts_per_tick: int = PerceptionSettings.MAX_RAYCASTS_PER_TICK
-    memory_duration_s: float = PerceptionSettings.MEMORY_DURATION_S
-    lose_grace_s: float = PerceptionSettings.LOSE_GRACE_S
-    caution_floor: float = PerceptionSettings.CAUTION_FLOOR
-    caution_duration_s: float = PerceptionSettings.CAUTION_DURATION_S
     #: Measure hearing around walls instead of just attenuating across them.
     path_hearing: bool = True
-    path_cell_size: float = PerceptionSettings.PATH_CELL_SIZE_PX
-    #: Whether guards share a belief map of where the player probably is.
-    belief_enabled: bool = True
 
 
 class NoiseQueue:
@@ -163,12 +157,12 @@ class PerceptionSystem:
                 noise,
                 self.config.awareness,
                 delta_time,
-                self.config.memory_duration_s,
-                self.config.lose_grace_s,
-                self.config.caution_floor,
-                self.config.caution_duration_s,
+                PerceptionSettings.MEMORY_DURATION_S,
+                PerceptionSettings.LOSE_GRACE_S,
+                PerceptionSettings.CAUTION_FLOOR,
+                PerceptionSettings.CAUTION_DURATION_S,
             )
-        if self.config.belief_enabled:
+        if PerceptionSettings.BELIEF_ENABLED:
             self.belief_map.advance(delta_time)
         self._share_alerts(watchers)
 
@@ -234,7 +228,7 @@ class PerceptionSystem:
         candidate cell is tested against the same superset instead of a fresh
         search per cell.
         """
-        if not self.config.belief_enabled:
+        if not PerceptionSettings.BELIEF_ENABLED:
             return
         eye = eye_point(perceiver.hitbox)
         facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
@@ -371,7 +365,9 @@ class PerceptionSystem:
         best = SightResult()
         for x, y, distance, zone in seen:
             strength = (
-                zone * distance_falloff(distance, reach, self.config.edge_strength) * exposure
+                zone
+                * distance_falloff(distance, reach, PerceptionSettings.EDGE_STRENGTH_FACTOR)
+                * exposure
             )
             if strength > best.strength:
                 best = SightResult(
@@ -408,7 +404,7 @@ class PerceptionSystem:
             facing,
             point,
             reach,
-            effective * self.config.focus_ratio,
+            effective * PerceptionSettings.FOCUS_RATIO,
             perceiver.vision_close_radius,
         ):
             return 1.0
@@ -421,7 +417,7 @@ class PerceptionSystem:
         if reach <= 0.0:
             return 1.0
         ratio = min(1.0, max(0.0, distance / reach))
-        return 1.0 + (self.config.far_cone_ratio - 1.0) * ratio
+        return 1.0 + (PerceptionSettings.FAR_CONE_RATIO - 1.0) * ratio
 
     def _clear(
         self,
@@ -500,7 +496,7 @@ class PerceptionSystem:
             return reach
         factor = self.config.wall_attenuation
         if self.config.path_hearing:
-            path = path_length(ear, (noise.x, noise.y), boxes, self.config.path_cell_size)
+            path = path_length(ear, (noise.x, noise.y), boxes, PerceptionSettings.PATH_CELL_SIZE_PX)
             if path is not None and path > 0.0:
                 factor = max(factor, min(1.0, distance / path))
         return reach * factor

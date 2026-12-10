@@ -43,6 +43,9 @@ DEBUG_SPAWNS = {
     pygame.K_g: "goblin",
     pygame.K_p: "slime",
     pygame.K_t: "dummy",
+    # The boss: spawned like any other type so it can be fought in any level
+    # until a dedicated aren exists.
+    pygame.K_o: "warden",
 }
 
 #: Phase 5 showcase attacks forced on the player (touch nothing else).

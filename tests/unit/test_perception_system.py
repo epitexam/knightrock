@@ -211,6 +211,39 @@ def test_an_alert_guard_raises_a_neighbours_suspicion_not_its_sight() -> None:
     assert far.perception.phase is Phase.UNAWARE
 
 
+def test_the_config_only_holds_runtime_overrides() -> None:
+    """Everything else is read from settings, so no value can drift between two tables."""
+    import dataclasses
+
+    names = {field.name for field in dataclasses.fields(PerceptionConfig)}
+    assert names == {
+        "awareness",
+        "peripheral_strength",
+        "wall_attenuation",
+        "max_raycasts_per_tick",
+        "path_hearing",
+    }
+
+
+class CountingSystem(PerceptionSystem):
+    """Counts the occlusion rays one tick really casts."""
+
+    def __init__(self) -> None:
+        super().__init__(config())
+        self.rays = 0
+
+    def _clear(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        self.rays += 1
+        return super()._clear(*args, **kwargs)
+
+
+def test_sight_casts_at_most_three_rays_per_guard() -> None:
+    system = CountingSystem()
+    guards = [StubPerceiver(x=float(index * 20)) for index in range(10)]
+    system.process(0.1, guards, StubTarget(200.0))
+    assert 0 < system.rays <= 3 * len(guards)
+
+
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue = NoiseQueue()
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))
