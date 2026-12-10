@@ -1,0 +1,123 @@
+"""The boss layer: phases on health, utility move choice and punish windows."""
+
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pygame
+
+from src.simulation.data.provider import shipped_gameplay_data
+from src.simulation.entities.enemies.enemy import Enemy
+from src.simulation.entities.enemies.factory import create_enemy
+from src.simulation.entities.enemies.schema import BossConfig, BossPhase
+from src.simulation.states.enemy_states import EnemyAttackState, EnemyIdleState, EnemyState
+
+
+def _boss_config() -> BossConfig:
+    return BossConfig(
+        phases=(
+            BossPhase(health_threshold=1.0, moves=("claw_swipe",), punish_window_s=0.5),
+            BossPhase(
+                health_threshold=0.5,
+                moves=("claw_swipe", "claw_reach"),
+                speed_mult=1.5,
+                punish_window_s=1.25,
+            ),
+        ),
+        transition_invuln_s=0.75,
+    )
+
+
+def _boss() -> Enemy:
+    data = shipped_gameplay_data()
+    config = replace(data.enemies["goblin"], boss=_boss_config())
+    player = SimpleNamespace(hitbox=pygame.FRect(400.0, 150.0, 40.0, 48.0))
+    boss = create_enemy(
+        "goblin",
+        config=config,
+        pos=(100.0, 100.0),
+        groups=pygame.sprite.Group(),
+        collision_sprites=pygame.sprite.Group(),
+        player_reference=player,
+    )
+    boss.player = player  # type: ignore[assignment]
+    return boss
+
+
+def test_a_crossed_threshold_enters_its_phase_once_with_invulnerability() -> None:
+    boss = _boss()
+    boss.health = boss.max_health * 0.4
+    boss._update_boss_phase()  # noqa: SLF001 - the phase rule under test
+    assert boss.boss_phase == 1
+    assert boss.vitals.invincibility_timer == 0.75
+    assert boss.boss_speed_mult == 1.5
+
+    boss.vitals.invincibility_timer = 0.0
+    boss._update_boss_phase()  # noqa: SLF001
+    assert boss.vitals.invincibility_timer == 0.0  # not re-announced
+
+
+def test_an_ordinary_enemy_has_no_boss_phase() -> None:
+    data = shipped_gameplay_data()
+    enemy = create_enemy(
+        "goblin",
+        config=data.enemies["goblin"],
+        pos=(0.0, 0.0),
+        groups=pygame.sprite.Group(),
+        collision_sprites=pygame.sprite.Group(),
+        player_reference=None,
+    )
+    enemy.health = 1.0
+    enemy._update_boss_phase()  # noqa: SLF001
+    assert enemy.boss_phase == 0
+    assert enemy.boss_speed_mult == 1.0
+
+
+def test_the_move_choice_prefers_reach_and_never_repeats_three_times() -> None:
+    boss = _boss()
+    boss.boss_phase = 1
+    boss.hitbox.centerx = 100.0
+    boss.player.hitbox.centerx = 130.0  # type: ignore[union-attr]
+    first = boss.plan_move()
+    assert first in ("claw_swipe", "claw_reach")
+
+    boss.remember_move(first)  # type: ignore[arg-type]
+    boss.remember_move(first)  # type: ignore[arg-type]
+    assert boss.plan_move() != first
+
+
+def test_only_the_last_two_moves_are_remembered() -> None:
+    boss = _boss()
+    boss.remember_move("a")
+    boss.remember_move("b")
+    boss.remember_move("c")
+    assert boss.recent_moves == ("b", "c")
+
+
+def test_a_finished_attack_leaves_a_punish_window_the_idle_state_honours() -> None:
+    boss = _boss()
+    boss.boss_phase = 1
+    attack = EnemyAttackState(boss)
+    assert attack.update(1 / 60) == EnemyState.IDLE
+    assert boss.boss_punish_timer == 1.25
+
+    idle = EnemyIdleState(boss)
+    idle.enter()
+    assert idle.timer == 1.25
+    assert boss.boss_punish_timer == 0.0
+
+
+def test_the_boss_state_survives_a_snapshot_round_trip() -> None:
+    boss = _boss()
+    boss.boss_phase = 1
+    boss.recent_moves = ("claw_swipe", "claw_reach")
+    boss.boss_punish_timer = 0.4
+    snapshot = boss.save_state()
+
+    boss.boss_phase = 0
+    boss.recent_moves = ()
+    boss.boss_punish_timer = 0.0
+    boss.load_state(snapshot)
+
+    assert boss.boss_phase == 1
+    assert boss.recent_moves == ("claw_swipe", "claw_reach")
+    assert boss.boss_punish_timer == 0.4

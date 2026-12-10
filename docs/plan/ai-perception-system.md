@@ -19,6 +19,14 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Boss (2026-12-10)** : bloc `boss` optionnel dans `enemies.json` (phases
+> strictement décroissantes, moveset par phase, télégraphe minimum validé au
+> chargement, fenêtre de punition, invulnérabilité de transition). Côté runtime :
+> `boss_phase` avancé par les seuils de PV, choix d'attaque par utility sans
+> aléa (portée, ajustement, anti-répétition « jamais 3 fois »), vitesse par
+> phase, fenêtre de punition après chaque attaque. Reste à faire : arène et
+> séquence d'entrée de boss, contenu réel (niveau, art).
+>
 > **Percepts enrichis (2026-12-10)** : liste bornée de 3 stimuli typés (kind,
 > position, priorité, force, âge) remplaçant le dernier bruit ; direction
 > mémorisée avec la LKP ; alerte d'équipe plafonnée (jamais `visible`) ; riposte

@@ -36,9 +36,14 @@ from src.simulation.data.errors import (
 from src.simulation.data.errors import (
     required_field as _required,
 )
-from src.simulation.entities.enemies.schema import EnemyConfig, EnemyMove
+from src.simulation.entities.enemies.schema import (
+    BossConfig,
+    BossPhase,
+    EnemyConfig,
+    EnemyMove,
+)
 from src.simulation.entities.hurtbox_zones import hurtbox_zones_to_dict, read_hurtbox_zones
-from src.simulation.settings import AI
+from src.simulation.settings import AI, Simulation
 
 ENEMIES_FILENAME = "enemies.json"
 ENEMIES_VERSION = 1
@@ -122,6 +127,75 @@ def _read_behavior_flags(raw: JsonValue, where: str) -> frozenset[str]:
             f"{where}: unknown behaviors {unknown}; expected {AI.BEHAVIOR_FLAGS}"
         )
     return frozenset(flags)
+
+
+def _read_boss(
+    raw: JsonValue, where: str, attacks: dict[MoveId, AttackDefinition]
+) -> BossConfig | None:
+    """Parse an optional boss block: ordered phases, readable attacks only."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise GameplayDataError(f"{where}: 'boss' must be an object")
+    reject_unknown(raw, frozenset({"phases", "transition_invuln_s"}), where)
+    phases_raw = _required(raw, "phases", where)
+    if not isinstance(phases_raw, list) or not phases_raw:
+        raise GameplayDataError(f"{where}.phases: must be a non-empty list")
+    phases: list[BossPhase] = []
+    for index, entry in enumerate(phases_raw):
+        at = f"{where}.phases[{index}]"
+        phases.append(_read_boss_phase(entry, at, attacks))
+        if index and phases[index].health_threshold >= phases[index - 1].health_threshold:
+            raise GameplayDataError(
+                f"{at}: phases must have strictly decreasing health_threshold "
+                "(first phase at full health, last at the lowest)"
+            )
+    return BossConfig(
+        phases=tuple(phases),
+        transition_invuln_s=_read_nonnegative(
+            raw.get("transition_invuln_s", 1.0), f"{where}.transition_invuln_s"
+        ),
+    )
+
+
+def _read_boss_phase(
+    entry: JsonValue, at: str, attacks: dict[MoveId, AttackDefinition]
+) -> BossPhase:
+    if not isinstance(entry, dict):
+        raise GameplayDataError(f"{at}: a phase must be an object")
+    reject_unknown(
+        entry,
+        frozenset(
+            {"health_threshold", "moves", "speed_mult", "telegraph_min_s", "punish_window_s"}
+        ),
+        at,
+    )
+    threshold = read_number(_required(entry, "health_threshold", at), f"{at}.health_threshold")
+    if not 0.0 < threshold <= 1.0:
+        raise GameplayDataError(f"{at}: 'health_threshold' must be in (0, 1], got {threshold}")
+    moves = read_strings(entry.get("moves", []), f"{at}.moves")
+    telegraph = _read_nonnegative(entry.get("telegraph_min_s", 0.4), f"{at}.telegraph_min_s")
+    for name in moves:
+        if name not in attacks:
+            raise GameplayDataError(f"{at}: {name!r} is not one of this enemy's attacks")
+        shortest = (
+            min((phase.startup_frames for phase in attacks[MoveId(name)].phases), default=0)
+            / Simulation.TICK_RATE
+        )
+        if shortest < telegraph:
+            raise GameplayDataError(
+                f"{at}: {name!r} winds up in {shortest:.3f}s, under the "
+                f"{telegraph:.3f}s telegraph minimum"
+            )
+    return BossPhase(
+        health_threshold=threshold,
+        moves=moves,
+        speed_mult=_read_nonnegative(entry.get("speed_mult", 1.0), f"{at}.speed_mult"),
+        telegraph_min_s=telegraph,
+        punish_window_s=_read_nonnegative(
+            entry.get("punish_window_s", 2.0), f"{at}.punish_window_s"
+        ),
+    )
 
 
 def _read_moves(
@@ -231,6 +305,7 @@ def read_enemy_config(
             behavior_flags=_read_behavior_flags(
                 raw.get("behavior_flags"), f"{where}.behavior_flags"
             ),
+            boss=_read_boss(raw.get("boss"), f"{where}.boss", attacks),
             patrol_interval=read_number(
                 raw.get("patrol_interval", 2.0), f"{where}.patrol_interval"
             ),
@@ -288,6 +363,23 @@ def read_enemies_file(
     }
 
 
+def boss_config_to_dict(config: BossConfig) -> dict[str, object]:
+    """Serialize a boss block back to its JSON shape."""
+    return {
+        "phases": [
+            {
+                "health_threshold": phase.health_threshold,
+                "moves": list(phase.moves),
+                "speed_mult": phase.speed_mult,
+                "telegraph_min_s": phase.telegraph_min_s,
+                "punish_window_s": phase.punish_window_s,
+            }
+            for phase in config.phases
+        ],
+        "transition_invuln_s": config.transition_invuln_s,
+    }
+
+
 def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
     """Serialize an :class:`EnemyConfig` back to its JSON shape.
 
@@ -336,6 +428,7 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         "aggression": config.aggression,
         "retreat_health": config.retreat_health,
         "behavior_flags": sorted(config.behavior_flags),
+        **({"boss": boss_config_to_dict(config.boss)} if config.boss is not None else {}),
         "vision_range": config.vision_range,
         "vision_fov_deg": config.vision_fov_deg,
         "vision_close_radius": config.vision_close_radius,

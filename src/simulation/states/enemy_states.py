@@ -114,6 +114,9 @@ class EnemyIdleState(State["Enemy"]):
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         """Enter the state and initialize the idle timer."""
         self.timer = self.entity.idle_duration
+        if self.entity.boss_config is not None and self.entity.boss_punish_timer > 0.0:
+            self.timer = self.entity.boss_punish_timer
+            self.entity.boss_punish_timer = 0.0
 
     def update(self, delta_time: float) -> str | None:
         """Update the state and transition to patrol or chase."""
@@ -201,7 +204,11 @@ class EnemyChaseState(State["Enemy"]):
         self.entity.face_player()
         # Aggression scales the approach speed only: the attack data, and so
         # the telegraph, is never a function of it.
-        self.entity.speed = self.entity.chase_speed * (0.6 + 0.4 * self.entity.aggression)
+        self.entity.speed = (
+            self.entity.chase_speed
+            * (0.6 + 0.4 * self.entity.aggression)
+            * self.entity.boss_speed_mult
+        )
         self.leap_glide_timer = 0.0
         self.planned_move = self.entity.plan_move() or ""
 
@@ -677,12 +684,20 @@ class EnemyAttackState(State["Enemy"]):
         """
         self.entity.face_player()
         name = str(kwargs["move"]) if "move" in kwargs else self.entity.attack_name
-        if name is not None:
-            self.entity.combat.start_attack(move_id(name))
+        if name is not None and self.entity.combat.start_attack(move_id(name)):
+            self.entity.remember_move(name)
 
     def update(self, delta_time: float) -> str | None:
-        """Update the state and return to idle when the attack finishes."""
+        """Update the state and return to idle when the attack finishes.
+
+        A boss leaves a punish window behind: the recovery is the player's
+        reward for reading the pattern, and it is data, not a lucky pause.
+        """
         if not self.entity.combat.is_attacking:
+            boss = self.entity.boss_config
+            if boss is not None and boss.phases:
+                phase = boss.phases[min(self.entity.boss_phase, len(boss.phases) - 1)]
+                self.entity.boss_punish_timer = phase.punish_window_s
             return EnemyState.IDLE
         return None
 

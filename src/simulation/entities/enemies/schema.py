@@ -20,6 +20,35 @@ class EnemyMove:
 
 
 @dataclass(frozen=True)
+class BossPhase:
+    """One phase of a boss fight: the moves it may use and how it changes.
+
+    ``health_threshold`` is a fraction of maximum health: the phase is entered
+    when health drops to it or below, the last matching phase winning, so a
+    single blow that skips two thresholds still passes through both in order.
+    """
+
+    health_threshold: float
+    #: Attack names this phase may choose; empty means every move of the type.
+    moves: tuple[str, ...] = ()
+    speed_mult: float = 1.0
+    #: Shortest wind-up a move of this phase must have, in seconds. Enforced at
+    #: load: an unreadable attack is a data error, not a surprise in play.
+    telegraph_min_s: float = 0.4
+    #: Seconds the boss stands open after one of its attacks finishes.
+    punish_window_s: float = 2.0
+
+
+@dataclass(frozen=True)
+class BossConfig:
+    """A boss is an enemy with phases layered over the shared brain."""
+
+    phases: tuple[BossPhase, ...]
+    #: Seconds of invulnerability while a phase change is announced.
+    transition_invuln_s: float = 1.0
+
+
+@dataclass(frozen=True)
 class EnemyConfig:
     """Reusable data needed to create an enemy type."""
 
@@ -65,6 +94,8 @@ class EnemyConfig:
     retreat_health: float = 0.0
     #: Optional behaviours the type turns on: "ambush", "flee", "support".
     behavior_flags: frozenset[str] = frozenset()
+    #: Phases of a boss fight, or None for an ordinary enemy.
+    boss: BossConfig | None = None
     patrol_interval: float = 2.0
     idle_duration: float = 0.5
     has_ai: bool = True

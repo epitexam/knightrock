@@ -17,7 +17,12 @@ from src.simulation.data.attacks import (
     read_attack_definition,
     read_attacks_file,
 )
-from src.simulation.data.enemies import ENEMIES_FILENAME, enemy_config_to_dict, read_enemies_file
+from src.simulation.data.enemies import (
+    ENEMIES_FILENAME,
+    enemy_config_to_dict,
+    read_enemies_file,
+    read_enemy_config,
+)
 from src.simulation.data.errors import GameplayDataError
 from src.simulation.data.levels import LEVELS_FILENAME, levels_to_dict, read_levels_file
 from src.simulation.data.player import PLAYER_FILENAME, read_player_file
@@ -271,6 +276,84 @@ def test_read_enemies_file_with_attack_set_reference(tmp_path: Path) -> None:
     assert config.chase_speed == 120.0  # dataclass default
     assert config.patrol_speed is None  # derived from chase_speed at runtime
     assert config.has_ai is True  # dataclass default
+
+
+def _boss_enemy(boss: dict) -> dict:
+    return {
+        "size": [36.0, 48.0],
+        "color": [60, 130, 60],
+        "health": 60.0,
+        "attacks": "goblin",
+        "attack_name": "claw_swipe",
+        "boss": boss,
+    }
+
+
+def test_read_enemies_file_with_a_boss_block(tmp_path: Path) -> None:
+    attack_sets = {"goblin": dict(GOBLIN_ATTACKS)}
+    doc = {
+        "version": 1,
+        "enemies": {
+            "boss": _boss_enemy(
+                {
+                    "phases": [
+                        {"health_threshold": 1.0, "moves": ["claw_swipe"], "telegraph_min_s": 0.0},
+                        {
+                            "health_threshold": 0.5,
+                            "moves": ["claw_swipe"],
+                            "speed_mult": 1.3,
+                            "telegraph_min_s": 0.0,
+                            "punish_window_s": 1.0,
+                        },
+                    ],
+                    "transition_invuln_s": 0.5,
+                }
+            )
+        },
+    }
+    path = _write(tmp_path / "enemies.json", doc)
+
+    config = read_enemies_file(path, attack_sets)["boss"]
+
+    assert config.boss is not None
+    assert [phase.health_threshold for phase in config.boss.phases] == [1.0, 0.5]
+    assert config.boss.phases[1].speed_mult == 1.3
+    assert config.boss.transition_invuln_s == 0.5
+    reparsed = read_enemy_config(enemy_config_to_dict(config), "boss", attack_sets)
+    assert reparsed == config
+
+
+@pytest.mark.parametrize(
+    ("boss", "message"),
+    [
+        ({"phases": []}, "non-empty"),
+        ({"phases": [{"health_threshold": 0.0}]}, "health_threshold"),
+        (
+            {"phases": [{"health_threshold": 0.5}, {"health_threshold": 0.5}]},
+            "decreasing",
+        ),
+        (
+            {"phases": [{"health_threshold": 1.0, "moves": ["no_such_move"]}]},
+            "not one of this enemy's attacks",
+        ),
+        (
+            {
+                "phases": [
+                    {"health_threshold": 1.0, "moves": ["claw_swipe"], "telegraph_min_s": 99.0}
+                ]
+            },
+            "telegraph minimum",
+        ),
+        ({"phases": [{"health_threshold": 1.0}], "unknown_key": 1}, "unknown"),
+    ],
+)
+def test_a_malformed_boss_block_is_refused(tmp_path: Path, boss: dict, message: str) -> None:
+    attack_sets = {"goblin": dict(GOBLIN_ATTACKS)}
+    doc = {"version": 1, "enemies": {"boss": _boss_enemy(boss)}}
+    path = _write(tmp_path / "enemies.json", doc)
+
+    with pytest.raises(GameplayDataError, match=message):
+        read_enemies_file(path, attack_sets)
 
 
 def test_read_enemies_file_explicit_patrol_speed(tmp_path: Path) -> None:

@@ -11,7 +11,7 @@ from pygame.sprite import Group
 from src.platform.assets import shared_library
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
-from src.simulation.entities.enemies.schema import EnemyConfig, EnemyMove
+from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.perception.awareness import Phase
@@ -133,6 +133,10 @@ class Enemy(Entity):
     aggression: float
     retreat_health: float
     behavior_flags: frozenset[str]
+    boss_config: BossConfig | None
+    boss_phase: int
+    recent_moves: tuple[str, ...]
+    boss_punish_timer: float
     perception: PerceptionState
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
@@ -237,6 +241,12 @@ class Enemy(Entity):
         self.aggression = config.aggression
         self.retreat_health = config.retreat_health
         self.behavior_flags = config.behavior_flags
+        self.boss_config = config.boss
+        self.boss_phase = 0
+        # Last two attacks, for the "never three in a row" rule. A tuple of
+        # strings is plain data, so it snapshots with the rest of the enemy.
+        self.recent_moves = ()
+        self.boss_punish_timer = 0.0
         self.perception = PerceptionState()
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
@@ -402,6 +412,7 @@ class Enemy(Entity):
 
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
+        self._update_boss_phase()
         # A cone only means something if it points where the enemy is looking.
         # Turning toward the player on every free tick made a 360-degree
         # detector out of any cone; now the face follows certainty instead.
@@ -414,6 +425,80 @@ class Enemy(Entity):
             self.face_player()
         self._tick_guard(delta_time)
         self._tick_counter(delta_time)
+
+    def _update_boss_phase(self) -> None:
+        """Step into every phase whose threshold health has passed.
+
+        A blow that skips two thresholds enters both, in order, on consecutive
+        ticks -- the loop below sets ``boss_phase`` to the highest reached index
+        at once, but a phase is only ever announced with its own invulnerable
+        pause because the transition resets the state each time it fires.
+        """
+        boss = self.boss_config
+        if boss is None or self.max_health <= 0.0:
+            return
+        fraction = self.health / self.max_health
+        target = 0
+        for index, phase in enumerate(boss.phases):
+            if fraction <= phase.health_threshold:
+                target = index
+        if target <= self.boss_phase:
+            return
+        self.boss_phase = target
+        self.vitals.invincibility_timer = max(
+            self.vitals.invincibility_timer, boss.transition_invuln_s
+        )
+        self.boss_punish_timer = 0.0
+        self.state_machine.change_state(EnemyState.IDLE, force=True)
+
+    @property
+    def boss_speed_mult(self) -> float:
+        """How fast the current boss phase makes the fighter."""
+        boss = self.boss_config
+        if boss is None or not boss.phases:
+            return 1.0
+        return boss.phases[min(self.boss_phase, len(boss.phases) - 1)].speed_mult
+
+    def remember_move(self, name: str) -> None:
+        """Keep the last two attacks a boss threw."""
+        if self.boss_config is None:
+            return
+        self.recent_moves = (self.recent_moves + (name,))[-2:]
+
+    def _plan_boss_move(self) -> str | None:
+        """Score the phase's moves by reach, fit and freshness -- no dice.
+
+        A boss that picks at random cannot be learned; one that repeats the
+        same attack three times cannot be respected. Reach and fit decide what
+        is sensible, the repeat penalty decides what is readable.
+        """
+        boss = self.boss_config
+        if boss is None or not self.moves:
+            return None
+        phase = boss.phases[min(self.boss_phase, len(boss.phases) - 1)]
+        candidates = [move for move in self.moves if not phase.moves or move.name in phase.moves]
+        if not candidates:
+            return None
+        distance = (
+            abs(self.player.hitbox.centerx - self.hitbox.centerx)
+            if self.player is not None
+            else 0.0
+        )
+        scored: list[tuple[float, str]] = []
+        for move in candidates:
+            if (
+                len(self.recent_moves) >= 2
+                and self.recent_moves[-1] == self.recent_moves[-2] == move.name
+            ):
+                continue  # never three in a row, whatever the table says
+            fit = 1.0 - min(1.0, abs(move.range - distance) / max(move.range, 1.0))
+            reach = 1.0 if distance <= move.range else 0.0
+            repeats = self.recent_moves.count(move.name)
+            scored.append((reach * 2.0 + fit * move.weight - repeats * 0.5, move.name))
+        if not scored:
+            return candidates[0].name
+        scored.sort(key=lambda pair: (-pair[0], pair[1]))
+        return scored[0][1]
 
     def _tick_guard(self, delta_time: float) -> None:
         """Hold a guard while free to, and switch its height now and then."""
@@ -546,6 +631,9 @@ class Enemy(Entity):
             "perception_stimuli": self.perception.stimuli,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
+            "boss_phase": self.boss_phase,
+            "recent_moves": self.recent_moves,
+            "boss_punish_timer": self.boss_punish_timer,
         }
         return snapshot
 
@@ -573,11 +661,20 @@ class Enemy(Entity):
             caution_timer=float(extra.get("perception_caution_timer", 0.0)),
             memory_confidence=float(extra.get("perception_memory_confidence", 0.0)),
         )
+        self.boss_phase = int(extra.get("boss_phase", 0))
+        raw_moves = extra.get("recent_moves", ())
+        self.recent_moves = (
+            tuple(str(name) for name in raw_moves) if isinstance(raw_moves, tuple) else ()
+        )
+        self.boss_punish_timer = float(extra.get("boss_punish_timer", 0.0))
 
     def _on_reset(self) -> None:
         """Forget everything a previous life perceived."""
         super()._on_reset()
         self.perception = PerceptionState()
+        self.boss_phase = 0
+        self.recent_moves = ()
+        self.boss_punish_timer = 0.0
 
     def _update_state_machine(self, delta_time: float) -> None:
         """Update AI state machine or apply passive friction if AI is disabled."""
@@ -612,6 +709,8 @@ class Enemy(Entity):
         """
         if not self.moves:
             return None
+        if self.boss_config is not None:
+            return self._plan_boss_move()
         if len(self.moves) == 1:
             return self.moves[0].name
         roll = self.rng.random() * sum(move.weight for move in self.moves)
