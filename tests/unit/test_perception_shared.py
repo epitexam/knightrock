@@ -1,6 +1,7 @@
 """The two shared perception pieces: sound pathing and the team belief map."""
 
 import math
+from types import SimpleNamespace
 
 import pygame
 import pytest
@@ -38,6 +39,55 @@ def test_a_sealed_box_lets_no_sound_out() -> None:
 def test_a_grid_too_large_for_the_budget_is_declined() -> None:
     assert path_length((0.0, 0.0), (5000.0, 5000.0), [], 8.0, max_cells=64) is None
     assert path_length((0.0, 0.0), (10.0, 10.0), [], 0.0) is None
+
+
+def test_an_interest_ages_expires_and_is_bounded() -> None:
+    from src.simulation.perception.interests import InterestBoard
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    board = InterestBoard(limit=2)
+    board.emit("corpse", 10.0, 20.0, lifetime=1.0)
+    board.emit("corpse", 30.0, 20.0, lifetime=1.0)
+    board.emit("slam", 50.0, 20.0, priority=3, lifetime=1.0)
+    assert len(board.interests) == 2  # bounded, the priority one survives
+    assert board.interests[0].kind == "slam"
+    board.age(0.5)
+    assert board.interests[0].age == pytest.approx(0.5)
+    board.age(1.0)
+    assert board.is_empty()
+    assert PerceptionSettings.INTEREST_MAX >= 2
+
+
+def test_the_interest_board_round_trips_through_plain_state() -> None:
+    from src.simulation.perception.interests import InterestBoard
+
+    board = InterestBoard()
+    board.emit("corpse", 10.0, 20.0)
+    board.age(0.5)
+    saved = board.save_state()
+    restored = InterestBoard()
+    restored.load_state(saved)
+    assert restored.interests == board.interests
+    assert repr(restored.save_state()) == repr(saved)
+    restored.load_state("bad")
+    assert restored.is_empty()
+
+
+def test_a_reaped_enemy_leaves_a_corpse_interest() -> None:
+    from src.simulation.level.systems.gameplay_loop import CombatLoop
+    from src.simulation.perception.interests import InterestBoard
+
+    board = InterestBoard()
+    loop = CombatLoop()
+    loop.interest_sink = board
+    dead = SimpleNamespace(
+        is_dead=True,
+        hitbox=pygame.FRect(10.0, 10.0, 20.0, 20.0),
+        kill=lambda: None,
+    )
+    loop.remove_dead_entities([dead], player=None)
+    assert board.interests[0].kind == "corpse"
+    assert (board.interests[0].x, board.interests[0].y) == (20.0, 20.0)
 
 
 def test_the_belief_seeds_spreads_and_picks_its_likeliest_cell() -> None:

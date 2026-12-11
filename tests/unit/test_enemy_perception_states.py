@@ -11,6 +11,7 @@ from src.simulation.settings import Turn
 from src.simulation.states.enemy_states import (
     EnemyChaseState,
     EnemyHurtState,
+    EnemyIdleState,
     EnemyPatrolState,
     EnemySearchState,
     EnemyState,
@@ -42,6 +43,7 @@ def _stub(
         chase_speed=120.0,
         patrol_direction=1,
         patrol_interval=2.0,
+        idle_duration=0.5,
         suspicion_duration=suspicion,
         search_duration=search,
         belief_map=None,
@@ -61,6 +63,7 @@ def _stub(
         health=10.0,
         max_health=10.0,
         last_hit_from_x=0.0,
+        announce=Mock(),
         face_towards=Mock(),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
@@ -156,6 +159,24 @@ def test_a_third_searcher_stays_on_patrol_and_the_second_takes_the_next_point() 
     capped.enter()
     assert capped.stalled is True
     assert capped.update(1 / 60) == EnemyState.PATROL
+
+
+def test_idle_investigates_a_stimulus_without_a_memory() -> None:
+    entity = _stub()
+    entity.perception.stimuli = (Stimulus("corpse", 200.0, 0.0),)
+    state = EnemyIdleState(entity)
+    state.enter()
+    state.timer = 0.0
+    assert state.update(1 / 60) == EnemyState.SEARCH
+
+
+def test_search_walks_to_a_stimulus_when_nothing_was_seen() -> None:
+    entity = _stub(search=5.0)
+    entity.perception.stimuli = (Stimulus("corpse", 300.0, 0.0),)
+    state = EnemySearchState(entity)
+    state.enter()
+    state.update(1 / 60)
+    assert entity.move_axis == 1.0
 
 
 def test_search_heads_the_way_the_target_went() -> None:

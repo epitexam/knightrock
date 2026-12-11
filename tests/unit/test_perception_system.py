@@ -270,6 +270,31 @@ def test_without_a_view_the_off_screen_rule_does_not_apply() -> None:
     assert best_stimulus(guard.perception.stimuli) is not None
 
 
+def test_a_world_interest_in_view_becomes_a_stimulus() -> None:
+    perceiver = StubPerceiver()
+    system = PerceptionSystem(config())
+    system.interest_board.emit("corpse", 150.0, 10.0)
+    system.process(0.1, [perceiver], None)
+    stimulus = best_stimulus(perceiver.perception.stimuli)
+    assert stimulus is not None and stimulus.kind == "corpse"
+
+
+def test_an_interest_behind_a_wall_or_out_of_range_is_not_noticed() -> None:
+    grid = SpatialHash()
+    grid.add(StubWall(100.0))
+    behind = StubPerceiver()
+    system = PerceptionSystem(config())
+    system.interest_board.emit("corpse", 150.0, 10.0)
+    system.process(0.1, [behind], None, spatial_hash=grid)
+    assert best_stimulus(behind.perception.stimuli) is None
+
+    far = StubPerceiver()
+    fresh = PerceptionSystem(config())
+    fresh.interest_board.emit("corpse", 5000.0, 10.0)
+    fresh.process(0.1, [far], None)
+    assert best_stimulus(far.perception.stimuli) is None
+
+
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue = NoiseQueue()
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))

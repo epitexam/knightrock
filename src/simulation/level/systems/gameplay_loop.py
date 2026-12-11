@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from src.simulation.level.systems.projectile_system import ProjectileSystem
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
+from src.simulation.perception.interests import InterestBoard
 from src.simulation.perception.model import Noise
 from src.simulation.perception.system import NullPerceptionSystem, PerceptionSystem
 from src.simulation.physics.entity_grid import EntityGrid
@@ -75,6 +76,9 @@ class CombatLoop:
         self.entity_grid: EntityGrid = EntityGrid(cell_size=World.HASH_CELL_SIZE)
         #: Leaves a body behind for a reaped fighter; nothing without one.
         self.reaper_feedback: FeedbackSystem | None = feedback_system
+        #: Where a death is announced as something worth investigating. A bare
+        #: combat loop has nothing listening; a level wires the perception board.
+        self.interest_sink: InterestBoard | None = None
 
     def begin_tick(self, delta_time: float) -> float:
         """Advance hit-stop timing and return the simulation delta."""
@@ -151,6 +155,12 @@ class CombatLoop:
             if entity.is_dead and entity is not player:
                 if self.reaper_feedback is not None:
                     self.reaper_feedback.before_removal(entity)
+                if self.interest_sink is not None:
+                    # A body is a thing to notice before it is gone: the corpse
+                    # interest outlives the entity that made it.
+                    self.interest_sink.emit(
+                        "corpse", entity.hitbox.centerx, entity.hitbox.centery, priority=1
+                    )
                 entity.kill()
 
 
@@ -204,6 +214,9 @@ class GameplayLoop(CombatLoop):
         self.perception_system = (
             perception_system if perception_system is not None else NullPerceptionSystem()
         )
+        # Deaths become interests the guards can find, through the same board a
+        # level snapshots.
+        self.interest_sink = self.perception_system.interest_board
         self.spatial_hash = spatial_hash
         # The view the player sees, for the off-screen hearing rule. None in a
         # headless tick, where the rule simply does not apply.

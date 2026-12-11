@@ -65,8 +65,17 @@ def _searchers(entity: Enemy) -> int:
 
 
 def _can_search(entity: Enemy) -> bool:
-    """Whether a search is worth starting: something remembered, room in the squad."""
-    return entity.perception.has_last_known and _searchers(entity) < AI.MAX_SEARCHERS
+    """Whether a search is worth starting: a lead, and room in the squad.
+
+    A lead is a remembered player position or any perceived stimulus -- a
+    corpse is worth walking to even though the player was never seen.
+    """
+    perception = entity.perception
+    has_lead = (
+        perception.has_last_known
+        or best_stimulus(perception.stimuli, PerceptionSettings.INVESTIGABLE_STIMULI) is not None
+    )
+    return has_lead and _searchers(entity) < AI.MAX_SEARCHERS
 
 
 class EnemyTurnState(TurnState["Enemy"]):
@@ -579,6 +588,18 @@ class EnemySearchState(State["Enemy"]):
         ordered = sorted(searchers, key=lambda other: other.id)
         return next((index for index, other in enumerate(ordered) if other is self.entity), 0)
 
+    def _anchor_x(self) -> float | None:
+        """What the sweep is centred on: the remembered player, else a stimulus.
+
+        A corpse or a shout is a lead even when the player was never seen, and
+        it is investigated without pretending it was the player's position.
+        """
+        perception = self.entity.perception
+        if perception.has_last_known:
+            return perception.last_known_x
+        stimulus = best_stimulus(perception.stimuli, PerceptionSettings.INVESTIGABLE_STIMULI)
+        return None if stimulus is None else stimulus.x
+
     def _target_x(self) -> float:
         direction = self.entity.perception.last_known_dir
         offsets = PerceptionSettings.SEARCH_OFFSETS_PX
@@ -586,7 +607,8 @@ class EnemySearchState(State["Enemy"]):
             offsets = (offsets[0], -offsets[1], -offsets[2])
         slot = self._slot()
         index = self.point_index if slot is None else slot
-        return self.entity.perception.last_known_x + offsets[index % len(offsets)]
+        anchor = self._anchor_x() or 0.0
+        return anchor + offsets[index % len(offsets)]
 
     def _belief_x(self) -> float | None:
         """Where the team's shared belief puts the player, if it has a guess.
@@ -604,7 +626,7 @@ class EnemySearchState(State["Enemy"]):
         entity = self.entity
         if _alerted(entity):
             return EnemyState.CHASE
-        if self.stalled or not entity.perception.has_last_known:
+        if self.stalled or self._anchor_x() is None:
             return EnemyState.PATROL
         self.timer -= delta_time
         if self.timer <= 0.0:
@@ -776,6 +798,9 @@ class EnemyHurtState(HurtState["Enemy"]):
         honest about being one: it aims a search, it does not reveal a position.
         """
         super().enter(previous, **kwargs)
+        # A hurt ally is a sound the squad reacts to: not a shared position,
+        # just a reason to look toward where the shout came from.
+        self.entity.announce(1.0, "ally_hurt", priority=2)
         perception = self.entity.perception
         perception.awareness = 1.0
         perception.phase = Phase.ALERT

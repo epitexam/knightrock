@@ -181,6 +181,7 @@ def step_perception(
     lose_grace_s: float = PerceptionSettings.LOSE_GRACE_S,
     caution_floor: float = PerceptionSettings.CAUTION_FLOOR,
     caution_duration_s: float = PerceptionSettings.CAUTION_DURATION_S,
+    extra_stimuli: tuple[Stimulus, ...] = (),
 ) -> PerceptionState:
     """Fold one tick of sight and one optional noise into a new state.
 
@@ -210,6 +211,11 @@ def step_perception(
         strength = max(
             strength, min(1.0, noise.loudness * PerceptionSettings.NOISE_AWARENESS_SCALE)
         )
+    # World interests -- a corpse, a broken thing -- are seen, not heard, so
+    # they carry their own strength. They can still only confirm through sight.
+    for stimulus in extra_stimuli:
+        stimuli = remember_stimulus(stimuli, stimulus)
+        strength = max(strength, min(1.0, stimulus.strength))
     result.stimuli = stimuli
 
     awareness = step(state.awareness, strength, config, delta_time)

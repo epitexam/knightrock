@@ -1132,6 +1132,14 @@ class Perception:
     #: enough to make them look, never enough to make them omniscient.
     TEAM_ALERT_RADIUS_PX = 400.0
     TEAM_ALERT_FLOOR = 0.55
+    #: World interests -- a corpse, a broken thing, a dropped item -- linger
+    #: this long and only the most pressing few are kept.
+    INTEREST_LIFETIME_S = 8.0
+    INTEREST_MAX = 16
+    INTEREST_STRENGTH = 0.6
+    #: Stimulus kinds a guard will walk to. A footstep makes it turn and look;
+    #: a corpse, a hurt ally or a team alert makes it go and check.
+    INVESTIGABLE_STIMULI = ("corpse", "ally_hurt", "team")
     #: Distance a fighter covers between two footstep noises. Short enough that
     #: a runner is audible within a guard's hearing reach, long enough that a
     #: standing crowd does not flood the queue.

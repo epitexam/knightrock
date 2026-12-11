@@ -27,7 +27,8 @@ src/
 │   └── enemies/   Data-driven configs, factory, per-type behaviour
 ├── perception/    Vision cone, line-of-sight geometry, awareness, perceiver
 │                  state, sound pathing (sound_path.py), the shared belief map
-│                  (belief_map.py) and the per-tick system with its noise queue
+│                  (belief_map.py), world interests (interests.py) and the
+│                  per-tick system with its noise queue
 ├── physics/       Collisions, gravity, movement, spatial hash, entity grid
 ├── states/        State machines (player, enemies, shared reactions, turn)
 └── ui/            Player HUD, panels, world-space debug overlay

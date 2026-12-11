@@ -254,6 +254,9 @@ class Level:
         # of the level state so a rewind replays exactly the same noises.
         self.register_snapshot_provider("perception_noises", self.perception_system.noise_queue)
         self.register_snapshot_provider("perception_belief", self.perception_system.belief_map)
+        self.register_snapshot_provider(
+            "perception_interests", self.perception_system.interest_board
+        )
         self._wire_perception()
         self.projectile_system = ProjectileSystem(
             self.groups,

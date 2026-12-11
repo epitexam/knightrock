@@ -106,7 +106,10 @@ def _noop_stage(name: str, calls: list[str]):
 
 def _noop_perception_stage(calls: list[str]):
     """Records that perception ran before physics, with the real stage's shape."""
-    return SimpleNamespace(process=lambda *args: calls.append("perception"))
+    return SimpleNamespace(
+        process=lambda *args: calls.append("perception"),
+        interest_board=SimpleNamespace(emit=lambda *args, **kwargs: None),
+    )
 
 
 def _empty_groups() -> SimpleNamespace:

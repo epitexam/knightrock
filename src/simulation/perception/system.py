@@ -32,6 +32,7 @@ from src.simulation.perception.geometry import (
     sample_points,
     segment_first_hit,
 )
+from src.simulation.perception.interests import InterestBoard
 from src.simulation.perception.model import (
     Noise,
     PerceptionState,
@@ -125,6 +126,9 @@ class PerceptionSystem:
         #: Where the player probably is, shared by every guard; a level state
         #: restored by a rollback like the noise queue.
         self.belief_map = BeliefMap()
+        #: Noticed things in the world -- corpses, broken objects -- that each
+        #: guard has to see for itself before it cares.
+        self.interest_board = InterestBoard()
 
     @property
     def noise_queue(self) -> NoiseQueue:
@@ -149,6 +153,7 @@ class PerceptionSystem:
         if delta_time <= 0.0:
             return
         noises = self._noise_queue.drain()
+        self.interest_board.age(delta_time)
         budget = self.config.max_raycasts_per_tick
         watchers = list(perceivers)
         for perceiver in watchers:
@@ -168,6 +173,7 @@ class PerceptionSystem:
                 PerceptionSettings.LOSE_GRACE_S,
                 PerceptionSettings.CAUTION_FLOOR,
                 PerceptionSettings.CAUTION_DURATION_S,
+                self._interests(perceiver, spatial_hash, obstacles),
             )
         if PerceptionSettings.BELIEF_ENABLED:
             self.belief_map.advance(delta_time)
@@ -257,6 +263,48 @@ class PerceptionSystem:
         )
         self.belief_map.seed(sight.target_x, sight.target_y)
 
+    def _interests(
+        self,
+        perceiver: Perceiver,
+        spatial_hash: SpatialHash | None,
+        obstacles: Iterable[object],
+    ) -> tuple[Stimulus, ...]:
+        """World interests this guard can actually see, as stimuli.
+
+        Empty most of the time, and when not, the whole vision circle is
+        indexed once so each interest costs a handful of slab tests.
+        """
+        board = self.interest_board
+        if board.is_empty() or perceiver.vision_range <= 0.0:
+            return ()
+        eye = eye_point(perceiver.hitbox)
+        facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
+        half = math.radians(perceiver.vision_fov_deg) / 2.0
+        index = BoxIndex(
+            self._collect(
+                pygame.FRect(
+                    eye[0] - perceiver.vision_range,
+                    eye[1] - perceiver.vision_range,
+                    perceiver.vision_range * 2.0,
+                    perceiver.vision_range * 2.0,
+                ),
+                spatial_hash,
+                obstacles,
+                (perceiver,),
+            )
+        )
+        found: list[Stimulus] = []
+        for item in board.interests:
+            point = (item.x, item.y)
+            if not in_cone(
+                eye, facing, point, perceiver.vision_range, half, perceiver.vision_close_radius
+            ):
+                continue
+            if not line_is_clear(eye, point, index.near(eye, point)):
+                continue
+            found.append(Stimulus(item.kind, item.x, item.y, item.priority, item.strength))
+        return tuple(found)
+
     @staticmethod
     def _with_readout(
         perceiver: Perceiver,
@@ -268,6 +316,7 @@ class PerceptionSystem:
         lose_grace_s: float,
         caution_floor: float,
         caution_duration_s: float,
+        extra_stimuli: tuple[Stimulus, ...] = (),
     ) -> PerceptionState:
         """Advance the state, then record what the eye reported for the overlay.
 
@@ -284,6 +333,7 @@ class PerceptionSystem:
             lose_grace_s,
             caution_floor,
             caution_duration_s,
+            extra_stimuli,
         )
         hints = perceiver.render_hints
         hints.perception_distance = sight.distance
@@ -580,6 +630,8 @@ class NullPerceptionSystem:
 
     def __init__(self) -> None:
         self.noise_queue: NoiseQueue | NullNoiseQueue = NullNoiseQueue()
+        # Present so the level can register and wire it without a special case.
+        self.interest_board = InterestBoard()
 
     def process(
         self,
