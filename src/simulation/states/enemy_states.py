@@ -4,11 +4,14 @@ import math
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+import pygame
+
 from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
 from src.simulation.physics.platform_graph import RouteStep, Step
+from src.simulation.physics.spatial_hash import collider_box
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
@@ -365,7 +368,11 @@ class EnemyChaseState(State["Enemy"]):
                 # The platform graph already knows there is no way there from
                 # this edge: turning is not panic, it is the only move.
                 return EnemyState.LEDGE
-            if route is not None and route[0].kind is Step.DROP:
+            if (
+                route is not None
+                and route[0].kind is Step.DROP
+                and self._landing_is_safe(route[0].x)
+            ):
                 # Deliberate fall: the graph says the way down leads to the
                 # player, so walk off the edge instead of turning away from it.
                 direction = 1.0 if route[0].x >= entity.hitbox.centerx else -1.0
@@ -385,6 +392,19 @@ class EnemyChaseState(State["Enemy"]):
                 entity.apply_horizontal_movement(delta_time)
                 return None
         return EnemyState.LEDGE
+
+    def _landing_is_safe(self, x: float) -> bool:
+        """Whether a fall at ``x`` avoids a hazard within drop reach.
+
+        A chute onto spikes is not a route, it is a death. The hazard bodies are
+        wired in by the level; an empty set means "nothing known to avoid".
+        """
+        probe = pygame.FRect(x - 10.0, self.entity.hitbox.bottom, 20.0, AI.MAX_LEDGE_DROP_PX)
+        for hazard in self.entity.hazard_sprites:
+            box = collider_box(hazard)
+            if box is not None and probe.colliderect(box):
+                return False
+        return True
 
     def _route_to_player(self) -> tuple[RouteStep, ...] | None:
         """The platform graph's route from here to the player, if any.

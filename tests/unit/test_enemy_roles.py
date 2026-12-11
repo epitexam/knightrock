@@ -60,6 +60,7 @@ def _stub(
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
         platform_graph=None,
+        hazard_sprites=(),
         jump_range=Mock(return_value=200.0),
         jump_apex=Mock(return_value=100.0),
         support_boost_timer=0.0,
@@ -312,6 +313,22 @@ def test_a_chase_walks_off_when_the_graph_says_drop() -> None:
 
     assert state.update(1 / 60) is None
     assert entity.move_axis == 1.0  # toward the drop point, not a blind turn
+
+
+def test_a_drop_onto_a_hazard_is_refused() -> None:
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=500.0)
+    entity.is_at_ledge.return_value = True
+    entity.can_jump = False
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.DROP, 700.0, 200.0),)
+    )
+    entity.hazard_sprites = (SimpleNamespace(rect=pygame.FRect(690.0, 200.0, 20.0, 20.0)),)
+    state = _chase(entity)
+
+    assert state.update(1 / 60) is None
+    assert entity.move_axis == 0.0  # it waits, it does not fall onto the spikes
 
 
 def test_respect_backs_off_and_throws_nothing() -> None:

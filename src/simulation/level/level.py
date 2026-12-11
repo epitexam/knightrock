@@ -390,6 +390,7 @@ class Level:
             fighter.alert_board = self.perception_system.alert_board
             fighter.attack_director = self.combat_director
             fighter.platform_graph = self.platform_graph
+            fighter.hazard_sprites = self.groups.hazard_sprites
 
     def _release_reserve(self) -> None:
         """Bring in one reserve guard, wired like a placed one."""

@@ -2,7 +2,7 @@
 
 import math
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Protocol
 
 import pygame
@@ -179,6 +179,8 @@ class Enemy(Entity):
     attack_director: CombatDirector | None = None
     #: Static terrain graph, shared with the level; derived, never snapshotted.
     platform_graph: PlatformGraph | None = None
+    #: Hazard bodies, wired by the level, so a drop can be refused over spikes.
+    hazard_sprites: Iterable[pygame.sprite.Sprite] = ()
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool

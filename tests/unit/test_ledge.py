@@ -258,6 +258,7 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
         platform_graph=None,
+        hazard_sprites=(),
         support_speed_mult=1.0,
         retreat_health=0.0,
         behavior_flags=frozenset(),
