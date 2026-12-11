@@ -2,7 +2,7 @@
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
 import pygame
@@ -146,6 +146,7 @@ class Enemy(Entity):
     retreat_health: float
     behavior_flags: frozenset[str]
     stealth_takedown: bool
+    think_weights: Mapping[str, float]
     boss_config: BossConfig | None
     boss_phase: int
     recent_moves: tuple[str, ...]
@@ -268,6 +269,7 @@ class Enemy(Entity):
         self.retreat_health = config.retreat_health
         self.behavior_flags = config.behavior_flags
         self.stealth_takedown = config.stealth_takedown
+        self.think_weights = dict(config.think_weights)
         self.boss_config = config.boss
         self.boss_phase = 0
         # Last two attacks, for the "never three in a row" rule. A tuple of
@@ -515,7 +517,7 @@ class Enemy(Entity):
         )
         # A recovering swing is no longer a threat: it is an invitation.
         attacking = 0.0 if recovery else (1.0 if swinging else 0.0)
-        return {
+        inputs = {
             "visible": 1.0 if self.perception.visible else 0.0,
             "player_attacking": attacking,
             "player_recovery": recovery,
@@ -526,6 +528,13 @@ class Enemy(Entity):
             "health": max(0.0, min(1.0, health)),
             "danger": 1.0 - max(0.0, min(1.0, health)),
         }
+        # The type's own bias: a rusher underweights the player's swing, a
+        # skirmisher overweights it. Unknown keys are ignored, not an error,
+        # so a weight can be left in the data after an input is renamed.
+        for key, weight in self.think_weights.items():
+            if key in inputs:
+                inputs[key] = max(0.0, min(1.0, inputs[key] * weight))
+        return inputs
 
     def _think(self, delta_time: float) -> None:
         """Run the decision layer with a reaction delay and a commitment.
@@ -553,9 +562,23 @@ class Enemy(Entity):
         if self.think_commit > 0.0:
             return
         choice = choose(self._think_inputs(), THINKER_DECISIONS, self.thought, AI.THINK_HYSTERESIS)
+        # One flanker at a time: a second one would take the same side and the
+        # squad would be no better spread than without the role.
+        if choice == "flank" and self._flank_taken():
+            choice = "engage"
         if choice != self.thought:
             self.think_pending = choice
             self.think_reaction = AI.THINK_REACTION_S
+
+    def _flank_taken(self) -> bool:
+        """Whether another engaged ally is already the flanker."""
+        return any(
+            isinstance(other, Enemy)
+            and other is not self
+            and other.player is self.player
+            and other.thought == "flank"
+            for other in self.roster
+        )
 
     def _engagement_point(self) -> float:
         """The spot on the ring this fighter should head for."""

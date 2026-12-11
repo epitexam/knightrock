@@ -194,6 +194,8 @@ class EnemyChaseState(State["Enemy"]):
         "leap_glide_timer",
         "planned_move",
         "support_timer",
+        "strafe_timer",
+        "strafe_active",
     )
 
     """Chase state: the enemy moves towards the player."""
@@ -206,6 +208,10 @@ class EnemyChaseState(State["Enemy"]):
         self.jump_cooldown_timer = 0.0
         self.leap_glide_timer = 0.0
         self.support_timer = 0.0
+        # Waiting for an attack slot is still a performance: it steps back and
+        # forth instead of freezing, so the player reads a fighter sizing them up.
+        self.strafe_timer = 0.0
+        self.strafe_active = False
         # The attack this chase closes in for, chosen on entry.
         self.planned_move = ""
 
@@ -239,14 +245,7 @@ class EnemyChaseState(State["Enemy"]):
         # Respecting the player's swing means not walking into it, so the wait
         # branch and the attack branch are both closed while it backs off.
         respecting = self.entity.thought == "respect"
-        if (
-            not respecting
-            and self.entity.is_player_in_range(reach)
-            and not self.entity.attack_slot_free()
-        ):
-            self.entity.move_axis = 0.0
-            self.entity.face_player()
-            self.entity.apply_horizontal_movement(delta_time)
+        if not respecting and self._wait_for_slot(reach, delta_time):
             return None
 
         if not self._steer():
@@ -269,6 +268,28 @@ class EnemyChaseState(State["Enemy"]):
         if not self.entity.perception.visible:
             return EnemyState.SEARCH
         return None
+
+    def _wait_for_slot(self, reach: float, delta_time: float) -> bool:
+        """Hold at striking distance until an attack slot frees.
+
+        Not a freeze: the fighter steps in and out with its guard up, which is
+        what a person waiting their turn looks like.
+        """
+        entity = self.entity
+        if not entity.is_player_in_range(reach) or entity.attack_slot_free():
+            return False
+        self.strafe_timer -= delta_time
+        if self.strafe_timer <= 0.0:
+            self.strafe_timer = 0.4
+            self.strafe_active = not self.strafe_active
+        player = entity.player
+        toward = (
+            1.0 if player is not None and player.hitbox.centerx > entity.hitbox.centerx else -1.0
+        )
+        entity.move_axis = -toward if self.strafe_active else 0.0
+        entity.face_player()
+        entity.apply_horizontal_movement(delta_time)
+        return True
 
     def _steer(self) -> bool:
         """Pick this tick's horizontal axis; False when a pivot took the tick.

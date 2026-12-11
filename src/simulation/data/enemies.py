@@ -116,6 +116,21 @@ def _read_preferred_range(raw: JsonValue, where: str) -> tuple[float, float] | N
     return low, high
 
 
+def _read_think_weights(raw: JsonValue, where: str) -> dict[str, float]:
+    """Per-input multipliers for the decision layer; absent means all ones."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise GameplayDataError(f"{where}: think_weights must be an object")
+    weights: dict[str, float] = {}
+    for key, value in raw.items():
+        weight = read_number(value, f"{where}.{key}")
+        if weight < 0.0:
+            raise GameplayDataError(f"{where}.{key}: a weight must not be negative")
+        weights[str(key)] = weight
+    return weights
+
+
 def _read_behavior_flags(raw: JsonValue, where: str) -> frozenset[str]:
     """The optional behaviours a type turns on, each from the known set."""
     if raw is None:
@@ -309,6 +324,7 @@ def read_enemy_config(
             stealth_takedown=read_bool(
                 raw.get("stealth_takedown", True), f"{where}.stealth_takedown"
             ),
+            think_weights=_read_think_weights(raw.get("think_weights"), f"{where}.think_weights"),
             patrol_interval=read_number(
                 raw.get("patrol_interval", 2.0), f"{where}.patrol_interval"
             ),
@@ -432,6 +448,7 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         "retreat_health": config.retreat_health,
         "behavior_flags": sorted(config.behavior_flags),
         "stealth_takedown": config.stealth_takedown,
+        **({"think_weights": dict(config.think_weights)} if config.think_weights else {}),
         **({"boss": boss_config_to_dict(config.boss)} if config.boss is not None else {}),
         "vision_range": config.vision_range,
         "vision_fov_deg": config.vision_fov_deg,

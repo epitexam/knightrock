@@ -270,6 +270,15 @@ def test_an_armored_type_refuses_the_takedown() -> None:
     assert warden.is_dead is False
 
 
+def test_a_waiting_attacker_steps_back_instead_of_standing_still() -> None:
+    entity = _stub(player_x=130.0)
+    entity.is_player_in_range.return_value = True
+    entity.attack_slot_free.return_value = False
+    state = _chase(entity)
+    state.update(1 / 60)
+    assert entity.move_axis == -1.0  # away from a player on the right
+
+
 def test_respect_backs_off_and_throws_nothing() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "respect"
@@ -277,6 +286,14 @@ def test_respect_backs_off_and_throws_nothing() -> None:
     state.update(1 / 60)
     assert entity.move_axis == -1.0  # away from a player on the right
     entity.state_machine.change_state.assert_not_called()
+
+
+def test_a_type_weight_scales_its_input() -> None:
+    enemy = _real_enemy()
+    enemy.think_weights = {"player_attacking": 0.5}
+    enemy.player = _player(enemy.hitbox.centerx + 30.0)
+    enemy.player.combat.is_attacking = True
+    assert enemy._think_inputs()["player_attacking"] == pytest.approx(0.5)
 
 
 def test_a_thought_waits_for_its_reaction_time_then_commits() -> None:

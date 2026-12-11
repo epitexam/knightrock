@@ -19,6 +19,14 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Profondeur IA (2026-12-11)** : couche de décision utility (`src/simulation/ai/`)
+> avec considérations/courbes, hystérésis, délai de réaction et engagement ;
+> réaction à l'état du joueur (respecter une attaque, punir un recovery) ;
+> sélection de point d'engagement sur un anneau scoré ; revendication exclusive
+> du flanqueur ; attente active (pas de figement) ; et `think_weights` par type
+> dans `enemies.json`. Restent : barks textuels, inspecteur IA en debug, et un
+> directeur de combat.
+>
 > **Regard incliné (2026-12-11)** : `gaze_pitch` (scalaire snapshoté, ±30°,
 > vitesse de rotation bornée) oriente la vue vers le stimulus ou la LKP, sans
 > toucher au `facing_right` du combat ni à l'attaque. Le cône de debug s'incline

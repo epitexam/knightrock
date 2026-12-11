@@ -71,6 +71,9 @@
       "aggression": 1.0,
       "retreat_health": 0.0,
       "behavior_flags": [],
+      "think_weights": {
+        "player_attacking": 0.4
+      },
       "vision_range": 360.0,
       "vision_fov_deg": 110.0,
       "vision_close_radius": 40.0,
@@ -138,6 +141,9 @@
       "aggression": 0.6,
       "retreat_health": 0.0,
       "behavior_flags": [],
+      "think_weights": {
+        "closeness": 0.8
+      },
       "vision_range": 200.0,
       "vision_fov_deg": 200.0,
       "vision_close_radius": 48.0,
@@ -310,6 +316,9 @@
       "behavior_flags": [
         "ambush"
       ],
+      "think_weights": {
+        "danger": 0.6
+      },
       "vision_range": 320.0,
       "vision_fov_deg": 70.0,
       "vision_close_radius": 36.0,
@@ -426,6 +435,9 @@
       "behavior_flags": [
         "flee"
       ],
+      "think_weights": {
+        "player_attacking": 1.4
+      },
       "vision_range": 420.0,
       "vision_fov_deg": 140.0,
       "vision_close_radius": 44.0,
@@ -500,6 +512,10 @@
       "retreat_health": 0.0,
       "behavior_flags": [],
       "stealth_takedown": false,
+      "think_weights": {
+        "player_attacking": 0.5,
+        "danger": 0.5
+      },
       "vision_range": 340.0,
       "vision_fov_deg": 100.0,
       "vision_close_radius": 48.0,

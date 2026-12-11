@@ -99,6 +99,10 @@ class EnemyConfig:
     #: Whether an unnoticed blow from behind is lethal. A big armored type can
     #: refuse it, which turns the takedown into a puzzle rather than a rule.
     stealth_takedown: bool = True
+    #: Multipliers on the decision layer's inputs, by input name: a rusher
+    #: shrugs off the player's swing (low ``player_attacking``), a skirmisher
+    #: respects it more. This is how each type thinks differently without code.
+    think_weights: Mapping[str, float] = field(default_factory=dict)
     patrol_interval: float = 2.0
     idle_duration: float = 0.5
     has_ai: bool = True
