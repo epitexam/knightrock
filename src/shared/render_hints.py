@@ -56,6 +56,15 @@ class RenderHints:
 
     perception_mark_timer: float = 0.0
 
+    def pop_mark(self, mark: str, duration: float) -> None:
+        """Show a mark now and let it retract after ``duration``.
+
+        The one write path for both the perception system and the attack state,
+        so a new tier cannot be spelled differently in two places.
+        """
+        self.perception_mark = mark
+        self.perception_mark_timer = duration
+
     def tick(self, delta_time: float) -> None:
         """Run the three timers down; the other two are written each tick by their owners."""
         if self.flash_timer > 0.0:

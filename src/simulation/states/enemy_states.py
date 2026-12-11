@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.awareness import Phase
-from src.simulation.perception.model import best_stimulus
+from src.simulation.perception.model import best_stimulus, mark_for
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
@@ -747,6 +747,10 @@ class EnemyAttackState(State["Enemy"]):
         name = str(kwargs["move"]) if "move" in kwargs else self.entity.attack_name
         if name is not None and self.entity.combat.start_attack(move_id(name)):
             self.entity.remember_move(name)
+            # The third tier: it is not just alerted any more, it is swinging.
+            self.entity.render_hints.pop_mark(
+                mark_for(Phase.ALERT, True, combat=True), PerceptionSettings.MARK_DURATION_S
+            )
 
     def update(self, delta_time: float) -> str | None:
         """Update the state and return to idle when the attack finishes.

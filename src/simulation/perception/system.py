@@ -353,8 +353,7 @@ class PerceptionSystem:
         if updated.phase is not perceiver.perception.phase:
             mark = mark_for(updated.phase, sight.visible)
             if mark:
-                hints.perception_mark = mark
-                hints.perception_mark_timer = PerceptionSettings.MARK_DURATION_S
+                hints.pop_mark(mark, PerceptionSettings.MARK_DURATION_S)
         return updated
 
     def _sight(

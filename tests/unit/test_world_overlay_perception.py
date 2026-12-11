@@ -60,18 +60,21 @@ def _enemy() -> SimpleNamespace:
 
 
 @pytest.mark.parametrize(
-    ("phase", "visible", "expected"),
+    ("phase", "visible", "combat", "expected"),
     [
-        (Phase.UNAWARE, False, ""),
-        (Phase.SUSPICIOUS, False, "?"),
-        (Phase.ALERT, False, "!"),
-        (Phase.ALERT, True, "!!"),
+        (Phase.UNAWARE, False, False, ""),
+        (Phase.SUSPICIOUS, False, False, "?"),
+        (Phase.ALERT, False, False, "!"),
+        (Phase.ALERT, True, False, "!!"),
+        (Phase.ALERT, True, True, "!!!"),
     ],
 )
-def test_the_mark_follows_the_phase_change(phase: Phase, visible: bool, expected: str) -> None:
+def test_the_mark_follows_the_phase_change(
+    phase: Phase, visible: bool, combat: bool, expected: str
+) -> None:
     from src.simulation.perception.model import mark_for
 
-    assert mark_for(phase, visible) == expected
+    assert mark_for(phase, visible, combat) == expected
 
 
 def _band_above_bar(world_ui: WorldUI, enemy: SimpleNamespace) -> pygame.Rect:

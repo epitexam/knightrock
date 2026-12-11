@@ -207,6 +207,22 @@ def test_a_support_type_heals_a_nearby_ally() -> None:
     assert ally.support_boost_timer > 0.0
 
 
+def test_striking_pops_the_third_tier() -> None:
+    from src.shared.render_hints import RenderHints
+    from src.simulation.states.enemy_states import EnemyAttackState
+
+    entity = _stub()
+    entity.attack_name = "claw_swipe"
+    entity.combat = SimpleNamespace(start_attack=Mock(return_value=True))
+    entity.render_hints = RenderHints()
+    entity.remember_move = Mock()
+
+    EnemyAttackState(entity).enter()
+
+    assert entity.render_hints.perception_mark == "!!!"
+    assert entity.render_hints.perception_mark_timer > 0.0
+
+
 def test_a_second_tank_may_not_attack_while_the_first_does() -> None:
     from src.simulation.data.provider import shipped_gameplay_data
     from src.simulation.entities.enemies.factory import create_enemy

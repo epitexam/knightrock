@@ -41,14 +41,18 @@ _PHASE_COLORS: dict[Phase, Color] = {
 
 
 def _mark_scale(progress: float) -> float:
-    """Snap out past full size, settle, then vanish: a comic exclamation."""
-    if progress < 0.12:
-        return 0.4 + 0.95 * (progress / 0.12)  # 0.4 -> 1.35, almost instantly
-    if progress < 0.3:
-        return 1.35 - 0.35 * ((progress - 0.12) / 0.18)  # settle back to 1.0
-    if progress < 0.55:
+    """Snap out past full size, settle, hold, then vanish: a comic exclamation.
+
+    The hold is the point: an overshoot that immediately shrinks reads as a
+    flicker, not as a mark.
+    """
+    if progress < 0.1:
+        return 0.5 + 0.8 * (progress / 0.1)  # 0.5 -> 1.3, almost instantly
+    if progress < 0.25:
+        return 1.3 - 0.3 * ((progress - 0.1) / 0.15)  # settle back to 1.0
+    if progress < 0.6:
         return 1.0
-    shrunk = 1.0 - ((progress - 0.55) / 0.45) ** 1.4
+    shrunk = 1.0 - ((progress - 0.6) / 0.4) ** 1.3
     return shrunk if shrunk > 0.0 else 0.0
 
 
@@ -269,14 +273,16 @@ class PerceptionLayer:
         self, glyph: str, font: pygame.font.Font, color: Color, scale: float
     ) -> pygame.Surface:
         """A cached scale step of the glyph: the pop never allocates per frame."""
-        step = max(0.25, round(scale * 4) / 4)
+        # Tenths, not quarters: coarser steps made the glyph jump in size from
+        # frame to frame, which read as the letters trembling.
+        step = max(0.1, round(scale * 10) / 10)
         key = (glyph, color, step)
         cached = self._scaled_cache.get(key)
         if cached is not None:
             return cached
         base = self._glyph_surface(glyph, font, color)
         cached = base if step == 1.0 else pygame.transform.scale_by(base, step)
-        if len(self._scaled_cache) >= 64:
+        if len(self._scaled_cache) >= 128:
             self._scaled_cache.pop(next(iter(self._scaled_cache)))
         self._scaled_cache[key] = cached
         return cached

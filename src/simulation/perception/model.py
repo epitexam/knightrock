@@ -56,12 +56,15 @@ class Stimulus(NamedTuple):
     age: float = 0.0
 
 
-def mark_for(phase: Phase, visible: bool) -> str:
-    """The comic mark a phase change deserves: doubt, alert, or confirmed.
+def mark_for(phase: Phase, visible: bool, combat: bool = False) -> str:
+    """The comic mark a phase change deserves: doubt, alert, confirmed, striking.
 
     Empty for calm: a guard settling down says nothing, it just lowers its
-    shoulders.
+    shoulders. ``combat`` is a state, not a certainty -- it is passed by the
+    attack itself, which knows it is swinging.
     """
+    if combat:
+        return "!!!"
     if phase is Phase.ALERT:
         return "!!" if visible else "!"
     if phase is Phase.SUSPICIOUS:
