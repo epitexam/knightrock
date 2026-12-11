@@ -55,8 +55,14 @@ toward one shape, `Signal(modality, kind, x, y, intensity, priority, source_id,
 age)` in `src/simulation/perception/signal.py`. The `SignalBoard` ages them,
 bounds them and serializes as plain tuples. Hearing already speaks it: the
 `NoiseQueue` is an adapter that turns the producers' ergonomic `Noise` into a
-hearing signal. Interests and any future sense are meant to join it, which is
-the next step of the plan in `docs/plan/ai-perception-system.md`.
+hearing signal. Interests and any future sense are meant to join it.
+
+Senses are registered, not hardcoded: `PerceptionSystem.senses` holds
+`SightSense` and `HearingSense` from `src/simulation/perception/senses.py`, each
+with its modality and its own rules. Adding an smell sense is a class and one
+registration. The pass gives them one shared ray budget per enemy and hands each
+a `SenseWorld` -- the target, walls, noises, view and concealment of the tick --
+so a sense never reaches into the level.
 
 ## The stealth loop
 

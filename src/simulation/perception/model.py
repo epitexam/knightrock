@@ -8,12 +8,32 @@ the system, which is what makes the awareness rules testable with a fake world.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple, Protocol
 
+import pygame
+
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase, step
 from src.simulation.perception.signal import Signal
 from src.simulation.settings import Perception as PerceptionSettings
+
+
+@dataclass(frozen=True)
+class PerceptionConfig:
+    """The few rules a caller may override at runtime.
+
+    Everything else is read straight from :class:`settings.Perception`, the one
+    tuning table: a mirrored field here would agree with it only until someone
+    edited one of the two.
+    """
+
+    awareness: AwarenessConfig = field(default_factory=AwarenessConfig)
+    peripheral_strength: float = PerceptionSettings.PERIPHERAL_STRENGTH
+    wall_attenuation: float = PerceptionSettings.WALL_ATTENUATION
+    max_raycasts_per_tick: int = PerceptionSettings.MAX_RAYCASTS_PER_TICK
+    #: Measure hearing around walls instead of just attenuating across them.
+    path_hearing: bool = True
 
 
 @dataclass(frozen=True)
@@ -257,3 +277,25 @@ def step_perception(
     result.awareness = awareness
     result.phase = phase(result.awareness, config, state.phase)
     return result
+
+
+class Perceiver(Protocol):
+    """The slice of a fighter the perception pass reads."""
+
+    hitbox: pygame.FRect
+    render_hints: RenderHints
+    facing_right: bool
+    #: Up is positive, in radians; 0 is level. Only sight uses it.
+    gaze_pitch: float
+    vision_range: float
+    vision_fov_deg: float
+    vision_close_radius: float
+    vision_occluded: bool
+    hearing_range: float
+    perception: PerceptionState
+
+
+class Target(Protocol):
+    """A sight target: any fighter with a hitbox."""
+
+    hitbox: pygame.FRect

@@ -177,6 +177,20 @@ def distance_falloff(distance: float, range_px: float, edge_factor: float) -> fl
     return 1.0 + (edge_factor - 1.0) * ratio
 
 
+def center(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
+    """The eye/ear point of a fighter: the centre of its hitbox."""
+    return (box.centerx, box.centery)
+
+
+def facing_of(facing_right: bool, pitch: float) -> tuple[float, float]:
+    """Unit gaze direction: the facing, tilted by the pitch.
+
+    Screen y grows downward, so a positive pitch (looking up) is a negative y.
+    """
+    side = 1.0 if facing_right else -1.0
+    return (side * math.cos(pitch), -math.sin(pitch))
+
+
 def eye_point(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
     """Where a fighter looks from: high on its body, not its feet."""
     return (box.centerx, box.top + box.height * 0.2)

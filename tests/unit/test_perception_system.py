@@ -7,9 +7,10 @@ import pytest
 
 from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig, Phase
-from src.simulation.perception.model import Noise, PerceptionState, best_stimulus
+from src.simulation.perception.model import Noise, PerceptionConfig, PerceptionState, best_stimulus
+from src.simulation.perception.senses import SightSense
 from src.simulation.perception.signal import Modality, Signal
-from src.simulation.perception.system import NoiseQueue, PerceptionConfig, PerceptionSystem
+from src.simulation.perception.system import NoiseQueue, PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 
 
@@ -231,23 +232,12 @@ def test_the_config_only_holds_runtime_overrides() -> None:
     }
 
 
-class CountingSystem(PerceptionSystem):
-    """Counts the occlusion rays one tick really casts."""
-
-    def __init__(self) -> None:
-        super().__init__(config())
-        self.rays = 0
-
-    def _clear(self, *args, **kwargs):  # type: ignore[no-untyped-def]
-        self.rays += 1
-        return super()._clear(*args, **kwargs)
-
-
 def test_sight_casts_at_most_three_rays_per_guard() -> None:
-    system = CountingSystem()
+    system = PerceptionSystem(config())
     guards = [StubPerceiver(x=float(index * 20)) for index in range(10)]
     system.process(0.1, guards, StubTarget(200.0))
-    assert 0 < system.rays <= 3 * len(guards)
+    sight = next(sense for sense in system.senses if isinstance(sense, SightSense))
+    assert 0 < sight.rays <= 3 * len(guards)
 
 
 def test_an_off_screen_guard_hears_minor_sounds_at_half_reach() -> None:
@@ -332,6 +322,19 @@ def test_the_mark_timer_runs_out_and_clears_the_glyph() -> None:
     assert hints.perception_mark == "!"
     hints.tick(0.1)
     assert hints.perception_mark == ""
+
+
+def test_the_default_senses_are_registered_in_order() -> None:
+    from src.simulation.perception.senses import HearingSense
+    from src.simulation.perception.signal import Modality
+
+    system = PerceptionSystem()
+    assert [sense.modality for sense in system.senses] == [
+        Modality.SIGHT,
+        Modality.HEARING,
+    ]
+    assert isinstance(system.senses[0], SightSense)
+    assert isinstance(system.senses[1], HearingSense)
 
 
 def test_a_fully_concealed_target_is_not_seen() -> None:

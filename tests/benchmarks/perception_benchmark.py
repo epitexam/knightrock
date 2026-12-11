@@ -21,8 +21,8 @@ import pygame
 from src.shared.render_hints import RenderHints
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
-from src.simulation.perception.model import Noise, PerceptionState
-from src.simulation.perception.system import PerceptionConfig, PerceptionSystem
+from src.simulation.perception.model import Noise, PerceptionConfig, PerceptionState
+from src.simulation.perception.system import PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 
 

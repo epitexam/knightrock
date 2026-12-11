@@ -48,6 +48,24 @@ class Signal(NamedTuple):
     age: float = 0.0
 
 
+def outranks(
+    candidate: Signal,
+    distance: float,
+    best: Signal | None,
+    best_distance: float,
+) -> bool:
+    """Whether a heard signal is a better candidate than the one held.
+
+    Priority first -- a gunshot beats a footstep however close the footstep is
+    -- then the nearest of equal priority.
+    """
+    if best is None:
+        return True
+    if candidate.priority != best.priority:
+        return candidate.priority > best.priority
+    return distance < best_distance
+
+
 class SignalBoard:
     """Recent signals, aged every tick and bounded."""
 
