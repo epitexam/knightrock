@@ -38,9 +38,11 @@
 > vitesse, bruit de dash et de saut, émis par un unique `Entity.announce()`.
 >
 > **Marques d'intention (2026-12-11)** : elles ne sont plus permanentes. Un
-> changement de phase pousse `?`/`!`/`!!` avec un éclat de BD pendant 0,6 s,
-> puis la marque dérive vers le haut et rétrécit. Timer dans `RenderHints`
-> (hors snapshot), déclenché par le système de perception.
+> changement de phase pousse `?`/`!`/`!!` pendant 0,35 s avec un dépassement
+> d'échelle puis une disparition rapide ; la marque dérive vers le haut. Timer
+> dans `RenderHints` (hors snapshot), déclenché par le système de perception.
+> Pas de fond : le glyphe contouré seul, mis à l'échelle depuis des surfaces
+> mises en cache.
 >
 > **Marques d'intention (2026-12-10)** : `?`/`??`/`!`/`!!` toujours affichés
 > au-dessus de la barre de vie ennemie (police pixelisée, cache de texte),

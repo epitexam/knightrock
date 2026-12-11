@@ -41,12 +41,15 @@ _PHASE_COLORS: dict[Phase, Color] = {
 
 
 def _mark_scale(progress: float) -> float:
-    """Pop in fast, hold, then shrink away: the comic timing of the mark."""
-    if progress < 0.2:
-        return 0.6 + 2.0 * progress
-    if progress < 0.6:
+    """Snap out past full size, settle, then vanish: a comic exclamation."""
+    if progress < 0.12:
+        return 0.4 + 0.95 * (progress / 0.12)  # 0.4 -> 1.35, almost instantly
+    if progress < 0.3:
+        return 1.35 - 0.35 * ((progress - 0.12) / 0.18)  # settle back to 1.0
+    if progress < 0.55:
         return 1.0
-    return max(0.0, 1.0 - (progress - 0.6) / 0.4)
+    shrunk = 1.0 - ((progress - 0.55) / 0.45) ** 1.4
+    return shrunk if shrunk > 0.0 else 0.0
 
 
 def _angle_delta(angle: float, facing: float) -> float:
@@ -104,6 +107,10 @@ class PerceptionLayer:
         self.renderer = renderer
         self.metrics_cache = metrics
         self._fan_cache: dict[int, tuple[tuple[object, ...], list[tuple[float, float]]]] = {}
+        #: Outlined glyphs and their scaled variants, keyed by what shapes them.
+        #: Four glyphs and a few scale steps: the whole fight reuses them.
+        self._glyph_cache: dict[tuple[str, Color], pygame.Surface] = {}
+        self._scaled_cache: dict[tuple[str, Color, float], pygame.Surface] = {}
 
     def draw(self, sprites: Iterable[pygame.sprite.Sprite], camera: Camera) -> None:
         """Draw one frame of perception hints into the renderer's surface."""
@@ -225,55 +232,54 @@ class PerceptionLayer:
             if not glyph or not camera.is_visible(hitbox):
                 continue
             color = Colors.debug_awareness if "!" in glyph else Colors.debug_lkp
-            text = self.renderer.render_text(glyph, font, color)
             screen_rect = (screen_rects.get(id(sprite)) if screen_rects else None) or camera.apply(
                 hitbox
             )
             bar = health_bar_rect(self.renderer.surface, sprite, screen_rect)
             top = bar.top if bar is not None else screen_rect.top
-            progress = 1.0 - hints.perception_mark_timer / duration
-            x = screen_rect.centerx - text.get_width() // 2
-            # It pops, holds, then drifts up and shrinks away -- a comic bubble.
-            y = top - metrics.mark_gap - text.get_height() - progress * metrics.mark_rise
+            progress = min(1.0, max(0.0, 1.0 - hints.perception_mark_timer / duration))
+            scale = _mark_scale(progress)
+            if scale < 0.3:
+                continue
+            surface = self._scaled_glyph(glyph, font, color, scale)
+            x = screen_rect.centerx - surface.get_width() // 2
+            # It snaps out, holds, then drifts up and vanishes -- no backdrop,
+            # just the glyph, so it reads as a shout rather than a label.
+            y = top - metrics.mark_gap - surface.get_height() - progress * metrics.mark_rise
             if y < 0:
                 continue
-            center = (screen_rect.centerx, y + text.get_height() / 2.0)
-            self._burst(center, metrics.mark_burst * _mark_scale(progress), color)
-            self._blit_outlined(glyph, font, color, (x, y))
+            self.renderer.surface.blit(surface, (x, y))
 
-    def _burst(self, center: tuple[float, float], radius: float, color: Color) -> None:
-        """A spiky comic burst behind a mark, dark-filled and colour-rimmed."""
-        if radius < 2.0:
-            return
-        points: list[tuple[float, float]] = []
-        for index in range(16):
-            angle = math.pi * index / 8.0
-            spoke = radius if index % 2 == 0 else radius * 0.55
-            points.append(
-                (center[0] + math.cos(angle) * spoke, center[1] + math.sin(angle) * spoke)
-            )
-        pygame.draw.polygon(self.renderer.surface, Colors.debug_shape_outline, points)
-        pygame.draw.polygon(self.renderer.surface, color, points, 1)
-
-    def _blit_outlined(
-        self,
-        glyph: str,
-        font: pygame.font.Font,
-        color: Color,
-        position: tuple[float, float],
-    ) -> None:
-        """Blit a glyph with a dark rim, so it reads on sky as well as stone.
-
-        The rim is the same cached glyph in the outline colour, stamped around
-        the centre: cheap because ``render_text`` caches by (font, text, colour),
-        so a whole fight reuses a handful of surfaces.
-        """
-        outline = self.renderer.render_text(glyph, font, Colors.debug_shape_outline)
+    def _glyph_surface(self, glyph: str, font: pygame.font.Font, color: Color) -> pygame.Surface:
+        """The glyph with its dark rim, baked once into one transparent surface."""
+        key = (glyph, color)
+        cached = self._glyph_cache.get(key)
+        if cached is not None:
+            return cached
         text = self.renderer.render_text(glyph, font, color)
-        x, y = position
+        outline = self.renderer.render_text(glyph, font, Colors.debug_shape_outline)
+        cached = pygame.Surface((text.get_width() + 2, text.get_height() + 2), pygame.SRCALPHA)
         for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-            self.renderer.surface.blit(outline, (x + ox, y + oy))
-        self.renderer.surface.blit(text, (x, y))
+            cached.blit(outline, (ox + 1, oy + 1))
+        cached.blit(text, (1, 1))
+        self._glyph_cache[key] = cached
+        return cached
+
+    def _scaled_glyph(
+        self, glyph: str, font: pygame.font.Font, color: Color, scale: float
+    ) -> pygame.Surface:
+        """A cached scale step of the glyph: the pop never allocates per frame."""
+        step = max(0.25, round(scale * 4) / 4)
+        key = (glyph, color, step)
+        cached = self._scaled_cache.get(key)
+        if cached is not None:
+            return cached
+        base = self._glyph_surface(glyph, font, color)
+        cached = base if step == 1.0 else pygame.transform.scale_by(base, step)
+        if len(self._scaled_cache) >= 64:
+            self._scaled_cache.pop(next(iter(self._scaled_cache)))
+        self._scaled_cache[key] = cached
+        return cached
 
     def _last_known(
         self,
