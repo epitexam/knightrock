@@ -152,6 +152,39 @@ def test_concealment_is_the_covered_share_of_the_body() -> None:
     assert concealment_of(pygame.FRect(0.0, 0.0, 0.0, 0.0), ()) == 0.0
 
 
+def test_signals_age_expire_and_filter_by_modality() -> None:
+    from src.simulation.perception.signal import Modality, Signal, SignalBoard
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    board = SignalBoard(limit=2)
+    board.emit(Signal(Modality.HEARING, "footstep", 1.0, 2.0, 0.5))
+    board.emit(Signal(Modality.INTEREST, "corpse", 3.0, 4.0, 0.6, priority=2))
+    board.emit(Signal(Modality.HEARING, "attack", 5.0, 6.0, 1.0, priority=3))
+
+    assert len(board.signals) == 2  # bounded, the priority signals survive
+    assert [s.kind for s in board.of(Modality.HEARING)] == ["attack"]
+    board.age(0.5)
+    assert board.signals[0].age == pytest.approx(0.5)
+    board.age(PerceptionSettings.STIMULUS_LIFETIME_S + 1.0)
+    assert board.is_empty()
+
+
+def test_the_signal_board_drains_and_round_trips() -> None:
+    from src.simulation.perception.signal import Modality, Signal, SignalBoard
+
+    board = SignalBoard()
+    board.emit(Signal(Modality.SMELL, "trail", 1.5, 2.5, 0.7, 1, 42))
+    saved = board.save_state()
+    drained = board.drain()
+    assert len(drained) == 1 and board.is_empty()
+    assert repr(saved) == repr(((Modality.SMELL.value, "trail", 1.5, 2.5, 0.7, 1, 42, 0.0),))
+    restored = SignalBoard()
+    restored.load_state(saved)
+    assert restored.signals == list(drained)
+    restored.load_state("bad")
+    assert restored.is_empty()
+
+
 def test_the_zone_alert_rises_fast_falls_slow_and_round_trips() -> None:
     from src.simulation.perception.alerts import AlertBoard, AlertPhase
     from src.simulation.settings import Perception as PerceptionSettings

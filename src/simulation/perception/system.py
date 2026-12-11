@@ -43,6 +43,7 @@ from src.simulation.perception.model import (
     remember_stimulus,
     step_perception,
 )
+from src.simulation.perception.signal import Modality, Signal, SignalBoard
 from src.simulation.perception.sound_path import path_length
 from src.simulation.physics.spatial_hash import SpatialHash, collider_box
 from src.simulation.settings import AI
@@ -89,36 +90,42 @@ class PerceptionConfig:
 
 
 class NoiseQueue:
-    """FIFO of sounds emitted during a tick, drained at the start of the next.
+    """Sounds emitted during a tick, as signals on the hearing channel.
 
-    Holding sounds until the next tick makes the cost of an action independent
-    of where the action happened in the system order: an attack always makes the
-    same noise whether it resolves before or after the perception stage.
+    Producers keep the ergonomic ``Noise`` API; from here on the queue speaks
+    the world's one signal vocabulary, so hearing -- and any future sense --
+    reads the same shape. Holding sounds until the next tick makes the cost of
+    an action independent of where it happened in the system order.
     """
 
     def __init__(self) -> None:
-        self._pending: list[Noise] = []
+        self._board = SignalBoard()
 
     def emit(self, noise: Noise) -> None:
         """Record a noise for the next perception step."""
-        self._pending.append(noise)
+        self._board.emit(
+            Signal(
+                Modality.HEARING,
+                noise.kind,
+                noise.x,
+                noise.y,
+                noise.loudness,
+                noise.priority,
+                noise.source_id,
+            )
+        )
 
-    def drain(self) -> tuple[Noise, ...]:
-        """Take all pending noises, leaving the queue empty."""
-        pending = tuple(self._pending)
-        self._pending.clear()
-        return pending
+    def drain(self) -> tuple[Signal, ...]:
+        """Take all pending sounds, leaving the queue empty."""
+        return self._board.drain()
 
     def save_state(self) -> object:
-        """A plain tuple, so a pending sound survives a rollback."""
-        return tuple(self._pending)
+        """Plain tuples, so a pending sound survives a rollback."""
+        return self._board.save_state()
 
     def load_state(self, state: object) -> None:
         """Restore pending sounds; an unknown shape means an empty queue."""
-        if isinstance(state, tuple):
-            self._pending = [cast(Noise, noise) for noise in state]
-        else:
-            self._pending = []
+        self._board.load_state(state)
 
 
 class PerceptionSystem:
@@ -364,7 +371,7 @@ class PerceptionSystem:
     def _with_readout(
         perceiver: Perceiver,
         sight: SightResult,
-        noise: Noise | None,
+        noise: Signal | None,
         config: AwarenessConfig,
         delta_time: float,
         memory_duration_s: float,
@@ -570,21 +577,21 @@ class PerceptionSystem:
     def _heard(
         self,
         perceiver: Perceiver,
-        noises: tuple[Noise, ...],
+        noises: tuple[Signal, ...],
         spatial_hash: SpatialHash | None,
         obstacles: Iterable[object],
         budget: int,
         on_screen: Callable[[float, float], bool] | None = None,
-    ) -> tuple[Noise | None, int]:
+    ) -> tuple[Signal | None, int]:
         if perceiver.hearing_range <= 0.0 or not noises:
             return None, 0
         ear = center(perceiver.hitbox)
         off_screen = on_screen is not None and not on_screen(ear[0], ear[1])
-        best: Noise | None = None
+        best: Signal | None = None
         best_distance = math.inf
         used = 0
         for noise in noises:
-            reach = perceiver.hearing_range * max(0.0, noise.loudness)
+            reach = perceiver.hearing_range * max(0.0, noise.intensity)
             if off_screen and noise.priority == 0:
                 reach *= AI.OFF_SCREEN_HEARING_FACTOR
             if reach <= 0.0:
@@ -604,7 +611,7 @@ class PerceptionSystem:
         self,
         reach: float,
         ear: tuple[float, float],
-        noise: Noise,
+        noise: Signal,
         distance: float,
         boxes: list[pygame.FRect],
     ) -> float:
@@ -723,9 +730,9 @@ def _facing(perceiver: Perceiver) -> tuple[float, float]:
 
 
 def _outranks(
-    noise: Noise,
+    noise: Signal,
     distance: float,
-    best: Noise | None,
+    best: Signal | None,
     best_distance: float,
 ) -> bool:
     """Whether a heard sound is a better candidate than the one held.

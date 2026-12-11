@@ -48,6 +48,16 @@ The FSM does not score; the thinker does not move anybody.
 - **Readability before cleverness.** A guard that loses to something it could
   not show is a bug even when the simulation is right.
 
+## Signals
+
+Everything the world announces -- a noise, a corpse, a smell trail -- is moving
+toward one shape, `Signal(modality, kind, x, y, intensity, priority, source_id,
+age)` in `src/simulation/perception/signal.py`. The `SignalBoard` ages them,
+bounds them and serializes as plain tuples. Hearing already speaks it: the
+`NoiseQueue` is an adapter that turns the producers' ergonomic `Noise` into a
+hearing signal. Interests and any future sense are meant to join it, which is
+the next step of the plan in `docs/plan/ai-perception-system.md`.
+
 ## The stealth loop
 
 `AlertBoard` carries the encounter mood: `infiltration -> alert -> evasion ->

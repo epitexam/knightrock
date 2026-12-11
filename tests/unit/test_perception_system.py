@@ -8,6 +8,7 @@ import pytest
 from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig, Phase
 from src.simulation.perception.model import Noise, PerceptionState, best_stimulus
+from src.simulation.perception.signal import Modality, Signal
 from src.simulation.perception.system import NoiseQueue, PerceptionConfig, PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 
@@ -372,7 +373,10 @@ def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))
     queue.emit(Noise(3.0, 4.0, 0.5, "two"))
     saved = queue.save_state()
-    assert queue.drain() == (Noise(1.0, 2.0, 1.0, "one"), Noise(3.0, 4.0, 0.5, "two"))
+    assert queue.drain() == (
+        Signal(Modality.HEARING, "one", 1.0, 2.0, 1.0),
+        Signal(Modality.HEARING, "two", 3.0, 4.0, 0.5),
+    )
     assert queue.drain() == ()
     queue.load_state(saved)
     assert len(queue.drain()) == 2

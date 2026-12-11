@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from typing import NamedTuple, Protocol
 
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase, step
+from src.simulation.perception.signal import Signal
 from src.simulation.settings import Perception as PerceptionSettings
 
 
@@ -196,7 +197,7 @@ def _sight_step(
 def step_perception(
     state: PerceptionState,
     sight: SightResult,
-    noise: Noise | None,
+    noise: Signal | None,
     config: AwarenessConfig,
     delta_time: float,
     memory_duration_s: float = PerceptionSettings.MEMORY_DURATION_S,
@@ -227,11 +228,11 @@ def step_perception(
             noise.x,
             noise.y,
             noise.priority,
-            min(1.0, noise.loudness),
+            min(1.0, noise.intensity),
         )
         stimuli = remember_stimulus(stimuli, heard)
         strength = max(
-            strength, min(1.0, noise.loudness * PerceptionSettings.NOISE_AWARENESS_SCALE)
+            strength, min(1.0, noise.intensity * PerceptionSettings.NOISE_AWARENESS_SCALE)
         )
     # World interests -- a corpse, a broken thing -- are seen, not heard, so
     # they carry their own strength. They can still only confirm through sight.

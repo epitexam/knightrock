@@ -4,12 +4,12 @@ import pytest
 
 from src.simulation.perception.awareness import AwarenessConfig, Phase
 from src.simulation.perception.model import (
-    Noise,
     PerceptionState,
     SightResult,
     best_stimulus,
     step_perception,
 )
+from src.simulation.perception.signal import Modality, Signal
 
 
 def test_seeing_refreshes_the_last_known_position() -> None:
@@ -45,7 +45,7 @@ def test_a_noise_is_remembered_without_revealing_the_target() -> None:
     state = step_perception(
         PerceptionState(),
         SightResult(),
-        Noise(300.0, 22.0, 1.0, "footstep"),
+        Signal(Modality.HEARING, "footstep", 300.0, 22.0, 1.0),
         AwarenessConfig(),
         0.5,
     )
@@ -61,7 +61,11 @@ def test_a_noise_is_remembered_without_revealing_the_target() -> None:
 def test_the_age_of_a_heard_noise_grows_until_another_one_arrives() -> None:
     config = AwarenessConfig()
     heard = step_perception(
-        PerceptionState(), SightResult(), Noise(1.0, 2.0, 1.0, "hit"), config, 0.1
+        PerceptionState(),
+        SightResult(),
+        Signal(Modality.HEARING, "hit", 1.0, 2.0, 1.0),
+        config,
+        0.1,
     )
     aged = step_perception(heard, SightResult(), None, config, 0.2)
     stimulus = best_stimulus(aged.stimuli)
@@ -73,7 +77,11 @@ def test_the_age_of_a_heard_noise_grows_until_another_one_arrives() -> None:
 def test_no_stimulus_survives_longer_than_its_lifetime() -> None:
     config = AwarenessConfig()
     heard = step_perception(
-        PerceptionState(), SightResult(), Noise(1.0, 2.0, 1.0, "hit"), config, 0.1
+        PerceptionState(),
+        SightResult(),
+        Signal(Modality.HEARING, "hit", 1.0, 2.0, 1.0),
+        config,
+        0.1,
     )
     gone = step_perception(heard, SightResult(), None, config, 10.0)
     assert gone.stimuli == ()
@@ -84,7 +92,11 @@ def test_only_three_stimuli_are_kept_and_a_repeat_replaces_its_kind() -> None:
     state = PerceptionState()
     for kind in ("footstep", "hit", "guard", "slam"):
         state = step_perception(
-            state, SightResult(), Noise(0.0, 0.0, 1.0, kind, priority=_priority(kind)), config, 0.1
+            state,
+            SightResult(),
+            Signal(Modality.HEARING, kind, 0.0, 0.0, 1.0, _priority(kind)),
+            config,
+            0.1,
         )
     assert len(state.stimuli) == 3
     kinds = [stimulus.kind for stimulus in state.stimuli]
