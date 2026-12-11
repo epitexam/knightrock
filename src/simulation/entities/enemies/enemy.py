@@ -13,6 +13,7 @@ from src.platform.assets import shared_library
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose
 from src.simulation.animation.animator import AnimationSpec, Animator
+from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.combatant_protocol import DamageResult
 from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
 from src.simulation.combat.knockback import KnockbackConfig
@@ -89,6 +90,7 @@ class PlayerReference(Protocol):
 
     hitbox: pygame.FRect
     facing_right: bool
+    combat: CombatComponent
 
 
 class Enemy(Entity):
@@ -499,8 +501,20 @@ class Enemy(Entity):
             and other is not self
             and other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK)
         )
+        swinging = player is not None and player.combat.is_attacking
+        recovery = (
+            1.0
+            if swinging
+            and player is not None
+            and player.combat.state.sub_state is PhaseState.RECOVERY
+            else 0.0
+        )
+        # A recovering swing is no longer a threat: it is an invitation.
+        attacking = 0.0 if recovery else (1.0 if swinging else 0.0)
         return {
             "visible": 1.0 if self.perception.visible else 0.0,
+            "player_attacking": attacking,
+            "player_recovery": recovery,
             "in_reach": in_reach,
             "not_in_reach": 1.0 - in_reach,
             "closeness": max(0.0, 1.0 - min(1.0, distance / reach)),

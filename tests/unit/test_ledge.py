@@ -229,7 +229,10 @@ def test_patrol_walks_with_a_stale_facing_away_from_edges() -> None:
 
 def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
     return SimpleNamespace(
-        player=SimpleNamespace(hitbox=pygame.FRect(500, 150, 40, 48)),
+        player=SimpleNamespace(
+            hitbox=pygame.FRect(500, 150, 40, 48),
+            combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
+        ),
         hitbox=pygame.FRect(100, 150, 40, 48),
         move_axis=0.0,
         facing_right=True,

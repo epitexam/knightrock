@@ -235,7 +235,14 @@ class EnemyChaseState(State["Enemy"]):
             return EnemyState.FLEE
         self._support_step(delta_time)
         reach = self.entity.move_range(self.planned_move or None)
-        if self.entity.is_player_in_range(reach) and not self.entity.attack_slot_free():
+        # Respecting the player's swing means not walking into it, so the wait
+        # branch and the attack branch are both closed while it backs off.
+        respecting = self.entity.thought == "respect"
+        if (
+            not respecting
+            and self.entity.is_player_in_range(reach)
+            and not self.entity.attack_slot_free()
+        ):
             self.entity.move_axis = 0.0
             self.entity.face_player()
             self.entity.apply_horizontal_movement(delta_time)
@@ -256,7 +263,7 @@ class EnemyChaseState(State["Enemy"]):
         if not leapt and not self._glide_step(delta_time):
             self.entity.apply_horizontal_movement(delta_time)
 
-        if self.entity.is_player_in_range(reach):
+        if not respecting and self.entity.is_player_in_range(reach):
             return EnemyState.ATTACK, {"move": self.planned_move}
         if not self.entity.perception.visible:
             return EnemyState.SEARCH
@@ -276,6 +283,11 @@ class EnemyChaseState(State["Enemy"]):
         player_x = player.hitbox.centerx
         offset = player_x - entity.hitbox.centerx
         toward = 1.0 if offset > 0.0 else -1.0
+        if entity.thought == "respect":
+            # Give the swing room, still watching it.
+            entity.move_axis = -toward
+            entity.facing_right = toward > 0.0
+            return True
         band = entity.preferred_range
         backing = (
             band is not None and abs(offset) < band[0] and entity.role not in ("rusher", "swarm")

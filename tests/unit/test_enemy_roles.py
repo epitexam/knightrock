@@ -22,6 +22,7 @@ def _player(x: float) -> SimpleNamespace:
     return SimpleNamespace(
         hitbox=pygame.FRect(x, 150.0, 40.0, 48.0),
         facing_right=True,
+        combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
         faction="player",
         is_dead=False,
         health=10.0,
@@ -266,6 +267,15 @@ def test_an_armored_type_refuses_the_takedown() -> None:
     warden.facing_right = True
     warden.receive_damage(1.0, source_center_x=0.0)
     assert warden.is_dead is False
+
+
+def test_respect_backs_off_and_throws_nothing() -> None:
+    entity = _stub(player_x=130.0)
+    entity.thought = "respect"
+    state = _chase(entity)
+    state.update(1 / 60)
+    assert entity.move_axis == -1.0  # away from a player on the right
+    entity.state_machine.change_state.assert_not_called()
 
 
 def test_a_thought_waits_for_its_reaction_time_then_commits() -> None:

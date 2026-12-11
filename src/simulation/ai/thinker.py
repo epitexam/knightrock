@@ -121,4 +121,20 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
             Consideration("danger", curve=Curve.QUADRATIC, weight=2.0),
         ),
     ),
+    Decision(
+        "respect",
+        (
+            Consideration("visible", veto=True),
+            Consideration("player_attacking", weight=2.0),
+            Consideration("in_reach", weight=1.0),
+        ),
+    ),
+    Decision(
+        "punish",
+        (
+            Consideration("visible", veto=True),
+            Consideration("player_recovery", weight=3.0),
+            Consideration("in_reach", weight=1.0),
+        ),
+    ),
 )

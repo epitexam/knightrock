@@ -36,6 +36,35 @@ def test_choose_breaks_ties_by_name() -> None:
     assert choose({"x": 0.5}, decisions, "", 0.0) == "a"
 
 
+def _combat_inputs(**overrides: float) -> dict[str, float]:
+    base = {
+        "visible": 1.0,
+        "in_reach": 1.0,
+        "not_in_reach": 0.0,
+        "closeness": 0.9,
+        "ally_pressure": 0.0,
+        "health": 1.0,
+        "danger": 0.0,
+        "player_attacking": 0.0,
+        "player_recovery": 0.0,
+    }
+    base.update(overrides)
+    return base
+
+
+def test_a_swinging_player_is_respected() -> None:
+    from src.simulation.ai.thinker import DEFAULT_DECISIONS
+
+    assert choose(_combat_inputs(player_attacking=1.0), DEFAULT_DECISIONS, "", 0.0) == "respect"
+
+
+def test_a_recovering_player_is_punished() -> None:
+    from src.simulation.ai.thinker import DEFAULT_DECISIONS
+
+    inputs = _combat_inputs(player_recovery=1.0)
+    assert choose(inputs, DEFAULT_DECISIONS, "", 0.0) == "punish"
+
+
 def test_hysteresis_keeps_the_current_choice_until_clearly_beaten() -> None:
     decisions = (
         Decision("stay", (Consideration("x"),)),
