@@ -15,7 +15,7 @@ import pygame
 
 from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase, step
-from src.simulation.perception.signal import Signal
+from src.simulation.perception.signal import Modality, Signal
 from src.simulation.settings import Perception as PerceptionSettings
 
 
@@ -75,6 +75,10 @@ class Stimulus(NamedTuple):
     priority: int = 0
     strength: float = 0.0
     age: float = 0.0
+    #: Which channel it came from, and which thing produced it. The source is
+    #: what lets a memory say "the same guard again" instead of "a noise".
+    modality: Modality = Modality.INTEREST
+    source_id: int | None = None
 
 
 def mark_tier(awareness: float, config: AwarenessConfig) -> str:
@@ -118,12 +122,20 @@ def best_stimulus(
 def remember_stimulus(
     stimuli: tuple[Stimulus, ...], stimulus: Stimulus, limit: int = 3
 ) -> tuple[Stimulus, ...]:
-    """Add a stimulus, replacing an older one of the same kind, keep the top few.
+    """Add a stimulus, replacing an older one of the same source, keep the top few.
 
-    One per kind: a second footstep updates the first rather than pushing a
-    gunshot out of the list.
+    One per source when the source is known -- a second footstep from the same
+    guard updates the first rather than pushing a gunshot out of the list --
+    and one per kind otherwise, which is what anonymous world interests have.
     """
-    kept = [old for old in stimuli if old.kind != stimulus.kind]
+    if stimulus.source_id is not None:
+        kept = [
+            old
+            for old in stimuli
+            if not (old.source_id == stimulus.source_id and old.modality is stimulus.modality)
+        ]
+    else:
+        kept = [old for old in stimuli if old.kind != stimulus.kind]
     kept.append(stimulus)
     kept.sort(key=lambda old: (-old.priority, old.age))
     return tuple(kept[:limit])
@@ -249,6 +261,8 @@ def step_perception(
             noise.y,
             noise.priority,
             min(1.0, noise.intensity),
+            modality=noise.modality,
+            source_id=noise.source_id,
         )
         stimuli = remember_stimulus(stimuli, heard)
         strength = max(
@@ -292,6 +306,8 @@ class Perceiver(Protocol):
     vision_close_radius: float
     vision_occluded: bool
     hearing_range: float
+    #: Which senses this fighter has, by modality name. Empty means none.
+    senses: frozenset[str]
     perception: PerceptionState
 
 

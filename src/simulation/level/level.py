@@ -292,12 +292,9 @@ class Level:
         self.register_snapshot_provider("combat_director", self.combat_director)
         # A sound emitted this tick is heard on the next one; its queue is part
         # of the level state so a rewind replays exactly the same noises.
-        self.register_snapshot_provider("perception_noises", self.perception_system.noise_queue)
-        self.register_snapshot_provider("perception_belief", self.perception_system.belief_map)
-        self.register_snapshot_provider(
-            "perception_interests", self.perception_system.interest_board
-        )
-        self.register_snapshot_provider("perception_alert", self.perception_system.alert_board)
+        # One port for the whole AI memory: pending sounds, belief, interests
+        # and the alert ladder are saved and restored together.
+        self.register_snapshot_provider("perception_blackboard", self.perception_system.blackboard)
         self._wire_perception()
         self.projectile_system = ProjectileSystem(
             self.groups,

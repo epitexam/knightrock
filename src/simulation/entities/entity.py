@@ -1055,7 +1055,14 @@ class Entity:
         """
         if isinstance(self.combat, CombatComponent) and self.combat.noise_sink is not None:
             self.combat.noise_sink.emit(
-                Noise(self.hitbox.centerx, self.hitbox.centery, loudness, kind, priority=priority)
+                Noise(
+                    self.hitbox.centerx,
+                    self.hitbox.centery,
+                    loudness,
+                    kind,
+                    source_id=id(self),
+                    priority=priority,
+                )
             )
 
     def _on_floor_contact(self) -> None:

@@ -20,6 +20,7 @@ import pygame
 from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase
 from src.simulation.perception.belief_map import BeliefMap
+from src.simulation.perception.blackboard import WorldBlackboard
 from src.simulation.perception.geometry import (
     BoxIndex,
     center,
@@ -63,8 +64,8 @@ class NoiseQueue:
     an action independent of where it happened in the system order.
     """
 
-    def __init__(self) -> None:
-        self._board = SignalBoard()
+    def __init__(self, board: SignalBoard | None = None) -> None:
+        self._board = board if board is not None else SignalBoard()
 
     def emit(self, noise: Noise) -> None:
         """Record a noise for the next perception step."""
@@ -98,15 +99,9 @@ class PerceptionSystem:
 
     def __init__(self, config: PerceptionConfig | None = None) -> None:
         self.config = config if config is not None else PerceptionConfig()
-        self._noise_queue = NoiseQueue()
-        #: The encounter's heat: armed by any guard in sight, released slowly.
-        self.alert_board = AlertBoard()
-        #: Where the player probably is, shared by every guard; a level state
-        #: restored by a rollback like the noise queue.
-        self.belief_map = BeliefMap()
-        #: Noticed things in the world -- corpses, broken objects -- that each
-        #: guard has to see for itself before it cares.
-        self.interest_board = InterestBoard()
+        #: What the AI side of the world remembers, saved and restored as one.
+        self.blackboard = WorldBlackboard()
+        self._noise_queue = NoiseQueue(self.blackboard.signals)
         #: The senses this pass runs, in order. Registering a new one here --
         #: or overriding this tuple -- is how a modality is added.
         self.senses: tuple[Sense, ...] = (SightSense(self.config), HearingSense(self.config))
@@ -115,6 +110,21 @@ class PerceptionSystem:
     def noise_queue(self) -> NoiseQueue:
         """The queue producers use to announce gameplay sounds."""
         return self._noise_queue
+
+    @property
+    def alert_board(self) -> AlertBoard:
+        """The encounter's mood and phase ladder."""
+        return self.blackboard.alert
+
+    @property
+    def belief_map(self) -> BeliefMap:
+        """Where the player probably is, shared by every guard."""
+        return self.blackboard.belief
+
+    @property
+    def interest_board(self) -> InterestBoard:
+        """Noticed things in the world each guard must see for itself."""
+        return self.blackboard.interests
 
     def process(
         self,
@@ -179,6 +189,8 @@ class PerceptionSystem:
         sight = SightResult()
         noise: Signal | None = None
         for sense in self.senses:
+            if sense.modality.value not in perceiver.senses:
+                continue  # the type does not have this sense at all
             output = sense.perceive(perceiver, world, budget)
             budget -= output.rays
             if output.sight.visible or output.sight.blocked:
@@ -232,6 +244,7 @@ class PerceptionSystem:
                     source.perception.last_known_y,
                     1,
                     PerceptionSettings.TEAM_ALERT_FLOOR,
+                    modality=Modality.TEAM,
                 ),
             )
 

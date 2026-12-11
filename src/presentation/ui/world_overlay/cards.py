@@ -44,6 +44,7 @@ from src.presentation.ui.world_overlay.shared import (
 )
 from src.shared.colors import Color, Colors
 from src.simulation.entities.components.reaction import ReactionStatus
+from src.simulation.perception.model import best_stimulus
 from src.simulation.states.null_state_machine import NullStateMachine
 from src.simulation.states.state_machine import StateMachine
 
@@ -498,6 +499,13 @@ class CardLayer:
         ]
         if tactical is not None and tactical != float("inf"):
             line.append((f" @{tactical:.0f}", Colors.light_grey))
+        # The most pressing stimulus, with its channel: the "why" behind the
+        # thought, per sense, without a second panel.
+        stimulus = best_stimulus(getattr(perception, "stimuli", ()))
+        if stimulus is not None:
+            line.append(
+                (f" {stimulus.modality.value[0].upper()}:{stimulus.kind}", Colors.light_grey)
+            )
         return line
 
     @staticmethod

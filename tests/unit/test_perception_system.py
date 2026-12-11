@@ -30,6 +30,7 @@ class StubPerceiver:
         self.render_hints = RenderHints()
         self.facing_right = True
         self.gaze_pitch = 0.0
+        self.senses = frozenset({"sight", "hearing"})
         self.vision_range = sight
         self.vision_fov_deg = fov
         self.vision_close_radius = 0.0
@@ -335,6 +336,13 @@ def test_the_default_senses_are_registered_in_order() -> None:
     ]
     assert isinstance(system.senses[0], SightSense)
     assert isinstance(system.senses[1], HearingSense)
+
+
+def test_a_type_without_sight_does_not_see() -> None:
+    perceiver = StubPerceiver()
+    perceiver.senses = frozenset({"hearing"})
+    PerceptionSystem(config()).process(0.1, [perceiver], StubTarget(200.0))
+    assert perceiver.perception.visible is False
 
 
 def test_a_fully_concealed_target_is_not_seen() -> None:

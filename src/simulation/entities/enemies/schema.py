@@ -77,6 +77,10 @@ class EnemyConfig:
     vision_occluded: bool = True
     #: Hearing reach for a noise of loudness 1; 0 is deaf.
     hearing_range: float = 0.0
+    #: Which senses the type has, by modality name (``sight``, ``hearing``...).
+    #: A range says how far a sense reaches; this says whether it exists at all,
+    #: so a blind dog or a deaf sentry is one row, not a new class.
+    senses: frozenset[str] = frozenset({"sight", "hearing"})
     #: Seconds spent turning toward an unconfirmed stimulus.
     suspicion_duration: float = 1.5
     #: Seconds spent searching the last known position before giving up.

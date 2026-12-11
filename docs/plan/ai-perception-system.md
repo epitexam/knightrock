@@ -42,6 +42,14 @@
 > cinq points d'échantillonnage, croyance et intérêts avec le même cône
 > effectif, alerte d'équipe bloquée par les murs, grille sonore à 16 px.
 >
+> **Sense Manager, phases 3 à 7 (2026-12-11)** : stimuli avec modalité et id de
+> source (mémoire par source) ; sens déclarés par type dans `enemies.json` ;
+> `WorldBlackboard` unique derrière un seul port de snapshot ; inspecteur par
+> sens (cône, anneaux de son, ligne AI avec meilleur stimulus). La phase 4
+> (multi-sources de vue) n'a pas été réécrite : cadavres, cailloux et alliés
+> blessés entrent déjà comme signaux/intérêts, et aucun consommateur n'a besoin
+> d'une cible de vue multiple tant qu'il n'y a qu'un joueur à voir.
+>
 > **Directeur et niveaux de test (2026-12-11)** : `CombatDirector` (intensité
 > snapshotée suivant l'alerte et la cohue, +/- 1 attaquant autorisé) branché dans
 > le tick. Niveaux Tiled locaux créés pour tester à la main : `stealth.tmx`,

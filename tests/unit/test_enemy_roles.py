@@ -351,6 +351,20 @@ def test_the_thought_survives_a_snapshot_round_trip() -> None:
     assert enemy.think_reaction == 0.1
 
 
+def test_stimuli_with_a_source_survive_a_snapshot() -> None:
+    from src.simulation.perception.model import Stimulus
+    from src.simulation.perception.signal import Modality
+
+    enemy = _real_enemy()
+    enemy.perception.stimuli = (Stimulus("footstep", 10.0, 20.0, 0, 0.5, 0.0, Modality.HEARING, 7),)
+    snapshot = enemy.save_state()
+    enemy.perception.stimuli = ()
+    enemy.load_state(snapshot)
+    restored = enemy.perception.stimuli[0]
+    assert restored.source_id == 7
+    assert restored.modality is Modality.HEARING
+
+
 def test_the_gaze_lifts_toward_a_stimulus_above_and_returns_level() -> None:
     from src.simulation.perception.model import Stimulus
 

@@ -79,7 +79,9 @@ def _restore_stimuli(raw: object) -> tuple[Stimulus, ...]:
         return ()
     restored: list[Stimulus] = []
     for entry in raw:
-        if isinstance(entry, tuple) and len(entry) == 6:
+        # Six fields is the shape before modality and source were added; a
+        # snapshot from that build still restores, without identity.
+        if isinstance(entry, tuple) and len(entry) in (6, 8):
             restored.append(Stimulus(*entry))
     return tuple(restored)
 
@@ -181,6 +183,7 @@ class Enemy(Entity):
     vision_close_radius: float
     vision_occluded: bool
     hearing_range: float
+    senses: frozenset[str]
     suspicion_duration: float
     search_duration: float
     attack_range: float
@@ -300,6 +303,7 @@ class Enemy(Entity):
         self.vision_close_radius = config.vision_close_radius
         self.vision_occluded = config.vision_occluded
         self.hearing_range = config.hearing_range
+        self.senses = config.senses
         self.suspicion_duration = config.suspicion_duration
         self.search_duration = config.search_duration
         self.attack_range = config.attack_range

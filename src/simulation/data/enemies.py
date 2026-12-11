@@ -116,6 +116,20 @@ def _read_preferred_range(raw: JsonValue, where: str) -> tuple[float, float] | N
     return low, high
 
 
+def _read_senses(raw: JsonValue, where: str) -> frozenset[str]:
+    """Which senses a type has; absent keeps the two historical ones."""
+    from src.simulation.perception.signal import Modality
+
+    if raw is None:
+        return frozenset({"sight", "hearing"})
+    names = read_strings(raw, where)
+    known = {modality.value for modality in Modality}
+    unknown = sorted(set(names) - known)
+    if unknown:
+        raise GameplayDataError(f"{where}: unknown senses {unknown}; expected {sorted(known)}")
+    return frozenset(names)
+
+
 def _read_think_weights(raw: JsonValue, where: str) -> dict[str, float]:
     """Per-input multipliers for the decision layer; absent means all ones."""
     if raw is None:
@@ -302,6 +316,7 @@ def read_enemy_config(
             hearing_range=_read_nonnegative(
                 raw.get("hearing_range", 0.0), f"{where}.hearing_range"
             ),
+            senses=_read_senses(raw.get("senses"), f"{where}.senses"),
             suspicion_duration=_read_nonnegative(
                 raw.get("suspicion_duration", 1.5), f"{where}.suspicion_duration"
             ),
@@ -455,6 +470,7 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         "vision_close_radius": config.vision_close_radius,
         "vision_occluded": config.vision_occluded,
         "hearing_range": config.hearing_range,
+        "senses": sorted(config.senses),
         "suspicion_duration": config.suspicion_duration,
         "search_duration": config.search_duration,
         "attack_range": config.attack_range,

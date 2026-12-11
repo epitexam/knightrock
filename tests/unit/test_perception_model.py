@@ -74,6 +74,25 @@ def test_the_age_of_a_heard_noise_grows_until_another_one_arrives() -> None:
     assert (stimulus.x, stimulus.y) == (1.0, 2.0)
 
 
+def test_one_stimulus_per_source_but_several_sources() -> None:
+    from src.simulation.perception.model import Stimulus, remember_stimulus
+    from src.simulation.perception.signal import Modality
+
+    first = remember_stimulus(
+        (), Stimulus("footstep", 1.0, 0.0, source_id=7, modality=Modality.HEARING)
+    )
+    again = remember_stimulus(
+        first, Stimulus("footstep", 2.0, 0.0, source_id=7, modality=Modality.HEARING)
+    )
+    assert len(again) == 1
+    assert again[0].x == 2.0
+
+    other = remember_stimulus(
+        again, Stimulus("footstep", 3.0, 0.0, source_id=9, modality=Modality.HEARING)
+    )
+    assert {stimulus.source_id for stimulus in other} == {7, 9}
+
+
 def test_no_stimulus_survives_longer_than_its_lifetime() -> None:
     config = AwarenessConfig()
     heard = step_perception(

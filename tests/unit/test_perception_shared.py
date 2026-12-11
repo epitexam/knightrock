@@ -185,6 +185,30 @@ def test_the_signal_board_drains_and_round_trips() -> None:
     assert restored.is_empty()
 
 
+def test_the_world_blackboard_round_trips_its_four_boards() -> None:
+    from src.simulation.perception.blackboard import WorldBlackboard
+    from src.simulation.perception.signal import Modality, Signal
+
+    board = WorldBlackboard()
+    board.signals.emit(Signal(Modality.HEARING, "footstep", 1.0, 2.0, 0.5))
+    board.belief.seed(10.0, 20.0)
+    board.interests.emit("corpse", 5.0, 6.0)
+    board.alert.advance(0.1, any_alerted=True)
+
+    saved = board.save_state()
+    restored = WorldBlackboard()
+    restored.load_state(saved)
+
+    assert restored.signals.signals == board.signals.signals
+    assert restored.belief.cells == board.belief.cells
+    assert restored.interests.interests == board.interests.interests
+    assert restored.alert.phase is board.alert.phase
+
+    before = restored.save_state()
+    restored.load_state("bad")
+    assert restored.save_state() == before
+
+
 def test_the_zone_alert_rises_fast_falls_slow_and_round_trips() -> None:
     from src.simulation.perception.alerts import AlertBoard, AlertPhase
     from src.simulation.settings import Perception as PerceptionSettings

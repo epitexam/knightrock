@@ -59,10 +59,20 @@ hearing signal. Interests and any future sense are meant to join it.
 
 Senses are registered, not hardcoded: `PerceptionSystem.senses` holds
 `SightSense` and `HearingSense` from `src/simulation/perception/senses.py`, each
-with its modality and its own rules. Adding an smell sense is a class and one
+with its modality and its own rules. Adding a smell sense is a class and one
 registration. The pass gives them one shared ray budget per enemy and hands each
 a `SenseWorld` -- the target, walls, noises, view and concealment of the tick --
 so a sense never reaches into the level.
+
+A type has only the senses its data gives it (`senses` in `enemies.json`): the
+range says how far, the list says whether it exists at all. A stimulus carries
+its modality and its source, so the memory keeps one entry per source instead
+of one per word.
+
+The world-facing memory is one `WorldBlackboard` (`perception/blackboard.py`):
+pending signals, belief, interests and the alert ladder are saved and restored
+under a single snapshot port, so the rollback token sees one value instead of
+four that could drift apart.
 
 ## The stealth loop
 
