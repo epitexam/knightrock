@@ -224,6 +224,48 @@ def test_striking_does_not_pop_a_mark() -> None:
     assert entity.render_hints.perception_mark_timer == 0.0
 
 
+def _real_enemy(enemy_type: str = "goblin") -> object:
+    from src.simulation.data.provider import shipped_gameplay_data
+    from src.simulation.entities.enemies.factory import create_enemy
+
+    data = shipped_gameplay_data()
+    return create_enemy(
+        enemy_type,
+        config=data.enemies[enemy_type],
+        pos=(100.0, 100.0),
+        groups=pygame.sprite.Group(),
+        collision_sprites=pygame.sprite.Group(),
+        player_reference=None,
+    )
+
+
+def test_an_unnoticed_blow_from_behind_is_a_takedown() -> None:
+    enemy = _real_enemy()
+    enemy.facing_right = True
+    enemy.receive_damage(1.0, source_center_x=0.0)  # struck from the left, facing right
+    assert enemy.is_dead is True
+
+
+def test_a_blow_from_the_front_or_while_alerted_is_not_a_takedown() -> None:
+    front = _real_enemy()
+    front.facing_right = True
+    front.receive_damage(1.0, source_center_x=500.0)  # in front
+    assert front.is_dead is False
+
+    alerted = _real_enemy()
+    alerted.facing_right = True
+    alerted.perception.phase = Phase.ALERT
+    alerted.receive_damage(1.0, source_center_x=0.0)
+    assert alerted.is_dead is False
+
+
+def test_an_armored_type_refuses_the_takedown() -> None:
+    warden = _real_enemy("warden")
+    warden.facing_right = True
+    warden.receive_damage(1.0, source_center_x=0.0)
+    assert warden.is_dead is False
+
+
 def test_a_second_tank_may_not_attack_while_the_first_does() -> None:
     from src.simulation.data.provider import shipped_gameplay_data
     from src.simulation.entities.enemies.factory import create_enemy

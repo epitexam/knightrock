@@ -96,6 +96,9 @@ class EnemyConfig:
     behavior_flags: frozenset[str] = frozenset()
     #: Phases of a boss fight, or None for an ordinary enemy.
     boss: BossConfig | None = None
+    #: Whether an unnoticed blow from behind is lethal. A big armored type can
+    #: refuse it, which turns the takedown into a puzzle rather than a rule.
+    stealth_takedown: bool = True
     patrol_interval: float = 2.0
     idle_duration: float = 0.5
     has_ai: bool = True

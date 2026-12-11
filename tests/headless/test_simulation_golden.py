@@ -254,9 +254,12 @@ def build_respawn_level() -> Level:
 # Re-captured 2026-12-11 for the alert ladder: the zone alert now runs
 # infiltration -> alert -> evasion -> caution with timers instead of a bare
 # level, and the per-type suspicion and search durations were lengthened.
-# RESPAWN, the one scenario with no enemy, is bit-identical to the digest above.
+# RIDE moved again with the stealth takedown: an unnoticed blow from behind is
+# lethal, which changes a fight on the carried platform. RESPAWN, the one
+# scenario with no enemy, is bit-identical to the digest above; PHYSICS did not
+# move this time.
 PHYSICS_DIGEST = "886fcbc2638e2712f9843574b1fc38adc02e8695b700e123b575dd57d01e6c3e"
-RIDE_DIGEST = "bee1a1aa9a83b13cacaf21590ad9854ad198aca8a2819413e1da2fb45c5a7ace"
+RIDE_DIGEST = "60ebe9204de7f6e0e34e88b60c71586d3a25df7905da3df37d1649ce00aa2c1f"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

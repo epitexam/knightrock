@@ -51,8 +51,8 @@ def test_the_same_blow_launches_the_light_and_only_shoves_the_heavy() -> None:
     light, heavy = _enemy("goblin", weight=0.8), _enemy("goblin", weight=1.5)
     hit = KnockbackConfig(power=(350.0, -100.0))  # 364 px/s: under the threshold at weight 1
 
-    launched = light.receive_damage(1.0, light.hitbox.centerx - 50.0, hit)
-    shoved = heavy.receive_damage(1.0, heavy.hitbox.centerx - 50.0, hit)
+    launched = light.receive_damage(1.0, light.hitbox.centerx + 50.0, hit)
+    shoved = heavy.receive_damage(1.0, heavy.hitbox.centerx + 50.0, hit)
 
     assert launched.heavy_knockback is True
     assert light.state_machine.current_state_name == state_names.KNOCKBACK

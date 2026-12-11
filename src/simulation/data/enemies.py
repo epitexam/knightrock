@@ -306,6 +306,9 @@ def read_enemy_config(
                 raw.get("behavior_flags"), f"{where}.behavior_flags"
             ),
             boss=_read_boss(raw.get("boss"), f"{where}.boss", attacks),
+            stealth_takedown=read_bool(
+                raw.get("stealth_takedown", True), f"{where}.stealth_takedown"
+            ),
             patrol_interval=read_number(
                 raw.get("patrol_interval", 2.0), f"{where}.patrol_interval"
             ),
@@ -428,6 +431,7 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         "aggression": config.aggression,
         "retreat_health": config.retreat_health,
         "behavior_flags": sorted(config.behavior_flags),
+        "stealth_takedown": config.stealth_takedown,
         **({"boss": boss_config_to_dict(config.boss)} if config.boss is not None else {}),
         "vision_range": config.vision_range,
         "vision_fov_deg": config.vision_fov_deg,

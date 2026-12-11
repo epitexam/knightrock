@@ -10,7 +10,9 @@ from pygame.sprite import Group
 
 from src.platform.assets import shared_library
 from src.simulation.animation.animator import AnimationSpec, Animator
+from src.simulation.combat.combatant_protocol import DamageResult
 from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
+from src.simulation.combat.knockback import KnockbackConfig
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
@@ -136,6 +138,7 @@ class Enemy(Entity):
     aggression: float
     retreat_health: float
     behavior_flags: frozenset[str]
+    stealth_takedown: bool
     boss_config: BossConfig | None
     boss_phase: int
     recent_moves: tuple[str, ...]
@@ -247,6 +250,7 @@ class Enemy(Entity):
         self.aggression = config.aggression
         self.retreat_health = config.retreat_health
         self.behavior_flags = config.behavior_flags
+        self.stealth_takedown = config.stealth_takedown
         self.boss_config = config.boss
         self.boss_phase = 0
         # Last two attacks, for the "never three in a row" rule. A tuple of
@@ -578,6 +582,32 @@ class Enemy(Entity):
         if self.guard is None or self.guard_timer <= 0.0:
             self.guard = Height.HIGH if self.rng.random() < 0.5 else Height.LOW
             self.guard_timer = self.rng.uniform(GuardSettings.SWITCH_MIN, GuardSettings.SWITCH_MAX)
+
+    def receive_damage(
+        self,
+        amount: float,
+        source_center_x: float | None = None,
+        knockback: KnockbackConfig | None = None,
+        interrupt: bool = True,
+    ) -> DamageResult:
+        """A blow from a flank the enemy never noticed is a stealth takedown.
+
+        It is the same slash the player already has: approached unseen and
+        thrown from behind, it kills. Nothing new to bind, and the corpse is the
+        usual interest the rest of the squad finds.
+        """
+        if (
+            self.stealth_takedown
+            and self.config.has_ai
+            and amount > 0.0
+            and source_center_x is not None
+            and self.perception.phase is not Phase.ALERT
+            and not self._faces(source_center_x)
+        ):
+            # Ten times the remaining health: the intent is lethal, written as
+            # a ratio so it does not become a magic number tied to HP scale.
+            amount = max(amount, self.health * 10.0)
+        return super().receive_damage(amount, source_center_x, knockback, interrupt)
 
     def guards_against(self, height: Height, unblockable: bool, source_center_x: float) -> bool:
         """Whether the guard stops a hit at ``height`` from that side.

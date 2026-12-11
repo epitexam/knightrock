@@ -499,6 +499,7 @@
       "aggression": 0.7,
       "retreat_health": 0.0,
       "behavior_flags": [],
+      "stealth_takedown": false,
       "vision_range": 340.0,
       "vision_fov_deg": 100.0,
       "vision_close_radius": 48.0,
