@@ -10,6 +10,7 @@ from pygame.math import Vector2
 from pygame.sprite import Group
 
 from src.platform.assets import shared_library
+from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose
@@ -168,6 +169,8 @@ class Enemy(Entity):
     belief_map: BeliefMap | None = None
     #: The encounter's heat, shared with the level's perception system.
     alert_board: AlertBoard | None = None
+    #: Pacing of the fight, shared with the level; it only moves the attack cap.
+    attack_director: CombatDirector | None = None
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool
@@ -1021,6 +1024,9 @@ class Enemy(Entity):
         one tank or one artillery strikes at a time, rushers share.
         """
         limit = AI.ROLE_ATTACK_LIMITS.get(self.role, AI.MAX_ATTACKERS)
+        cap = AI.MAX_ATTACKERS
+        if self.attack_director is not None:
+            cap = max(1, cap + self.attack_director.attacker_bonus)
         busy = 0
         same_role = 0
         for other in self.roster:
@@ -1031,6 +1037,6 @@ class Enemy(Entity):
             busy += 1
             if other.role == self.role:
                 same_role += 1
-            if busy >= AI.MAX_ATTACKERS or same_role >= limit:
+            if busy >= cap or same_role >= limit:
                 return False
         return True

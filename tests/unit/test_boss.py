@@ -112,6 +112,26 @@ def test_a_lone_attacker_prefers_the_side_the_player_is_not_facing() -> None:
     assert boss.engagement_side == 1.0
 
 
+def test_a_hot_fight_allows_one_more_attacker() -> None:
+    from src.simulation.ai.director import CombatDirector
+
+    fighters = [_boss(), _boss(), _boss()]
+    player = fighters[0].player
+    for fighter, role in zip(fighters, ("rusher", "skirmisher", "tank"), strict=False):
+        fighter.player = player
+        fighter.role = role
+        fighter.roster = fighters
+        fighter.state_machine = SimpleNamespace(current_state_name=EnemyState.ATTACK)
+
+    director = CombatDirector()
+    director.intensity = 1.0
+    fighters[2].attack_director = director
+    assert fighters[2].attack_slot_free() is True
+
+    director.intensity = 0.0
+    assert fighters[2].attack_slot_free() is False
+
+
 def test_only_the_last_two_moves_are_remembered() -> None:
     boss = _boss()
     boss.remember_move("a")

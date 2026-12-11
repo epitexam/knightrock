@@ -19,6 +19,12 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Directeur et niveaux de test (2026-12-11)** : `CombatDirector` (intensité
+> snapshotée suivant l'alerte et la cohue, +/- 1 attaquant autorisé) branché dans
+> le tick. Niveaux Tiled locaux créés pour tester à la main : `stealth.tmx`,
+> `gauntlet.tmx`, `boss_arena.tmx` (en plus de `boss.tmx`), tous découverts par le
+> level select en debug et validés par `tools/check_levels.py`.
+>
 > **Profondeur IA (2026-12-11)** : couche de décision utility (`src/simulation/ai/`)
 > avec considérations/courbes, hystérésis, délai de réaction et engagement ;
 > réaction à l'état du joueur (respecter une attaque, punir un recovery) ;

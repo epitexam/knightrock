@@ -31,6 +31,20 @@ def test_discovery_is_idempotent_and_ignores_registered_maps(tmp_path: Path) -> 
     assert manager.level_paths == first
 
 
+def test_the_local_test_levels_are_discovered() -> None:
+    import pytest
+
+    from src.shared.paths import PROJECT_ROOT
+
+    root = PROJECT_ROOT / "assets" / "data" / "levels"
+    if not root.is_dir():
+        pytest.skip("assets/ is git-ignored and absent")
+    manager = LevelManager({0: "assets/data/levels/1.tmx"})
+    manager.register_discovered_levels()
+    names = {Path(path).name for path in manager.level_paths.values()}
+    assert {"boss.tmx", "boss_arena.tmx", "gauntlet.tmx", "stealth.tmx"} <= names
+
+
 def test_a_missing_directory_registers_nothing(tmp_path: Path) -> None:
     manager = LevelManager({0: "assets/data/levels/1.tmx"})
     manager.register_discovered_levels(tmp_path / "absent")

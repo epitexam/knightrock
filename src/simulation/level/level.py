@@ -22,6 +22,7 @@ from src.shared.contracts import (
     WorldRendererPort,
 )
 from src.shared.events import EventBus, LevelStarted
+from src.simulation.ai.director import CombatDirector
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.data.provider import GameplayData
 from src.simulation.entities.enemies.enemy import Enemy
@@ -281,6 +282,10 @@ class Level:
         self.notification_system = NotificationSystem(events, level_id, level_data)
         self.tick_system = TickSystem()
         self.perception_system = PerceptionSystem()
+        # Pacing of the fight, read from the alert board and the crowd. Its own
+        # snapshot provider keeps the intensity honest across a rewind.
+        self.combat_director = CombatDirector()
+        self.register_snapshot_provider("combat_director", self.combat_director)
         # A sound emitted this tick is heard on the next one; its queue is part
         # of the level state so a rewind replays exactly the same noises.
         self.register_snapshot_provider("perception_noises", self.perception_system.noise_queue)
@@ -338,6 +343,7 @@ class Level:
             view_size=surface.get_size(),
             hide_zones=self.hide_zones,
             boss_zones=self.boss_zones,
+            combat_director=self.combat_director,
         )
 
         if self.events is not None:
@@ -375,6 +381,7 @@ class Level:
             if isinstance(fighter, Enemy):
                 fighter.belief_map = self.perception_system.belief_map
                 fighter.alert_board = self.perception_system.alert_board
+                fighter.attack_director = self.combat_director
 
     def reconvert_tiles(self) -> None:
         """Convert the frozen planes to the display format, if there is one."""

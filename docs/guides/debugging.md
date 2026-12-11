@@ -58,11 +58,19 @@ lists **every `.tmx` under `assets/data/levels`**, all unlocked -- including map
 hidden and progression is the normal one. A debug run never overwrites the
 saved progression.
 
-The local `assets/data/levels/boss.tmx` is a flat test arena: two `hide_zone`
-patches on the way in, a `boss_zone` holding the `warden`, and the exit flag
-behind it. While the boss lives inside the zone the exit stays shut. The file is
-git-ignored, like the other maps; `tools/check_levels.py` validates it (and every
-other map) against the object vocabulary the game reads.
+The local test maps under `assets/data/levels/` exist to exercise the AI by
+hand, and are git-ignored like the other maps:
+
+- `boss.tmx` -- a flat arena: two `hide_zone` patches on the way in, a
+  `boss_zone` holding the `warden`, and the exit flag behind it. While the boss
+  lives inside the zone the exit stays shut.
+- `boss_arena.tmx` -- a closed room, the exit behind the boss.
+- `stealth.tmx` -- a mixed patrol (goblin, slime, shell, tooth) with hiding
+  patches and raised ledges.
+- `gauntlet.tmx` -- one of every archetype on open ground.
+
+`tools/check_levels.py` validates them (and every other map) against the object
+vocabulary the game reads.
 
 The full list is recalled on screen by the `DEBUG KEYS` panel.
 

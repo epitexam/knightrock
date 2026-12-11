@@ -35,6 +35,7 @@ from src.simulation.level.systems.tick_system import TickOwner, TickSystem
 
 if TYPE_CHECKING:
     from src.simulation.level.systems.projectile_system import ProjectileSystem
+from src.simulation.ai.director import CombatDirector
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
 from src.simulation.perception.awareness import Phase
@@ -46,6 +47,7 @@ from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
 from src.simulation.settings import Physics, World
 from src.simulation.sprite_groups import SpriteGroups
+from src.simulation.states.enemy_states import EnemyState
 
 __all__ = [
     "CombatLoop",
@@ -288,6 +290,7 @@ class GameplayLoop(CombatLoop):
         view_size: tuple[int, int] | None = None,
         hide_zones: tuple[pygame.FRect, ...] = (),
         boss_zones: tuple[pygame.FRect, ...] = (),
+        combat_director: CombatDirector | None = None,
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -321,6 +324,8 @@ class GameplayLoop(CombatLoop):
         self.hide_zones = hide_zones
         #: Arenas that keep the exit closed while their boss lives.
         self.boss_zones = boss_zones
+        #: Pacing of the fight; None in a combat-only fixture.
+        self.combat_director = combat_director
         # Tick-local origin for hit noises; refreshed in ``update`` before any
         # combat runs, so no hit is announced from a stale position.
         self._last_player_center: tuple[float, float] = (0.0, 0.0)
@@ -408,6 +413,7 @@ class GameplayLoop(CombatLoop):
                 concealment,
             )
             player.render_hints.alert_phase = self.perception_system.alert_board.phase.value
+            self._advance_director(fighters, world_delta)
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
             self.physics_system.process(effective_delta, world_delta, player, fighters)
@@ -444,6 +450,19 @@ class GameplayLoop(CombatLoop):
             exit_reached=self.progression_system.exit_reached,
         )
         self.tick_system.process(level, rollback)
+
+    def _advance_director(self, fighters: tuple[Entity, ...], delta_time: float) -> None:
+        """Feed the director this tick's heat and crowd."""
+        if self.combat_director is None:
+            return
+        engaged = sum(
+            1
+            for fighter in fighters
+            if isinstance(fighter, Enemy)
+            and fighter.state_machine.current_state_name
+            in (EnemyState.CHASE, EnemyState.ATTACK, EnemyState.CHARGE)
+        )
+        self.combat_director.advance(delta_time, self.perception_system.alert_board.level, engaged)
 
     def _concealment(self, player: Player) -> float:
         """How much of the player a hiding zone covers, from 0 to 1."""

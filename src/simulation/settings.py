@@ -1062,6 +1062,14 @@ class AI:
     THINK_REACTION_S = 0.25
     THINK_COMMIT_S = 0.5
     THINK_HYSTERESIS = 0.15
+    #: The combat director's intensity follows the fight: it rises with the zone
+    #: alert and the number of engaged enemies, and falls when the fight cools.
+    #: Above the high mark one more attacker is allowed, below the low mark one
+    #: fewer -- so a hot fight escalates and a struggling player gets room.
+    DIRECTOR_RISE_PER_S = 0.5
+    DIRECTOR_FALL_PER_S = 0.2
+    DIRECTOR_HIGH = 0.66
+    DIRECTOR_LOW = 0.2
     #: The role vocabulary. An archetype is a stat block plus one of these,
     #: never a separate brain.
     ROLES = ("rusher", "skirmisher", "tank", "artillery", "swarm", "support")
