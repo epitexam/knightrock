@@ -366,8 +366,19 @@ class HUD:
             return
         color, label = look
         margin = self._px(HUD_MARGIN)
+        surface = self.renderer.surface
         glyph = self.renderer.render_text(label, self.renderer.label_font, color)
-        self.renderer.surface.blit(glyph, (margin, margin))
+        surface.blit(glyph, (margin, margin))
+        phase = player.render_hints.alert_phase
+        if not phase or phase == "infiltration":
+            return
+        phase_color = {
+            "alert": TEXT_CRIT,
+            "evasion": TEXT_WARN,
+            "caution": TEXT_OK,
+        }.get(phase, TEXT_MUTED)
+        banner = self.renderer.render_text(phase.upper(), self.renderer.title_font, phase_color)
+        surface.blit(banner, banner.get_rect(midtop=(surface.get_width() // 2, margin)))
 
     def _paint(self, layout: HudLayout) -> None:
         """Draw one frame's HUD."""

@@ -1144,6 +1144,12 @@ class Perception:
     #: falls much more slowly, so a fight stays hot after one lost sighting.
     ALERT_RISE_PER_S = 0.5
     ALERT_DECAY_PER_S = 0.08
+    #: The phase ladder: how long alert holds after the last sighting, then how
+    #: long the search and the heightened caution last. Slow on purpose -- MGS
+    #: makes de-escalation the reward for hiding well.
+    ALERT_HOLD_S = 8.0
+    EVASION_S = 20.0
+    CAUTION_S = 30.0
     #: Extra movement speed a fully alert zone gives a chasing enemy.
     ALERT_SPEED_BONUS = 0.25
     #: How long the comic ?/! mark stays after a phase change. Long enough to

@@ -251,11 +251,12 @@ def build_respawn_level() -> Level:
 # search at once. Sole-cause evidence: RESPAWN, the one scenario with no enemy,
 # is bit-identical to the digest above it; only PHYSICS and RIDE, both of which
 # place a goblin, moved.
-# Re-captured 2026-12-11 for the zone alert: a guard in sight heats a shared
-# alert level that speeds the chase, so both scenarios with a goblin moved.
+# Re-captured 2026-12-11 for the alert ladder: the zone alert now runs
+# infiltration -> alert -> evasion -> caution with timers instead of a bare
+# level, and the per-type suspicion and search durations were lengthened.
 # RESPAWN, the one scenario with no enemy, is bit-identical to the digest above.
-PHYSICS_DIGEST = "d8e7277f39af0eccb321dca49af14471174dfeb673e05d2d361d0b6400582d73"
-RIDE_DIGEST = "4b075c02d6837b1ec84acb96dbbc984e20fb0e84a42ea2d4b3a401589c9aa1a9"
+PHYSICS_DIGEST = "886fcbc2638e2712f9843574b1fc38adc02e8695b700e123b575dd57d01e6c3e"
+RIDE_DIGEST = "bee1a1aa9a83b13cacaf21590ad9854ad198aca8a2819413e1da2fb45c5a7ace"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

@@ -110,6 +110,7 @@ def _noop_perception_stage(calls: list[str]):
     return SimpleNamespace(
         process=lambda *args: calls.append("perception"),
         interest_board=SimpleNamespace(emit=lambda *args, **kwargs: None),
+        alert_board=SimpleNamespace(phase=SimpleNamespace(value="infiltration")),
     )
 
 

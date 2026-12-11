@@ -56,6 +56,9 @@ class RenderHints:
 
     perception_mark_timer: float = 0.0
 
+    alert_phase: str = ""
+    """The encounter's phase -- alert, evasion, caution -- for the HUD banner."""
+
     stealth_state: str = ""
     """The player's own read of the situation: hidden, exposed, suspicious, spotted.
 

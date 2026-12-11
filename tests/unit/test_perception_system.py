@@ -307,18 +307,18 @@ def test_a_sighted_guard_heats_the_zone_and_its_absence_cools_it() -> None:
     assert calm.alert_board.level == 0.0
 
 
-def test_a_phase_change_pops_a_mark_once() -> None:
+def test_a_rising_tier_pops_a_mark_and_a_falling_one_does_not() -> None:
     perceiver = StubPerceiver()
     system = PerceptionSystem(config())
     system.process(0.1, [perceiver], StubTarget(150.0))
     hints = perceiver.render_hints
-    assert hints.perception_mark == "?"
+    assert hints.perception_mark in ("?", "??", "???", "!")
     assert hints.perception_mark_timer > 0.0
 
     hints.perception_mark = ""
     hints.perception_mark_timer = 0.0
-    system.process(0.1, [perceiver], StubTarget(150.0))
-    assert hints.perception_mark == ""  # the phase did not change again
+    system.process(0.1, [perceiver], None)  # certainty falls: no new mark
+    assert hints.perception_mark == ""
 
 
 def test_the_mark_timer_runs_out_and_clears_the_glyph() -> None:

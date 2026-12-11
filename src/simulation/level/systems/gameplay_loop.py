@@ -373,6 +373,7 @@ class GameplayLoop(CombatLoop):
                 (fighter.perception.phase for fighter in fighters if isinstance(fighter, Enemy)),
                 concealment,
             )
+            player.render_hints.alert_phase = self.perception_system.alert_board.phase.value
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
             self.physics_system.process(effective_delta, world_delta, player, fighters)

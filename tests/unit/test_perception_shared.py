@@ -153,23 +153,52 @@ def test_concealment_is_the_covered_share_of_the_body() -> None:
 
 
 def test_the_zone_alert_rises_fast_falls_slow_and_round_trips() -> None:
-    from src.simulation.perception.alerts import AlertBoard
+    from src.simulation.perception.alerts import AlertBoard, AlertPhase
     from src.simulation.settings import Perception as PerceptionSettings
 
     board = AlertBoard()
     assert board.level == 0.0
     for _ in range(100):
-        board.arm()
+        board.advance(0.1, any_alerted=True)
     assert board.level == 1.0  # capped
-    board.decay(1.0)
+    assert board.phase is AlertPhase.ALERT
+
+    board.advance(1.0, any_alerted=False)
     assert board.level == pytest.approx(1.0 - PerceptionSettings.ALERT_DECAY_PER_S)
 
     saved = board.save_state()
     restored = AlertBoard()
     restored.load_state(saved)
+    assert (restored.phase, restored.timer) == (board.phase, board.timer)
     assert restored.level == board.level
+
+    restored.load_state(0.5)
+    assert restored.level == 0.5
     restored.load_state("bad")
     assert restored.level == 0.0
+
+
+def test_the_alert_ladder_descends_one_rung_at_a_time() -> None:
+    from src.simulation.perception.alerts import AlertBoard, AlertPhase
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    board = AlertBoard()
+    board.advance(0.1, any_alerted=True)
+    assert board.phase is AlertPhase.ALERT
+
+    # Stay hidden: alert must run its full hold before evasion starts.
+    board.advance(PerceptionSettings.ALERT_HOLD_S - 0.1, any_alerted=False)
+    assert board.phase is AlertPhase.ALERT
+    board.advance(0.2, any_alerted=False)
+    assert board.phase is AlertPhase.EVASION
+    board.advance(PerceptionSettings.EVASION_S + 0.1, any_alerted=False)
+    assert board.phase is AlertPhase.CAUTION
+    board.advance(PerceptionSettings.CAUTION_S + 0.1, any_alerted=False)
+    assert board.phase is AlertPhase.INFILTRATION
+
+    # A new sighting jumps the ladder back to the top.
+    board.advance(0.1, any_alerted=True)
+    assert board.phase is AlertPhase.ALERT
 
 
 def test_the_belief_seeds_spreads_and_picks_its_likeliest_cell() -> None:

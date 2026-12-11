@@ -39,7 +39,7 @@ from src.simulation.perception.model import (
     PerceptionState,
     SightResult,
     Stimulus,
-    mark_for,
+    mark_tier,
     remember_stimulus,
     step_perception,
 )
@@ -186,10 +186,10 @@ class PerceptionSystem:
         if PerceptionSettings.BELIEF_ENABLED:
             self.belief_map.advance(delta_time)
         self._share_alerts(watchers)
-        if any(watcher.perception.phase is Phase.ALERT for watcher in watchers):
-            self.alert_board.arm()
-        else:
-            self.alert_board.decay(delta_time)
+        self.alert_board.advance(
+            delta_time,
+            any(watcher.perception.phase is Phase.ALERT for watcher in watchers),
+        )
 
     def _share_alerts(self, watchers: list[Perceiver]) -> None:
         """An alerted guard raises its neighbours' suspicion, never their sight.
@@ -352,12 +352,12 @@ class PerceptionSystem:
         hints.perception_zone = sight.zone
         hints.perception_blocked = sight.blocked
         hints.perception_blocker = sight.blocker
-        # Only a *change* pops a mark: a guard that stays suspicious does not
-        # keep a ? over its head, comic-style.
-        if updated.phase is not perceiver.perception.phase:
-            mark = mark_for(updated.phase, sight.visible)
-            if mark:
-                hints.pop_mark(mark, PerceptionSettings.MARK_DURATION_S)
+        # Only a *rising* tier pops a mark: a guard that stays suspicious does
+        # not keep a ? over its head, and a guard calming down says nothing.
+        old_tier = mark_tier(perceiver.perception.awareness, config)
+        new_tier = mark_tier(updated.awareness, config)
+        if updated.awareness > perceiver.perception.awareness and new_tier != old_tier and new_tier:
+            hints.pop_mark(new_tier, PerceptionSettings.MARK_DURATION_S)
         return updated
 
     def _sight(

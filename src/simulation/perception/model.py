@@ -56,20 +56,26 @@ class Stimulus(NamedTuple):
     age: float = 0.0
 
 
-def mark_for(phase: Phase, visible: bool, combat: bool = False) -> str:
-    """The comic mark a phase change deserves: doubt, alert, confirmed, striking.
+def mark_tier(awareness: float, config: AwarenessConfig) -> str:
+    """The comic tier of a certainty: ?, ??, ??? then !.
 
-    Empty for calm: a guard settling down says nothing, it just lowers its
-    shoulders. ``combat`` is a state, not a certainty -- it is passed by the
-    attack itself, which knows it is swinging.
+    A ladder rather than one icon per phase, because the interesting part of a
+    guard is the second between "something moved" and "there he is". Empty
+    below the first threshold: a calm guard says nothing.
     """
-    if combat:
-        return "!!!"
-    if phase is Phase.ALERT:
-        return "!!" if visible else "!"
-    if phase is Phase.SUSPICIOUS:
+    if awareness >= config.alert_at:
+        return "!"
+    if awareness < config.suspicious_at:
+        return ""
+    span = config.alert_at - config.suspicious_at
+    if span <= 0.0:
         return "?"
-    return ""
+    share = (awareness - config.suspicious_at) / span
+    if share >= 0.75:
+        return "???"
+    if share >= 0.4:
+        return "??"
+    return "?"
 
 
 def best_stimulus(
