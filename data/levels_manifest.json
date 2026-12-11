@@ -108,6 +108,21 @@
       ]
     },
     {
+      "file": "assets/data/levels/boss.tmx",
+      "tiles": [
+        40,
+        15
+      ],
+      "tile_size": [
+        64,
+        64
+      ],
+      "world": [
+        2560,
+        960
+      ]
+    },
+    {
       "file": "assets/data/levels/omni.tmx",
       "tiles": [
         40,

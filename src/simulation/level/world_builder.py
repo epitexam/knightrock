@@ -38,6 +38,10 @@ logger = logging.getLogger(__name__)
 TILE_LAYER_HANDLERS: Registry = Registry("tile layer")
 OBJECT_FACTORIES: Registry = Registry("object")
 
+#: Object names the level reads as plain geometry. They carry no sprite, so the
+#: builder must skip them instead of warning "no factory or image".
+ZONE_OBJECT_NAMES = frozenset({"hide_zone", "boss_zone"})
+
 #: Tiled tile layer as ``(x, y, surface)`` triples.
 TileList = Sequence[tuple[int, int, pygame.Surface]]
 
@@ -466,7 +470,8 @@ class WorldBuilder:
         Handles enemies (via factory), registered object types,
         and static images.
         """
-        if obj.name == "player":
+        if obj.name == "player" or obj.name in ZONE_OBJECT_NAMES:
+            # Zones are read as geometry by the level, not instantiated here.
             return
         config = self.gameplay_data.enemies.get(obj.name)
         if config is not None:

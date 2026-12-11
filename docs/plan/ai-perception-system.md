@@ -19,6 +19,14 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Niveau boss d'essai (2026-12-11)** : `assets/data/levels/boss.tmx` (local,
+> ignoré par Git) -- monde plat 40x15, deux `hide_zone`, une `boss_zone` avec le
+> `warden`, drapeau derrière. Le code lit les zones (`zones_named`), le builder
+> les ignore sans avertir, la sortie reste verrouillée tant que le boss de
+> l'arène vit, et `tools/check_levels.py` valide le vocabulaire des objets
+> (`level_check.py`). L'arène n'a pas encore de verrou caméra ni de séquence
+> d'entrée.
+>
 > **Infiltration (2026-12-11)** : les six chantiers validés sont livrés --
 > dissimulation dans des `hide_zone` (partielle), readout de visibilité au HUD,
 > anneaux de son, échelle d'alerte MGS avec paliers `?/??/???/!` (le `!!!` par

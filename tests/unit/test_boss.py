@@ -121,6 +121,25 @@ def test_a_finished_attack_leaves_a_punish_window_the_idle_state_honours() -> No
     assert boss.boss_punish_timer == 0.0
 
 
+def test_the_arena_holds_until_its_boss_dies() -> None:
+    from src.simulation.level.systems.gameplay_loop import boss_arena_active
+
+    boss = _boss()
+    zone = pygame.FRect(0.0, 0.0, 500.0, 500.0)
+    player = pygame.FRect(10.0, 10.0, 10.0, 10.0)
+    assert boss_arena_active(player, (zone,), (boss,)) is True
+
+    # Outside the zone, or with the boss down, the exit is free again.
+    assert boss_arena_active(pygame.FRect(900.0, 10.0, 10.0, 10.0), (zone,), (boss,)) is False
+    boss.health = 0.0
+    assert boss_arena_active(player, (zone,), (boss,)) is False
+
+    # An ordinary enemy is not a boss and holds nothing.
+    ordinary = _boss()
+    ordinary.boss_config = None
+    assert boss_arena_active(player, (zone,), (ordinary,)) is False
+
+
 def test_the_boss_state_survives_a_snapshot_round_trip() -> None:
     boss = _boss()
     boss.boss_phase = 1

@@ -85,19 +85,29 @@ def _default_renderer(
 logger = logging.getLogger(__name__)
 
 
-def hide_zones_from(level_data: LevelData) -> tuple[pygame.FRect, ...]:
-    """Every ``hide_zone`` object of the level, as world rectangles.
+def zones_named(level_data: LevelData, name: str) -> tuple[pygame.FRect, ...]:
+    """Every object called ``name`` with a real size, as world rectangles.
 
-    A hiding zone is a place, not an entity: no sprite, no update, no state.
-    It is therefore read straight from the object layer instead of being
-    registered in ``OBJECT_FACTORIES`` and instantiated.
+    A zone is a place, not an entity: no sprite, no update, no state. It is
+    therefore read straight from the object layer instead of being registered
+    in ``OBJECT_FACTORIES`` and instantiated.
     """
     zones: list[pygame.FRect] = []
     for layer in level_data.object_layers.values():
         for obj in layer.objects:
-            if obj.name == "hide_zone" and obj.width > 0 and obj.height > 0:
+            if obj.name == name and obj.width > 0 and obj.height > 0:
                 zones.append(pygame.FRect(obj.x, obj.y, obj.width, obj.height))
     return tuple(zones)
+
+
+def hide_zones_from(level_data: LevelData) -> tuple[pygame.FRect, ...]:
+    """Places where a fighter can be out of sight: grass, alcoves, doorways."""
+    return zones_named(level_data, "hide_zone")
+
+
+def boss_zones_from(level_data: LevelData) -> tuple[pygame.FRect, ...]:
+    """Arena bounds: while a boss lives inside one, the player is committed."""
+    return zones_named(level_data, "boss_zone")
 
 
 class Level:
@@ -158,6 +168,8 @@ class Level:
         #: Places where a fighter is out of sight: tall grass, an alcove, a
         #: doorway. Geometric data, read once from the object layer.
         self.hide_zones = hide_zones_from(level_data)
+        #: Boss arenas: rectangles that hold the player in while a boss lives.
+        self.boss_zones = boss_zones_from(level_data)
         #: An explicit producer choice survives a display-format change. The
         #: module default is used until a caller opts in or out on this level.
         self._bake_override: bool | None = None
@@ -325,6 +337,7 @@ class Level:
             spatial_hash=self.spatial_hash,
             view_size=surface.get_size(),
             hide_zones=self.hide_zones,
+            boss_zones=self.boss_zones,
         )
 
         if self.events is not None:

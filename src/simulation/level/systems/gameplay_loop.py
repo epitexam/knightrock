@@ -47,7 +47,13 @@ from src.simulation.rollback import RollbackSystem
 from src.simulation.settings import Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 
-__all__ = ["CombatLoop", "GameplayLoop", "concealment_of", "stealth_state_of"]
+__all__ = [
+    "CombatLoop",
+    "GameplayLoop",
+    "boss_arena_active",
+    "concealment_of",
+    "stealth_state_of",
+]
 
 
 def stealth_state_of(phases: Iterable[Phase], concealment: float) -> str:
@@ -62,6 +68,31 @@ def stealth_state_of(phases: Iterable[Phase], concealment: float) -> str:
     if worst is Phase.SUSPICIOUS:
         return "suspicious"
     return "hidden" if concealment > 0.0 else "exposed"
+
+
+def boss_arena_active(
+    player_box: pygame.FRect,
+    boss_zones: Iterable[pygame.FRect],
+    fighters: Iterable[Entity],
+) -> bool:
+    """Whether the player is inside an arena that still holds a living boss.
+
+    Recomputed every tick rather than latched: leaving the zone is retreating,
+    and a dead boss frees the exit at once. Pure, so it is tested without a
+    running level.
+    """
+    for zone in boss_zones:
+        if not zone.colliderect(player_box):
+            continue
+        for fighter in fighters:
+            if (
+                isinstance(fighter, Enemy)
+                and fighter.boss_config is not None
+                and not fighter.is_dead
+                and zone.colliderect(fighter.hitbox)
+            ):
+                return True
+    return False
 
 
 def concealment_of(box: pygame.FRect, zones: Iterable[pygame.FRect]) -> float:
@@ -256,6 +287,7 @@ class GameplayLoop(CombatLoop):
         spatial_hash: SpatialHash | None = None,
         view_size: tuple[int, int] | None = None,
         hide_zones: tuple[pygame.FRect, ...] = (),
+        boss_zones: tuple[pygame.FRect, ...] = (),
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -287,6 +319,8 @@ class GameplayLoop(CombatLoop):
         #: Hiding places, read from the level's object layer. Empty is a level
         #: with no cover, where concealment is simply always zero.
         self.hide_zones = hide_zones
+        #: Arenas that keep the exit closed while their boss lives.
+        self.boss_zones = boss_zones
         # Tick-local origin for hit noises; refreshed in ``update`` before any
         # combat runs, so no hit is announced from a stale position.
         self._last_player_center: tuple[float, float] = (0.0, 0.0)
@@ -396,7 +430,10 @@ class GameplayLoop(CombatLoop):
             self.remove_dead_entities(fighters, player)
 
             self.respawn_system.process(effective_delta, fighters)
-            self.progression_system.process(player)
+            # An arena holds the exit shut until its boss is down. Derived
+            # from who is alive and where, so a rollback has nothing to restore.
+            if not boss_arena_active(player.hitbox, self.boss_zones, fighters):
+                self.progression_system.process(player)
 
         # The tail runs on a frozen tick too: the camera keeps easing and the
         # tick is still counted and recorded.
