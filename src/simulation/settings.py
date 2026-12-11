@@ -1160,6 +1160,10 @@ class Perception:
     #: standing crowd does not flood the queue.
     FOOTSTEP_STRIDE_PX = 72.0
     FOOTSTEP_LOUDNESS = 0.5
+    #: How far a guard may raise or lower its gaze, in degrees, and how fast it
+    #: turns. The gaze is the perception's own aim: attacking stays horizontal.
+    GAZE_MAX_PITCH_DEG = 30.0
+    GAZE_TURN_RATE_DEG_PER_S = 240.0
     #: Grace after losing sight before a chase gives way to a search.
     LOSE_GRACE_S = 0.25
     #: A target already seen is kept until this much past the sight range --

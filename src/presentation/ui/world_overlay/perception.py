@@ -178,7 +178,10 @@ class PerceptionLayer:
         if vision_range <= 0.0:
             return
         fov = float(getattr(sprite, "vision_fov_deg", 360.0))
-        facing = 0.0 if getattr(sprite, "facing_right", True) else math.pi
+        pitch = float(getattr(sprite, "gaze_pitch", 0.0))
+        # Screen y grows down: looking up is a negative angle when facing right,
+        # and the other way round when facing left.
+        facing = -pitch if getattr(sprite, "facing_right", True) else math.pi + pitch
         half = min(math.pi, math.radians(fov) / 2.0)
         color = _PHASE_COLORS.get(perception.phase, Colors.debug_cone)
         origin = self._screen_point(eye, camera)

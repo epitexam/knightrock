@@ -1,5 +1,6 @@
 """Enemy entities configured by data with AI state machines and combat capabilities."""
 
+import math
 import random
 from collections.abc import Sequence
 from typing import Any, Protocol
@@ -19,7 +20,8 @@ from src.simulation.entities.id_factory import IdFactory
 from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.belief_map import BeliefMap
-from src.simulation.perception.model import PerceptionState, Stimulus
+from src.simulation.perception.geometry import eye_point
+from src.simulation.perception.model import PerceptionState, Stimulus, best_stimulus
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import AI, Locomotion
@@ -145,6 +147,8 @@ class Enemy(Entity):
     boss_punish_timer: float
     support_boost_timer: float
     perception: PerceptionState
+    #: Up is positive, in radians. The perception's own aim, not the body's.
+    gaze_pitch: float
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
     belief_map: BeliefMap | None = None
@@ -260,6 +264,7 @@ class Enemy(Entity):
         #: Seconds left of a speed boost from a nearby support type.
         self.support_boost_timer = 0.0
         self.perception = PerceptionState()
+        self.gaze_pitch = 0.0
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
         self.vision_occluded = config.vision_occluded
@@ -425,6 +430,7 @@ class Enemy(Entity):
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
         self._update_boss_phase()
+        self._update_gaze(delta_time)
         self.support_boost_timer = max(0.0, self.support_boost_timer - delta_time)
         # A cone only means something if it points where the enemy is looking.
         # Turning toward the player on every free tick made a 360-degree
@@ -438,6 +444,32 @@ class Enemy(Entity):
             self.face_player()
         self._tick_guard(delta_time)
         self._tick_counter(delta_time)
+
+    def _update_gaze(self, delta_time: float) -> None:
+        """Turn the perception's aim toward what it is curious or sure about.
+
+        Up is positive. With nothing to look at the gaze returns level, and it
+        turns at a bounded rate, so a guard coming down from a ledge does not
+        snap. The pitch is clamped: it looks up or down, it does not become a
+        lighthouse.
+        """
+        perception = self.perception
+        target: tuple[float, float] | None = None
+        if perception.has_last_known:
+            target = (perception.last_known_x, perception.last_known_y)
+        else:
+            stimulus = best_stimulus(perception.stimuli)
+            if stimulus is not None:
+                target = (stimulus.x, stimulus.y)
+        desired = 0.0
+        if target is not None:
+            eye = eye_point(self.hitbox)
+            horizontal = max(1.0, abs(target[0] - self.hitbox.centerx))
+            desired = math.atan2(-(target[1] - eye[1]), horizontal)
+            limit = math.radians(PerceptionSettings.GAZE_MAX_PITCH_DEG)
+            desired = max(-limit, min(limit, desired))
+        step = math.radians(PerceptionSettings.GAZE_TURN_RATE_DEG_PER_S) * delta_time
+        self.gaze_pitch += max(-step, min(step, desired - self.gaze_pitch))
 
     def _update_boss_phase(self) -> None:
         """Step into every phase whose threshold health has passed.
@@ -722,6 +754,7 @@ class Enemy(Entity):
             "perception_since_seen": self.perception.since_seen,
             "perception_last_known_dir": self.perception.last_known_dir,
             "perception_stimuli": self.perception.stimuli,
+            "gaze_pitch": self.gaze_pitch,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
             "boss_phase": self.boss_phase,
@@ -755,6 +788,7 @@ class Enemy(Entity):
             caution_timer=float(extra.get("perception_caution_timer", 0.0)),
             memory_confidence=float(extra.get("perception_memory_confidence", 0.0)),
         )
+        self.gaze_pitch = float(extra.get("gaze_pitch", 0.0))
         self.boss_phase = int(extra.get("boss_phase", 0))
         raw_moves = extra.get("recent_moves", ())
         self.recent_moves = (
@@ -767,6 +801,7 @@ class Enemy(Entity):
         """Forget everything a previous life perceived."""
         super()._on_reset()
         self.perception = PerceptionState()
+        self.gaze_pitch = 0.0
         self.boss_phase = 0
         self.recent_moves = ()
         self.boss_punish_timer = 0.0

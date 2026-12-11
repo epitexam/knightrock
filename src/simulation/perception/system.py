@@ -55,6 +55,8 @@ class Perceiver(Protocol):
     hitbox: pygame.FRect
     render_hints: RenderHints
     facing_right: bool
+    #: Up is positive, in radians; 0 is level. Only sight uses it.
+    gaze_pitch: float
     vision_range: float
     vision_fov_deg: float
     vision_close_radius: float
@@ -256,7 +258,7 @@ class PerceptionSystem:
         if not PerceptionSettings.BELIEF_ENABLED:
             return
         eye = eye_point(perceiver.hitbox)
-        facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
+        facing = _facing(perceiver)
         half = math.radians(perceiver.vision_fov_deg) / 2.0
         skip: tuple[object, ...] = (perceiver,) if target is None else (perceiver, target)
         boxes = self._collect(
@@ -290,7 +292,7 @@ class PerceptionSystem:
         if board.is_empty() or perceiver.vision_range <= 0.0:
             return ()
         eye = eye_point(perceiver.hitbox)
-        facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
+        facing = _facing(perceiver)
         half = math.radians(perceiver.vision_fov_deg) / 2.0
         index = BoxIndex(
             self._collect(
@@ -379,7 +381,7 @@ class PerceptionSystem:
         if target is None or perceiver.vision_range <= 0.0 or concealment >= 1.0:
             return SightResult(), 0
         eye = eye_point(perceiver.hitbox)
-        facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
+        facing = _facing(perceiver)
         half_angle = math.radians(perceiver.vision_fov_deg) / 2.0
         reach = self._reach(perceiver)
         points = sample_points(target.hitbox)
@@ -667,6 +669,16 @@ class NullPerceptionSystem:
         concealment: float = 0.0,
     ) -> None:
         """No-op with the same shape as the real stage."""
+
+
+def _facing(perceiver: Perceiver) -> tuple[float, float]:
+    """Unit gaze direction: the facing, tilted by the pitch.
+
+    Screen y grows downward, so a positive pitch (looking up) is a negative y.
+    """
+    side = 1.0 if perceiver.facing_right else -1.0
+    pitch = perceiver.gaze_pitch
+    return (side * math.cos(pitch), -math.sin(pitch))
 
 
 def _outranks(

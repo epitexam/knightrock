@@ -1,5 +1,7 @@
 """The per-tick perception pass: sight, hearing, budget and the noise queue."""
 
+import math
+
 import pygame
 import pytest
 
@@ -25,6 +27,7 @@ class StubPerceiver:
         self.hitbox = pygame.FRect(x, 0.0, 20.0, 20.0)
         self.render_hints = RenderHints()
         self.facing_right = True
+        self.gaze_pitch = 0.0
         self.vision_range = sight
         self.vision_fov_deg = fov
         self.vision_close_radius = 0.0
@@ -349,6 +352,19 @@ def test_partial_concealment_weakens_sight_but_never_hearing() -> None:
     system.noise_queue.emit(Noise(150.0, 10.0, 1.0, "footstep"))
     system.process(0.1, [listener], None, concealment=1.0)
     assert best_stimulus(listener.perception.stimuli) is not None
+
+
+def test_a_target_above_is_seen_once_the_gaze_lifts() -> None:
+    # Eye at (10, 4); the target sits ~44 degrees up, outside a level cone.
+    flat = StubPerceiver(fov=60.0)
+    lifted = StubPerceiver(fov=60.0)
+    lifted.gaze_pitch = math.radians(44.0)
+    target = StubTarget(200.0, -200.0)
+    system = PerceptionSystem(config())
+    system.process(0.1, [flat], target)
+    system.process(0.1, [lifted], target)
+    assert flat.perception.visible is False
+    assert lifted.perception.visible is True
 
 
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:

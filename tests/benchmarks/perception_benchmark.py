@@ -31,6 +31,7 @@ class Guard:
     hitbox: pygame.FRect
     render_hints: RenderHints = field(default_factory=RenderHints)
     facing_right: bool = True
+    gaze_pitch: float = 0.0
     vision_range: float = 400.0
     vision_fov_deg: float = 110.0
     vision_close_radius: float = 40.0

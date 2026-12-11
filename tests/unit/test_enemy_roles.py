@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pygame
+import pytest
 
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState
@@ -264,6 +265,44 @@ def test_an_armored_type_refuses_the_takedown() -> None:
     warden.facing_right = True
     warden.receive_damage(1.0, source_center_x=0.0)
     assert warden.is_dead is False
+
+
+def test_the_gaze_lifts_toward_a_stimulus_above_and_returns_level() -> None:
+    from src.simulation.perception.model import Stimulus
+
+    enemy = _real_enemy()
+    enemy.perception = PerceptionState(
+        stimuli=(Stimulus("noise", enemy.hitbox.centerx + 10.0, enemy.hitbox.top - 100.0),)
+    )
+    enemy._update_gaze(0.5)  # noqa: SLF001
+    assert enemy.gaze_pitch > 0.0  # up is positive
+
+    enemy.perception = PerceptionState()
+    enemy._update_gaze(5.0)  # noqa: SLF001
+    assert enemy.gaze_pitch == pytest.approx(0.0)
+
+
+def test_the_gaze_is_clamped_to_its_limit() -> None:
+    import math
+
+    from src.simulation.perception.model import Stimulus
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    enemy = _real_enemy()
+    enemy.perception = PerceptionState(
+        stimuli=(Stimulus("noise", enemy.hitbox.centerx + 1.0, enemy.hitbox.top - 5000.0),)
+    )
+    enemy._update_gaze(5.0)  # noqa: SLF001
+    assert enemy.gaze_pitch == pytest.approx(math.radians(PerceptionSettings.GAZE_MAX_PITCH_DEG))
+
+
+def test_the_gaze_survives_a_snapshot_round_trip() -> None:
+    enemy = _real_enemy()
+    enemy.gaze_pitch = 0.25
+    snapshot = enemy.save_state()
+    enemy.gaze_pitch = 0.0
+    enemy.load_state(snapshot)
+    assert enemy.gaze_pitch == 0.25
 
 
 def test_a_second_tank_may_not_attack_while_the_first_does() -> None:

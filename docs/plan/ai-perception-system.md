@@ -19,6 +19,11 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Regard incliné (2026-12-11)** : `gaze_pitch` (scalaire snapshoté, ±30°,
+> vitesse de rotation bornée) oriente la vue vers le stimulus ou la LKP, sans
+> toucher au `facing_right` du combat ni à l'attaque. Le cône de debug s'incline
+> avec lui. Corrige l'angle mort vertical des plateformes.
+>
 > **Level select en debug (2026-12-11)** : en `DEBUG=1`, le `LevelManager`
 > découvre tous les `.tmx` de `assets/data/levels` (ids après le plus grand
 > existant), le menu et l'écran de victoire exposent la liste, toutes les
