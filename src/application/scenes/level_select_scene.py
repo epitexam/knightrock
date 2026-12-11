@@ -9,6 +9,7 @@ from src.application.scenes.menu_page import MenuPage
 from src.presentation.ui.menu_model import MenuItem
 from src.presentation.ui.text import t
 from src.shared.colors import Colors
+from src.simulation.settings import Debug
 
 if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
@@ -22,7 +23,12 @@ class LevelSelectScene(MenuPage):
     scrollable = True
 
     def __init__(self, game: SceneContext) -> None:
-        unlocked = set(game.save_game.unlocked_levels)
+        # In debug every registered map is open: the point of the list there is
+        # to reach the level you are working on, not to replay the progression.
+        if Debug.is_enabled():
+            unlocked = set(game.level_manager.level_paths)
+        else:
+            unlocked = set(game.save_game.unlocked_levels)
         levels = tuple(
             MenuItem(
                 f"level:{level_id}", t("row.level", level=level_id), enabled=level_id in unlocked

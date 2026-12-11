@@ -31,7 +31,7 @@ from src.presentation.rendering.renderer import clear_shear_cache
 from src.shared.events import AppExitRequested, EventBus, LevelCompleted, LevelStarted, PlayerDied
 from src.simulation.data.provider import load_gameplay_data
 from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager
-from src.simulation.settings import Tuning
+from src.simulation.settings import Debug, Tuning
 
 if TYPE_CHECKING:
     from src.application.game import Game
@@ -85,6 +85,10 @@ def build_game_state(
     game.level_manager = LevelManager(
         game.gameplay_data.levels if game.gameplay_data.levels else LEVEL_PATHS
     )
+    # Debug sees every map on disk, including the ones levels.json does not
+    # know; the shipped progression stays exactly what levels.json says.
+    if Debug.is_enabled():
+        game.level_manager.register_discovered_levels()
     game.resources = ResourceCoordinator(
         shared_library().clear,
         game.level_manager.invalidate,
@@ -150,6 +154,10 @@ class BootstrapCoordinator:
     def level_completed(self, event: LevelCompleted) -> None:
         game = self.game
         logger.info("Level %s completed", event.level_id)
+        if Debug.is_enabled():
+            # A debug run may be an arbitrary discovered map; it must not
+            # overwrite the player's real progression.
+            return
         game.save_game.last_level_id = event.level_id
         if event.unlock_level_id is not None and game.save_game.unlock(event.unlock_level_id):
             logger.info("Level %s unlocked", event.unlock_level_id)

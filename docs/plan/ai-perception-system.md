@@ -19,6 +19,12 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Level select en debug (2026-12-11)** : en `DEBUG=1`, le `LevelManager`
+> découvre tous les `.tmx` de `assets/data/levels` (ids après le plus grand
+> existant), le menu et l'écran de victoire exposent la liste, toutes les
+> entrées sont débloquées et la progression sauvegardée n'est pas écrasée.
+> Hors debug, l'entrée est masquée. L'arène de boss est donc jouable en debug.
+>
 > **Niveau boss d'essai (2026-12-11)** : `assets/data/levels/boss.tmx` (local,
 > ignoré par Git) -- monde plat 40x15, deux `hide_zone`, une `boss_zone` avec le
 > `warden`, drapeau derrière. Le code lit les zones (`zones_named`), le builder

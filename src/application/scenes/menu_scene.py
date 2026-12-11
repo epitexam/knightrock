@@ -12,6 +12,7 @@ from src.presentation.ui.menu_view import DESIGN_ITEM, MenuView
 from src.presentation.ui.text import t
 from src.presentation.ui.title_backdrop import TitleBackdrop
 from src.shared.input_actions import InputAction
+from src.simulation.settings import Debug
 
 if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
@@ -27,27 +28,30 @@ class MenuScene(MenuPage):
     def __init__(self, game: SceneContext) -> None:
         save = game.save_game
         has_progress = save.last_level_id != 0 or len(save.unlocked_levels) > 1
+        # The level list is a debug tool: it exposes every map on disk, which
+        # is not a thing to put in front of a player mid-progress.
+        levels = (MenuItem("levels", t("row.levels"), kind="page"),) if Debug.is_enabled() else ()
         items: tuple[MenuItem, ...]
         self.options: tuple[str, ...]
         if has_progress:
             items = (
                 MenuItem("continue", t("row.continue", level=save.last_level_id)),
                 MenuItem("new_game", t("row.new_game")),
-                MenuItem("levels", t("row.levels"), kind="page"),
+                *levels,
                 MenuItem("options", t("row.options"), kind="page"),
                 MenuItem("quit", t("row.quit")),
             )
             self.options = (
                 f"ENTER: continue (level {save.last_level_id})",
                 "N: new game",
-                "LEVEL SELECT",
+                *(() if not levels else ("LEVEL SELECT",)),
                 "OPTIONS",
                 "ESC: quit",
             )
         else:
             items = (
                 MenuItem("play", t("row.play")),
-                MenuItem("levels", t("row.levels"), kind="page"),
+                *levels,
                 MenuItem("options", t("row.options"), kind="page"),
                 MenuItem("quit", t("row.quit")),
             )

@@ -9,6 +9,7 @@ from src.presentation.ui.menu_model import MenuAction, MenuItem
 from src.presentation.ui.styles import TEXT_OK
 from src.presentation.ui.text import t
 from src.shared.input_actions import InputAction
+from src.simulation.settings import Debug
 
 if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
@@ -29,7 +30,12 @@ class VictoryScene(MenuPage):
             game,
             (
                 MenuItem("retry", t("row.retry")),
-                MenuItem("levels", t("row.levels"), kind="page"),
+                # The level list is a debug tool, as in the main menu.
+                *(
+                    (MenuItem("levels", t("row.levels"), kind="page"),)
+                    if Debug.is_enabled()
+                    else ()
+                ),
                 MenuItem("menu", t("row.main_menu")),
             ),
         )

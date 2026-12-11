@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
 
-from src.shared.paths import confined_resource_path
+from src.shared.paths import PROJECT_ROOT, confined_resource_path
 from src.simulation.level.level_data import LevelData, LevelDataError
 from src.simulation.level.properties import LevelPropertyError
 from src.simulation.level.tmx_adapter import TmxAdapter
@@ -31,6 +31,10 @@ def _resolve_level_path(path: str) -> str:
 LEVEL_PATHS: dict[int, str] = {
     0: "assets/data/levels/1.tmx",
 }
+
+#: Where the Tiled maps live, relative to the project root. The debug build
+#: registers every map found there; a normal build only knows levels.json.
+LEVELS_DIR = "assets/data/levels"
 """Level registry: map ``id -> TMX path``.
 
 Replaces imperative ``level_manager.register(0, ...)`` calls: a new level is
@@ -97,6 +101,33 @@ class LevelManager:
         """
         _resolve_level_path(path)  # validate at the trust boundary
         self.level_paths[level_id] = path
+
+    def register_discovered_levels(self, directory: str | Path = LEVELS_DIR) -> None:
+        """Register every ``.tmx`` in ``directory`` that is not registered yet.
+
+        Ids start after the highest registered one, so ``levels.json`` keeps
+        owning the official ids and a discovered map never shadows one. A
+        missing directory registers nothing -- in CI the assets are absent and
+        this is a no-op, not a failure. Only the debug build calls it, so the
+        shipped progression is untouched.
+        """
+        root = Path(directory)
+        if not root.is_absolute():
+            root = PROJECT_ROOT / root
+        if not root.is_dir():
+            return
+        next_id = max(self.level_paths, default=-1) + 1
+        known = set(self.level_paths.values())
+        for path in sorted(root.glob("*.tmx"), key=lambda tmx: tmx.name):
+            try:
+                relative = path.relative_to(PROJECT_ROOT).as_posix()
+            except ValueError:  # outside the project: keep it as given
+                relative = path.as_posix()
+            if relative in known:
+                continue
+            self.level_paths[next_id] = relative
+            known.add(relative)
+            next_id += 1
 
     def invalidate(self) -> None:
         """Drop every cached level, so the next :meth:`get` re-reads it.

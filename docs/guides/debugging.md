@@ -52,6 +52,12 @@ Under `DEBUG=1` the overlay shows the offensive boxes plus `Combo (air xN)`,
 | `F11` | Panel layout — compact / full |
 | `F12` | AI perception — cones, last known position, certainty |
 
+In `DEBUG=1` the main menu and the victory screen show the level list, and it
+lists **every `.tmx` under `assets/data/levels`**, all unlocked -- including maps
+`levels.json` does not know, like the boss arena. Outside debug the entry is
+hidden and progression is the normal one. A debug run never overwrites the
+saved progression.
+
 The local `assets/data/levels/boss.tmx` is a flat test arena: two `hide_zone`
 patches on the way in, a `boss_zone` holding the `warden`, and the exit flag
 behind it. While the boss lives inside the zone the exit stays shut. The file is

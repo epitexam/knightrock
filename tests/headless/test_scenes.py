@@ -21,7 +21,7 @@ from src.application.scenes.victory_scene import VictoryScene
 from src.presentation.display.viewport import Viewport
 from src.shared.input_actions import InputAction
 from src.simulation.level.level import Level
-from src.simulation.settings import Gameplay
+from src.simulation.settings import Debug, Gameplay
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
 
 
@@ -45,6 +45,22 @@ class RecordingScene(Scene):
 
     def draw(self, surface: pygame.Surface) -> None:
         self.drawn = True
+
+
+@pytest.fixture(autouse=True)
+def _debug_on() -> None:
+    """The level list is a debug-only entry now; these flows exercise it."""
+    Debug.set_enabled(True)
+    yield
+    Debug.set_enabled(None)
+
+
+@pytest.fixture()
+def debug_off() -> None:
+    """A test that is about the shipped progression, not the debug tools."""
+    Debug.set_enabled(False)
+    yield
+    Debug.set_enabled(True)
 
 
 @pytest.fixture(autouse=True)
@@ -292,6 +308,18 @@ def test_menu_navigation_supports_stick_and_hat(manager: SceneManager):
     assert isinstance(manager.current, OptionsScene)
 
 
+def test_the_level_select_entry_is_debug_only(manager: SceneManager):
+    """A player mid-progress is not handed every map on disk."""
+    Debug.set_enabled(False)
+    try:
+        menu = MenuScene(manager.game)
+        assert all(item.action != "levels" for item in menu.model.items)
+        victory = VictoryScene(manager.game, level_id=0)
+        assert all(item.action != "levels" for item in victory.model.items)
+    finally:
+        Debug.set_enabled(True)
+
+
 def test_level_select_opens_from_menu_and_returns(manager: SceneManager):
     manager.switch(MenuScene(manager.game))
     manager.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN))
@@ -464,7 +492,12 @@ def test_gameplay_death_limit_pushes_game_over(manager: SceneManager):
     assert isinstance(manager.current, GameOverScene)
 
 
-def test_gameplay_completed_without_next_level_shows_victory(manager: SceneManager):
+def test_gameplay_completed_without_next_level_shows_victory(manager: SceneManager, monkeypatch):
+    # The registry may hold more levels (debug discovers them); this is about
+    # the last one, so "no next level" is pinned rather than left to the disk.
+    from src.simulation.level.level_manager import LevelManager
+
+    monkeypatch.setattr(LevelManager, "next_id", lambda self, level_id: None)
     gameplay = GameplayScene(manager.game, level=_make_level(manager.game))
     manager.switch(gameplay)
 
@@ -484,7 +517,7 @@ def test_game_over_retry_restarts_the_level(manager: SceneManager):
     assert manager.current.level_id == 0
 
 
-def test_level_completed_event_unlocks_and_persists_progression(game_runtime):
+def test_level_completed_event_unlocks_and_persists_progression(game_runtime, debug_off):
     """LevelCompleted → unlock level_unlock + JSON write (Phase 2 #6)."""
     from src.shared.events import LevelCompleted
 
@@ -506,7 +539,7 @@ def test_completed_level_without_unlock_value_still_persists_last_level(game_run
     assert game_runtime.save_game.unlocked_levels == [0]
 
 
-def test_menu_offers_continue_when_progress_exists(game_runtime):
+def test_menu_offers_continue_when_progress_exists(game_runtime, debug_off):
     from src.application.scenes.gameplay_scene import GameplayScene
     from src.shared.events import LevelCompleted
 
@@ -515,7 +548,8 @@ def test_menu_offers_continue_when_progress_exists(game_runtime):
     menu = game_runtime.scene_manager.current
 
     assert "continue" in menu.options[0]
-    assert len(menu.options) == 5
+    # Without debug there is no level list row, so four lines, not five.
+    assert len(menu.options) == 4
 
     routed = game_runtime.input_router.route(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_n))
     assert routed is not None
@@ -525,7 +559,7 @@ def test_menu_offers_continue_when_progress_exists(game_runtime):
     assert game_runtime.scene_manager.current.level_id == 0
 
 
-def test_menu_continue_starts_at_last_level(game_runtime, monkeypatch):
+def test_menu_continue_starts_at_last_level(game_runtime, monkeypatch, debug_off):
     from src.application.scenes.gameplay_scene import GameplayScene
     from src.shared.events import LevelCompleted
     from tests.headless.conftest import make_programmatic_level_data
