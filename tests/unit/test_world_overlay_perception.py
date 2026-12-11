@@ -121,6 +121,17 @@ def test_a_calm_enemy_or_an_expired_mark_gets_nothing(world_ui: WorldUI, camera:
     assert not _band_is_lit(world_ui, _band_above_bar(world_ui, expired))
 
 
+def test_the_glyph_cache_follows_the_font_size(world_ui: WorldUI) -> None:
+    """A resize rebuilds the font larger; the cache must not serve the old size."""
+    from src.presentation.ui.fonts import menu_font
+    from src.shared.colors import Colors
+
+    small = world_ui._perception._glyph_surface("!", menu_font(8), Colors.debug_awareness)
+    large = world_ui._perception._glyph_surface("!", menu_font(16), Colors.debug_awareness)
+    assert large.get_width() > small.get_width()
+    assert large.get_height() > small.get_height()
+
+
 def test_the_mark_bounces_up_and_down_on_its_way_up() -> None:
     from src.presentation.ui.world_overlay.perception import _mark_rise
 

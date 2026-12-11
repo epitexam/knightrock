@@ -128,9 +128,12 @@ class PerceptionLayer:
         self._fan_cache: dict[int, tuple[tuple[object, ...], list[tuple[float, float]]]] = {}
         #: Outlined glyphs and their scaled variants, keyed by what shapes them.
         #: Four glyphs and a few scale steps: the whole fight reuses them.
-        self._glyph_cache: dict[tuple[str, Color], pygame.Surface] = {}
-        self._scaled_cache: dict[tuple[str, Color, float], pygame.Surface] = {}
-        self._rotated_cache: dict[tuple[str, Color, float, float], pygame.Surface] = {}
+        # Keyed by glyph, colour *and font size*: a window resize rebuilds the
+        # font larger, and a cache that ignored the size kept serving the old
+        # tiny glyphs.
+        self._glyph_cache: dict[tuple[str, Color, int], pygame.Surface] = {}
+        self._scaled_cache: dict[tuple[str, Color, int, float], pygame.Surface] = {}
+        self._rotated_cache: dict[tuple[str, Color, int, float, float], pygame.Surface] = {}
 
     def draw(self, sprites: Iterable[pygame.sprite.Sprite], camera: Camera) -> None:
         """Draw one frame of perception hints into the renderer's surface."""
@@ -305,7 +308,7 @@ class PerceptionLayer:
         """A cached rotation of the scaled glyph; upright returns it untouched."""
         if angle == 0.0:
             return self._scaled_glyph(glyph, font, color, scale)
-        key = (glyph, color, scale, angle)
+        key = (glyph, color, font.get_height(), scale, angle)
         cached = self._rotated_cache.get(key)
         if cached is not None:
             return cached
@@ -320,7 +323,7 @@ class PerceptionLayer:
 
     def _glyph_surface(self, glyph: str, font: pygame.font.Font, color: Color) -> pygame.Surface:
         """The glyph with its dark rim, baked once into one transparent surface."""
-        key = (glyph, color)
+        key = (glyph, color, font.get_height())
         cached = self._glyph_cache.get(key)
         if cached is not None:
             return cached
@@ -340,7 +343,7 @@ class PerceptionLayer:
         # Twentieths, not tenths: the finer the step, the less the glyph jumps
         # in size from frame to frame, which is what read as trembling.
         step = max(0.05, round(scale * 20) / 20)
-        key = (glyph, color, step)
+        key = (glyph, color, font.get_height(), step)
         cached = self._scaled_cache.get(key)
         if cached is not None:
             return cached
