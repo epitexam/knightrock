@@ -7,7 +7,6 @@ its own.
 
 from __future__ import annotations
 
-import random
 from dataclasses import replace
 from unittest.mock import Mock
 
@@ -306,32 +305,28 @@ def test_a_single_move_type_draws_nothing_from_its_random_stream() -> None:
     assert shell.rng.getstate() == state
 
 
-def test_a_choosing_type_plays_every_move_by_its_weight() -> None:
-    level, _pad, _player = _arena()
+def test_a_choosing_type_picks_the_move_that_fits_the_distance() -> None:
+    level, _pad, player = _arena()
     goblin = _foe(level, "goblin", 1300.0)
-    goblin.rng = random.Random(3)
-    picks = [goblin.plan_move() for _ in range(600)]
-    share = picks.count("claw_swipe") / len(picks)
-    assert share == pytest.approx(2 / 3, abs=0.06)
+    state = goblin.rng.getstate()
+    far = goblin.plan_move()
+    goblin.hitbox.centerx = player.hitbox.centerx + 40.0
+    close = goblin.plan_move()
+    assert far != close
+    # The choice is a score, not a die: the random stream is untouched.
+    assert goblin.rng.getstate() == state
 
 
 def test_a_chase_throws_the_move_it_closed_in_for() -> None:
-    level, _pad, player = _arena()
+    level, _pad, _player = _arena()
     goblin = _foe(level, "goblin", 1250.0)
-    thrown: set[str] = set()
-    for seed in range(12):
-        goblin.rng = random.Random(seed)
-        goblin.state_machine.change_state(EnemyState.CHASE, force=True)
-        planned = goblin.state_machine.states[EnemyState.CHASE].planned_move
-        for _ in range(240):
-            level.update(DT)
-            if goblin.combat.is_attacking:
-                break
-        assert goblin.combat.state.attack_name == planned
-        thrown.add(planned)
-        goblin.combat.state.end()
-        goblin.hitbox.centerx = player.hitbox.centerx + 250.0
-    assert thrown == {"claw_swipe", "claw_reach"}
+    goblin.state_machine.change_state(EnemyState.CHASE, force=True)
+    planned = goblin.state_machine.states[EnemyState.CHASE].planned_move
+    for _ in range(240):
+        level.update(DT)
+        if goblin.combat.is_attacking:
+            break
+    assert goblin.combat.state.attack_name == planned
 
 
 def test_a_crowd_takes_turns_at_the_player() -> None:

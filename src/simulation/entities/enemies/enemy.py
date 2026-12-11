@@ -480,23 +480,30 @@ class Enemy(Entity):
         return boss.phases[min(self.boss_phase, len(boss.phases) - 1)].speed_mult
 
     def remember_move(self, name: str) -> None:
-        """Keep the last two attacks a boss threw."""
-        if self.boss_config is None:
-            return
+        """Keep the last two attacks thrown, for the anti-repeat rule."""
         self.recent_moves = (self.recent_moves + (name,))[-2:]
 
-    def _plan_boss_move(self) -> str | None:
-        """Score the phase's moves by reach, fit and freshness -- no dice.
+    def _candidate_moves(self) -> list[EnemyMove]:
+        """The moves this enemy may pick right now.
 
-        A boss that picks at random cannot be learned; one that repeats the
-        same attack three times cannot be respected. Reach and fit decide what
-        is sensible, the repeat penalty decides what is readable.
+        A boss is limited to its phase's set; an ordinary enemy has all of its
+        own. An empty phase set means the whole type, never nothing.
         """
         boss = self.boss_config
-        if boss is None or not self.moves:
-            return None
+        if boss is None or not boss.phases:
+            return list(self.moves)
         phase = boss.phases[min(self.boss_phase, len(boss.phases) - 1)]
-        candidates = [move for move in self.moves if not phase.moves or move.name in phase.moves]
+        chosen = [move for move in self.moves if not phase.moves or move.name in phase.moves]
+        return chosen or list(self.moves)
+
+    def _plan_scored_move(self, candidates: list[EnemyMove]) -> str | None:
+        """Score by reach, fit and freshness -- no dice, so it can be learned.
+
+        An attack that cannot reach scores low, one whose range is closest to
+        the real distance scores high, and a repeat is penalised until it is
+        forbidden. The tie-break is the move name, so the same situation always
+        gives the same answer and a player can learn the pattern.
+        """
         if not candidates:
             return None
         distance = (
@@ -725,23 +732,17 @@ class Enemy(Entity):
         ) < (self.attack_range if reach is None else reach)
 
     def plan_move(self) -> str | None:
-        """Pick the next attack to close in for, weighted by the type's moves.
+        """Pick the next attack to close in for, by scoring it against the fight.
 
-        A type with one move draws nothing from its random stream, so its
-        behaviour is what it was before it could choose.
+        No randomness is drawn: the choice is a function of distance, the move
+        table and the last two attacks, so it is learnable and the entity's
+        random stream is left for the things that should be random.
         """
         if not self.moves:
             return None
-        if self.boss_config is not None:
-            return self._plan_boss_move()
         if len(self.moves) == 1:
             return self.moves[0].name
-        roll = self.rng.random() * sum(move.weight for move in self.moves)
-        for move in self.moves:
-            roll -= move.weight
-            if roll < 0.0:
-                return move.name
-        return self.moves[-1].name
+        return self._plan_scored_move(self._candidate_moves())
 
     def move_range(self, name: str | None) -> float:
         """How close the player must be for the move called ``name``."""

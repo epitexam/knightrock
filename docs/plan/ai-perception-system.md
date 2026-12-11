@@ -19,6 +19,10 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Utility généralisée (2026-12-11)** : le choix d'attaque de tous les
+> ennemis est scoré (portée, ajustement, poids, anti-répétition), sans tirage
+> aléatoire ; `remember_move` vaut pour tous les types.
+>
 > **Bruits d'action (2026-12-11)** : pas d'intensité proportionnelle à la
 > vitesse, bruit de dash et de saut, émis par un unique `Entity.announce()`.
 >

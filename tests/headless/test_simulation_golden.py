@@ -251,11 +251,11 @@ def build_respawn_level() -> Level:
 # search at once. Sole-cause evidence: RESPAWN, the one scenario with no enemy,
 # is bit-identical to the digest above it; only PHYSICS and RIDE, both of which
 # place a goblin, moved.
-# Re-captured 2026-12-10 for the stimulus list and glimpse cap: a heard sound
-# is one typed stimulus among three instead of the latest noise, a glance can no
-# longer confirm a target, and a blow puts the target on alert. RESPAWN (no
-# enemy) is unchanged, and RIDE did not move.
-PHYSICS_DIGEST = "781fb97455eb84b54a972ba3412998032fe1250066b3c97ee44e2afda197ae44"
+# Re-captured 2026-12-11 for the utility move choice: enemies no longer draw
+# from their random stream to pick an attack, so every later draw (guard
+# heights, intervals) shifts. RESPAWN (no enemy) is unchanged and RIDE did not
+# move; PHYSICS, which holds a fighting goblin, did.
+PHYSICS_DIGEST = "344992c30be3216465ce63a16c36a72d307bba6b82118ce26a4f6f4d51b1e1f9"
 RIDE_DIGEST = "adb6fa7c835348570c64445c8e112c167fcce69905dfd7d0fb7fd0d27911e55d"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
