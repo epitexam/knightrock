@@ -1054,6 +1054,14 @@ class AI:
     #: Fighters share the space around the player by taking a side; this is how
     #: far from the player's centre each side stands, so a pair does not stack.
     ENGAGEMENT_OFFSET_PX = 24.0
+    #: The decision layer: how often an enemy reconsiders, how long it takes to
+    #: react (a human is 0.2-0.4 s), how long it commits, and how much better a
+    #: challenger must score before it wins. Delay and commitment are what make
+    #: a choice look deliberate instead of twitchy.
+    THINK_INTERVAL_S = 0.15
+    THINK_REACTION_S = 0.25
+    THINK_COMMIT_S = 0.5
+    THINK_HYSTERESIS = 0.15
     #: The role vocabulary. An archetype is a stat block plus one of these,
     #: never a separate brain.
     ROLES = ("rusher", "skirmisher", "tank", "artillery", "swarm", "support")

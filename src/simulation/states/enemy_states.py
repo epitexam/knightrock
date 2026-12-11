@@ -284,10 +284,19 @@ class EnemyChaseState(State["Enemy"]):
             entity.move_axis = -toward
             entity.facing_right = toward > 0.0
             return True
+        # The decision layer may say to keep the footing instead of closing in,
+        # or to take the other side and flank. Everything else is a plain approach.
+        if entity.thought == "hold":
+            entity.move_axis = 0.0
+            entity.facing_right = toward > 0.0
+            return True
+        side = entity.engagement_side
+        if entity.thought == "flank":
+            side = -side
         # Stand on this fighter's side of the player, not on the player: a pair
         # of attackers then flanks instead of overlapping, and the facing stays
         # on the player even while walking around them.
-        desired = player_x + entity.engagement_side * AI.ENGAGEMENT_OFFSET_PX
+        desired = player_x + side * AI.ENGAGEMENT_OFFSET_PX
         to_desired = desired - entity.hitbox.centerx
         if abs(to_desired) < AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0

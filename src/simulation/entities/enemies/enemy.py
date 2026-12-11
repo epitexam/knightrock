@@ -10,6 +10,8 @@ from pygame.math import Vector2
 from pygame.sprite import Group
 
 from src.platform.assets import shared_library
+from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
+from src.simulation.ai.thinker import choose
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.combat.combatant_protocol import DamageResult
 from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
@@ -149,6 +151,12 @@ class Enemy(Entity):
     perception: PerceptionState
     #: Up is positive, in radians. The perception's own aim, not the body's.
     gaze_pitch: float
+    # The decision layer's state: plain scalars so a rollback restores it.
+    thought: str
+    think_timer: float
+    think_pending: str
+    think_reaction: float
+    think_commit: float
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
     belief_map: BeliefMap | None = None
@@ -265,6 +273,11 @@ class Enemy(Entity):
         self.support_boost_timer = 0.0
         self.perception = PerceptionState()
         self.gaze_pitch = 0.0
+        self.thought = ""
+        self.think_timer = 0.0
+        self.think_pending = ""
+        self.think_reaction = 0.0
+        self.think_commit = 0.0
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
         self.vision_occluded = config.vision_occluded
@@ -431,6 +444,7 @@ class Enemy(Entity):
         """Update facing direction before combat updates."""
         self._update_boss_phase()
         self._update_gaze(delta_time)
+        self._think(delta_time)
         self.support_boost_timer = max(0.0, self.support_boost_timer - delta_time)
         # A cone only means something if it points where the enemy is looking.
         # Turning toward the player on every free tick made a 360-degree
@@ -470,6 +484,57 @@ class Enemy(Entity):
             desired = max(-limit, min(limit, desired))
         step = math.radians(PerceptionSettings.GAZE_TURN_RATE_DEG_PER_S) * delta_time
         self.gaze_pitch += max(-step, min(step, desired - self.gaze_pitch))
+
+    def _think_inputs(self) -> dict[str, float]:
+        """Everything the decision layer is allowed to weigh, normalised."""
+        player = self.player
+        distance = abs(player.hitbox.centerx - self.hitbox.centerx) if player is not None else 1e9
+        reach = self.vision_range if self.vision_range > 0.0 else 1.0
+        in_reach = 1.0 if self.is_player_in_range(self.attack_range) else 0.0
+        health = self.health / self.max_health if self.max_health > 0.0 else 1.0
+        allies = sum(
+            1
+            for other in self.roster
+            if isinstance(other, Enemy)
+            and other is not self
+            and other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK)
+        )
+        return {
+            "visible": 1.0 if self.perception.visible else 0.0,
+            "in_reach": in_reach,
+            "not_in_reach": 1.0 - in_reach,
+            "closeness": max(0.0, 1.0 - min(1.0, distance / reach)),
+            "ally_pressure": min(1.0, allies / max(1, AI.MAX_ATTACKERS)),
+            "health": max(0.0, min(1.0, health)),
+            "danger": 1.0 - max(0.0, min(1.0, health)),
+        }
+
+    def _think(self, delta_time: float) -> None:
+        """Run the decision layer with a reaction delay and a commitment.
+
+        The delay is what makes a guard look like it noticed rather than
+        computed; the commitment is what keeps it from dithering between two
+        nearly equal options every think cycle.
+        """
+        if self.think_commit > 0.0:
+            # Committed: the decision stands until its minimum time is served.
+            self.think_commit = max(0.0, self.think_commit - delta_time)
+            return
+        if self.think_reaction > 0.0:
+            self.think_reaction = max(0.0, self.think_reaction - delta_time)
+            if self.think_reaction == 0.0 and self.think_pending:
+                self.thought = self.think_pending
+                self.think_pending = ""
+                self.think_commit = AI.THINK_COMMIT_S
+            return
+        self.think_timer -= delta_time
+        if self.think_timer > 0.0:
+            return
+        self.think_timer = AI.THINK_INTERVAL_S
+        choice = choose(self._think_inputs(), THINKER_DECISIONS, self.thought, AI.THINK_HYSTERESIS)
+        if choice != self.thought:
+            self.think_pending = choice
+            self.think_reaction = AI.THINK_REACTION_S
 
     def _update_boss_phase(self) -> None:
         """Step into every phase whose threshold health has passed.
@@ -755,6 +820,11 @@ class Enemy(Entity):
             "perception_last_known_dir": self.perception.last_known_dir,
             "perception_stimuli": self.perception.stimuli,
             "gaze_pitch": self.gaze_pitch,
+            "thought": self.thought,
+            "think_timer": self.think_timer,
+            "think_pending": self.think_pending,
+            "think_reaction": self.think_reaction,
+            "think_commit": self.think_commit,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
             "boss_phase": self.boss_phase,
@@ -789,6 +859,11 @@ class Enemy(Entity):
             memory_confidence=float(extra.get("perception_memory_confidence", 0.0)),
         )
         self.gaze_pitch = float(extra.get("gaze_pitch", 0.0))
+        self.thought = str(extra.get("thought", ""))
+        self.think_timer = float(extra.get("think_timer", 0.0))
+        self.think_pending = str(extra.get("think_pending", ""))
+        self.think_reaction = float(extra.get("think_reaction", 0.0))
+        self.think_commit = float(extra.get("think_commit", 0.0))
         self.boss_phase = int(extra.get("boss_phase", 0))
         raw_moves = extra.get("recent_moves", ())
         self.recent_moves = (
@@ -802,6 +877,11 @@ class Enemy(Entity):
         super()._on_reset()
         self.perception = PerceptionState()
         self.gaze_pitch = 0.0
+        self.thought = ""
+        self.think_timer = 0.0
+        self.think_pending = ""
+        self.think_reaction = 0.0
+        self.think_commit = 0.0
         self.boss_phase = 0
         self.recent_moves = ()
         self.boss_punish_timer = 0.0

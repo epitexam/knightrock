@@ -55,6 +55,7 @@ def _stub(
         boss_punish_timer=0.0,
         boss_speed_mult=1.0,
         engagement_side=1.0,
+        thought="",
         zone_alert_mult=1.0,
         support_boost_timer=0.0,
         support_speed_mult=1.0,
@@ -265,6 +266,44 @@ def test_an_armored_type_refuses_the_takedown() -> None:
     warden.facing_right = True
     warden.receive_damage(1.0, source_center_x=0.0)
     assert warden.is_dead is False
+
+
+def test_a_thought_waits_for_its_reaction_time_then_commits() -> None:
+    enemy = _real_enemy()
+    enemy.player = _player(enemy.hitbox.centerx + 30.0)
+    enemy.perception.visible = True
+
+    enemy._think(0.01)  # noqa: SLF001
+    assert enemy.thought == ""
+    assert enemy.think_pending != ""
+
+    enemy._think(0.25)  # noqa: SLF001 - the reaction elapses
+    assert enemy.thought == "engage"
+    assert enemy.think_commit > 0.0
+
+
+def test_a_thought_holds_while_it_is_committed() -> None:
+    enemy = _real_enemy()
+    enemy.thought = "hold"
+    enemy.think_commit = 0.4
+    enemy.think_timer = 0.0
+    enemy._think(0.1)  # noqa: SLF001
+    assert enemy.thought == "hold"
+    assert enemy.think_timer == 0.0  # no re-evaluation during the commitment
+
+
+def test_the_thought_survives_a_snapshot_round_trip() -> None:
+    enemy = _real_enemy()
+    enemy.thought = "flank"
+    enemy.think_pending = "engage"
+    enemy.think_reaction = 0.1
+    snapshot = enemy.save_state()
+    enemy.thought = ""
+    enemy.think_pending = ""
+    enemy.think_reaction = 0.0
+    enemy.load_state(snapshot)
+    assert (enemy.thought, enemy.think_pending) == ("flank", "engage")
+    assert enemy.think_reaction == 0.1
 
 
 def test_the_gaze_lifts_toward_a_stimulus_above_and_returns_level() -> None:

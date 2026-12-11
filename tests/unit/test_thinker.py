@@ -1,0 +1,45 @@
+"""The decision layer: shaped considerations, vetoes, hysteresis."""
+
+import pytest
+
+from src.simulation.ai.thinker import Consideration, Curve, Decision, choose
+
+
+def test_curves_shape_their_input_inside_the_unit_interval() -> None:
+    assert Curve.LINEAR.apply(0.5) == 0.5
+    assert Curve.QUADRATIC.apply(0.5) == 0.25
+    assert Curve.INVERSE.apply(0.25) == 0.75
+    assert Curve.LINEAR.apply(-2.0) == 0.0
+    assert Curve.LINEAR.apply(2.0) == 1.0
+
+
+def test_a_veto_forbids_whatever_the_rest_says() -> None:
+    decision = Decision("x", (Consideration("seen", veto=True), Consideration("near", weight=5.0)))
+    assert decision.score({"seen": 0.0, "near": 1.0}) == 0.0
+    assert decision.score({"seen": 1.0, "near": 1.0}) == 1.0
+
+
+def test_the_score_is_the_weighted_mean_of_the_considerations() -> None:
+    decision = Decision("x", (Consideration("a"), Consideration("b", weight=3.0)))
+    assert decision.score({"a": 1.0, "b": 0.0}) == pytest.approx(0.25)
+
+
+def test_an_empty_decision_scores_nothing() -> None:
+    assert Decision("x", ()).score({}) == 0.0
+
+
+def test_choose_breaks_ties_by_name() -> None:
+    decisions = (
+        Decision("b", (Consideration("x"),)),
+        Decision("a", (Consideration("x"),)),
+    )
+    assert choose({"x": 0.5}, decisions, "", 0.0) == "a"
+
+
+def test_hysteresis_keeps_the_current_choice_until_clearly_beaten() -> None:
+    decisions = (
+        Decision("stay", (Consideration("x"),)),
+        Decision("go", (Consideration("y"),)),
+    )
+    assert choose({"x": 0.5, "y": 0.6}, decisions, "stay", 0.2) == "stay"
+    assert choose({"x": 0.5, "y": 0.8}, decisions, "stay", 0.2) == "go"
