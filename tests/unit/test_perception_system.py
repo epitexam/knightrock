@@ -1,6 +1,7 @@
 """The per-tick perception pass: sight, hearing, budget and the noise queue."""
 
 import pygame
+import pytest
 
 from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import AwarenessConfig, Phase
@@ -304,6 +305,29 @@ def test_a_sighted_guard_heats_the_zone_and_its_absence_cools_it() -> None:
     calm = PerceptionSystem(PerceptionConfig(awareness=AwarenessConfig(rise_per_s=50.0)))
     calm.process(0.1, [StubPerceiver()], None)
     assert calm.alert_board.level == 0.0
+
+
+def test_a_phase_change_pops_a_mark_once() -> None:
+    perceiver = StubPerceiver()
+    system = PerceptionSystem(config())
+    system.process(0.1, [perceiver], StubTarget(150.0))
+    hints = perceiver.render_hints
+    assert hints.perception_mark == "?"
+    assert hints.perception_mark_timer > 0.0
+
+    hints.perception_mark = ""
+    hints.perception_mark_timer = 0.0
+    system.process(0.1, [perceiver], StubTarget(150.0))
+    assert hints.perception_mark == ""  # the phase did not change again
+
+
+def test_the_mark_timer_runs_out_and_clears_the_glyph() -> None:
+    hints = RenderHints(perception_mark="!", perception_mark_timer=0.1)
+    hints.tick(0.05)
+    assert hints.perception_mark_timer == pytest.approx(0.05)
+    assert hints.perception_mark == "!"
+    hints.tick(0.1)
+    assert hints.perception_mark == ""
 
 
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:

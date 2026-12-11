@@ -1146,6 +1146,8 @@ class Perception:
     ALERT_DECAY_PER_S = 0.08
     #: Extra movement speed a fully alert zone gives a chasing enemy.
     ALERT_SPEED_BONUS = 0.25
+    #: How long the comic ?/! mark stays after a phase change.
+    MARK_DURATION_S = 0.6
     #: Distance a fighter covers between two footstep noises. Short enough that
     #: a runner is audible within a guard's hearing reach, long enough that a
     #: standing crowd does not flood the queue.

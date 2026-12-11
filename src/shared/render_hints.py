@@ -47,6 +47,15 @@ class RenderHints:
     perception_blocker: tuple[float, float] | None = None
     """Where along the eye-to-target segment the first blocking wall was crossed."""
 
+    perception_mark: str = ""
+    """The comic mark to pop (?, !, !!) and its remaining seconds.
+
+    Written only when a guard's phase *changes*, not while it holds, so the
+    mark appears suddenly and retracts instead of sitting over the head.
+    """
+
+    perception_mark_timer: float = 0.0
+
     def tick(self, delta_time: float) -> None:
         """Run the three timers down; the other two are written each tick by their owners."""
         if self.flash_timer > 0.0:
@@ -55,3 +64,7 @@ class RenderHints:
             self.parry_flash_timer = max(0.0, self.parry_flash_timer - delta_time)
         if self.reaction_age > 0.0:
             self.reaction_age = max(0.0, self.reaction_age - delta_time)
+        if self.perception_mark_timer > 0.0:
+            self.perception_mark_timer = max(0.0, self.perception_mark_timer - delta_time)
+            if self.perception_mark_timer == 0.0:
+                self.perception_mark = ""

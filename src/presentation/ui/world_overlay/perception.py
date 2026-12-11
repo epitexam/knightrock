@@ -27,6 +27,7 @@ from src.simulation.perception.awareness import Phase
 from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Awareness as AwarenessSettings
+from src.simulation.settings import Perception as PerceptionSettings
 
 __all__ = ["PerceptionLayer"]
 
@@ -39,19 +40,13 @@ _PHASE_COLORS: dict[Phase, Color] = {
 }
 
 
-def _mark_for(perception: PerceptionState) -> tuple[str, Color] | None:
-    """The gameplay mark for what an enemy believes, or None when it is calm.
-
-    Two characters at most, so the read stays instant: ``?`` doubt, ``??`` about
-    to confirm, ``!`` alerted without contact, ``!!`` alerted with the target in
-    sight.
-    """
-    if perception.phase is Phase.ALERT:
-        return ("!!" if perception.visible else "!"), Colors.debug_awareness
-    if perception.phase is Phase.SUSPICIOUS:
-        midpoint = (AwarenessSettings.SUSPICIOUS_AT + AwarenessSettings.ALERT_AT) / 2.0
-        return ("??" if perception.awareness >= midpoint else "?"), Colors.debug_lkp
-    return None
+def _mark_scale(progress: float) -> float:
+    """Pop in fast, hold, then shrink away: the comic timing of the mark."""
+    if progress < 0.2:
+        return 0.6 + 2.0 * progress
+    if progress < 0.6:
+        return 1.0
+    return max(0.0, 1.0 - (progress - 0.6) / 0.4)
 
 
 def _angle_delta(angle: float, facing: float) -> float:
@@ -220,26 +215,45 @@ class PerceptionLayer:
         """
         metrics = self.metrics_cache.current
         font = self.renderer.world_mark_font
+        duration = max(1e-6, PerceptionSettings.MARK_DURATION_S)
         for sprite in sprites:
-            perception: PerceptionState | None = getattr(sprite, "perception", None)
+            hints = getattr(sprite, "render_hints", None)
             hitbox = getattr(sprite, "hitbox", None)
-            if perception is None or hitbox is None or not camera.is_visible(hitbox):
+            if hints is None or hitbox is None or hints.perception_mark_timer <= 0.0:
                 continue
-            mark = _mark_for(perception)
-            if mark is None:
+            glyph = hints.perception_mark
+            if not glyph or not camera.is_visible(hitbox):
                 continue
-            glyph, color = mark
+            color = Colors.debug_awareness if "!" in glyph else Colors.debug_lkp
             text = self.renderer.render_text(glyph, font, color)
             screen_rect = (screen_rects.get(id(sprite)) if screen_rects else None) or camera.apply(
                 hitbox
             )
             bar = health_bar_rect(self.renderer.surface, sprite, screen_rect)
             top = bar.top if bar is not None else screen_rect.top
+            progress = 1.0 - hints.perception_mark_timer / duration
             x = screen_rect.centerx - text.get_width() // 2
-            y = top - metrics.mark_gap - text.get_height()
+            # It pops, holds, then drifts up and shrinks away -- a comic bubble.
+            y = top - metrics.mark_gap - text.get_height() - progress * metrics.mark_rise
             if y < 0:
                 continue
+            center = (screen_rect.centerx, y + text.get_height() / 2.0)
+            self._burst(center, metrics.mark_burst * _mark_scale(progress), color)
             self._blit_outlined(glyph, font, color, (x, y))
+
+    def _burst(self, center: tuple[float, float], radius: float, color: Color) -> None:
+        """A spiky comic burst behind a mark, dark-filled and colour-rimmed."""
+        if radius < 2.0:
+            return
+        points: list[tuple[float, float]] = []
+        for index in range(16):
+            angle = math.pi * index / 8.0
+            spoke = radius if index % 2 == 0 else radius * 0.55
+            points.append(
+                (center[0] + math.cos(angle) * spoke, center[1] + math.sin(angle) * spoke)
+            )
+        pygame.draw.polygon(self.renderer.surface, Colors.debug_shape_outline, points)
+        pygame.draw.polygon(self.renderer.surface, color, points, 1)
 
     def _blit_outlined(
         self,

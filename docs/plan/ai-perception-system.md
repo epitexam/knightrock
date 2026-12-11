@@ -37,6 +37,11 @@
 > **Bruits d'action (2026-12-11)** : pas d'intensité proportionnelle à la
 > vitesse, bruit de dash et de saut, émis par un unique `Entity.announce()`.
 >
+> **Marques d'intention (2026-12-11)** : elles ne sont plus permanentes. Un
+> changement de phase pousse `?`/`!`/`!!` avec un éclat de BD pendant 0,6 s,
+> puis la marque dérive vers le haut et rétrécit. Timer dans `RenderHints`
+> (hors snapshot), déclenché par le système de perception.
+>
 > **Marques d'intention (2026-12-10)** : `?`/`??`/`!`/`!!` toujours affichés
 > au-dessus de la barre de vie ennemie (police pixelisée, cache de texte),
 > lisibles par le joueur et non seulement en debug.

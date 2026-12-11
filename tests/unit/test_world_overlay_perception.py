@@ -10,6 +10,7 @@ from src.presentation.display.framing import Framing
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.panel_renderer import PanelRenderer
 from src.presentation.ui.world_ui import WorldUI
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState
 from tests.unit.helpers import lit_pixels, overlay_entity
@@ -59,20 +60,18 @@ def _enemy() -> SimpleNamespace:
 
 
 @pytest.mark.parametrize(
-    ("perception", "expected"),
+    ("phase", "visible", "expected"),
     [
-        (PerceptionState(), None),
-        (PerceptionState(phase=Phase.SUSPICIOUS, awareness=0.4), "?"),
-        (PerceptionState(phase=Phase.SUSPICIOUS, awareness=0.8), "??"),
-        (PerceptionState(phase=Phase.ALERT, awareness=1.0), "!"),
-        (PerceptionState(phase=Phase.ALERT, awareness=1.0, visible=True), "!!"),
+        (Phase.UNAWARE, False, ""),
+        (Phase.SUSPICIOUS, False, "?"),
+        (Phase.ALERT, False, "!"),
+        (Phase.ALERT, True, "!!"),
     ],
 )
-def test_the_mark_follows_certainty(perception: PerceptionState, expected: str | None) -> None:
-    from src.presentation.ui.world_overlay.perception import _mark_for
+def test_the_mark_follows_the_phase_change(phase: Phase, visible: bool, expected: str) -> None:
+    from src.simulation.perception.model import mark_for
 
-    mark = _mark_for(perception)
-    assert (None if mark is None else mark[0]) == expected
+    assert mark_for(phase, visible) == expected
 
 
 def _band_above_bar(world_ui: WorldUI, enemy: SimpleNamespace) -> pygame.Rect:
@@ -93,22 +92,29 @@ def _band_is_lit(world_ui: WorldUI, band: pygame.Rect) -> bool:
     )
 
 
-def test_an_alerted_enemy_gets_a_mark_on_the_always_on_pass(
-    world_ui: WorldUI, camera: Camera
-) -> None:
+def test_a_fresh_mark_pops_on_the_always_on_pass(world_ui: WorldUI, camera: Camera) -> None:
     enemy = overlay_entity(
-        perception=PerceptionState(phase=Phase.ALERT, awareness=1.0, visible=True)
+        perception=PerceptionState(phase=Phase.ALERT, awareness=1.0, visible=True),
+        render_hints=RenderHints(perception_mark="!!", perception_mark_timer=0.5),
     )
     world_ui.surface.fill((0, 0, 0))
     world_ui.draw_health_bars([enemy], camera)
     assert _band_is_lit(world_ui, _band_above_bar(world_ui, enemy))
 
 
-def test_a_calm_enemy_gets_no_mark(world_ui: WorldUI, camera: Camera) -> None:
-    enemy = overlay_entity(perception=PerceptionState())
+def test_a_calm_enemy_or_an_expired_mark_gets_nothing(world_ui: WorldUI, camera: Camera) -> None:
+    calm = overlay_entity(perception=PerceptionState())
     world_ui.surface.fill((0, 0, 0))
-    world_ui.draw_health_bars([enemy], camera)
-    assert not _band_is_lit(world_ui, _band_above_bar(world_ui, enemy))
+    world_ui.draw_health_bars([calm], camera)
+    assert not _band_is_lit(world_ui, _band_above_bar(world_ui, calm))
+
+    expired = overlay_entity(
+        perception=PerceptionState(phase=Phase.SUSPICIOUS),
+        render_hints=RenderHints(perception_mark="?", perception_mark_timer=0.0),
+    )
+    world_ui.surface.fill((0, 0, 0))
+    world_ui.draw_health_bars([expired], camera)
+    assert not _band_is_lit(world_ui, _band_above_bar(world_ui, expired))
 
 
 def test_perception_layer_off_draws_nothing(world_ui: WorldUI, camera: Camera) -> None:

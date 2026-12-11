@@ -39,6 +39,7 @@ from src.simulation.perception.model import (
     PerceptionState,
     SightResult,
     Stimulus,
+    mark_for,
     remember_stimulus,
     step_perception,
 )
@@ -347,6 +348,13 @@ class PerceptionSystem:
         hints.perception_zone = sight.zone
         hints.perception_blocked = sight.blocked
         hints.perception_blocker = sight.blocker
+        # Only a *change* pops a mark: a guard that stays suspicious does not
+        # keep a ? over its head, comic-style.
+        if updated.phase is not perceiver.perception.phase:
+            mark = mark_for(updated.phase, sight.visible)
+            if mark:
+                hints.perception_mark = mark
+                hints.perception_mark_timer = PerceptionSettings.MARK_DURATION_S
         return updated
 
     def _sight(

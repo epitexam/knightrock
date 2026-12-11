@@ -48,6 +48,8 @@ __all__ = [
     "LKP_RING_RADIUS",
     "LKP_RING_WIDTH",
     "MARK_GAP_PX",
+    "MARK_RISE_PX",
+    "MARK_BURST_RADIUS",
     "HEALTH_BAR_ANCHOR_GAP",
     "HEALTH_BAR_HEIGHT",
     "HEALTH_BAR_LABEL_GAP",
@@ -192,6 +194,9 @@ AWARENESS_BAR_GAP = 4
 
 #: Space between the health bar (or the head) and the ``?``/``!`` mark above it.
 MARK_GAP_PX = 3
+#: How far the mark drifts up over its short life, and the comic burst's radius.
+MARK_RISE_PX = 14
+MARK_BURST_RADIUS = 11
 
 #: Health bar geometry: bar height, gap entity->bar, gap bar->label card.
 #: The bar width stays responsive (80% of the on-screen sprite width,
@@ -346,6 +351,14 @@ class WorldOverlayMetrics:
     @property
     def mark_gap(self) -> int:
         return scaled_world_px(MARK_GAP_PX, self.scale)
+
+    @property
+    def mark_rise(self) -> int:
+        return scaled_world_px(MARK_RISE_PX, self.scale)
+
+    @property
+    def mark_burst(self) -> int:
+        return scaled_world_px(MARK_BURST_RADIUS, self.scale)
 
     @property
     def zone_outline(self) -> int:
