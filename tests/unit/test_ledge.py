@@ -274,10 +274,18 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
 
 
 def test_chase_refuses_to_run_off_the_edge() -> None:
+    """It holds the edge first; turning is the fallback after the wait."""
     entity = _chase_stub(at_ledge=True)
     state = EnemyChaseState(entity)
 
-    assert state.update(1 / 60) == EnemyState.LEDGE
+    assert state.update(1 / 60) is None
+    assert entity.move_axis == 0.0
+    outcome = None
+    for _ in range(120):
+        outcome = state.update(1 / 60)
+        if outcome == EnemyState.LEDGE:
+            break
+    assert outcome == EnemyState.LEDGE
 
 
 def test_chase_keeps_running_with_ground_ahead() -> None:

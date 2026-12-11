@@ -19,6 +19,12 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Ledge et progression (2026-12-11)** : au bord, la poursuite attend d'abord
+> (1,5 s) au lieu de faire demi-tour immédiatement, et frappe si sa portée le
+> permet ; le demi-tour ne reste que le repli après l'attente. `levels.json`
+> déclare désormais les niveaux 0 à 6 (id = numéro de fichier, cohérent avec les
+> `level_unlock` des TMX), donc la progression normale les enchaîne.
+>
 > **Audit de perception et correctifs (2026-12-11)** : parcours exact des
 > cellules (DDA) pour l'index de murs au lieu de l'échantillonnage (fuite
 > mesurée 1/2000), éventail de debug densifié (plus de trous visuels), cône

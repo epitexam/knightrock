@@ -29,7 +29,13 @@ def _resolve_level_path(path: str) -> str:
 
 
 LEVEL_PATHS: dict[int, str] = {
-    0: "assets/data/levels/1.tmx",
+    0: "assets/data/levels/0.tmx",
+    1: "assets/data/levels/1.tmx",
+    2: "assets/data/levels/2.tmx",
+    3: "assets/data/levels/3.tmx",
+    4: "assets/data/levels/4.tmx",
+    5: "assets/data/levels/5.tmx",
+    6: "assets/data/levels/6.tmx",
 }
 
 #: Where the Tiled maps live, relative to the project root. The debug build

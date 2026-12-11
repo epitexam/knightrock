@@ -279,6 +279,22 @@ def test_a_waiting_attacker_steps_back_instead_of_standing_still() -> None:
     assert entity.move_axis == -1.0  # away from a player on the right
 
 
+def test_a_chase_waits_at_an_uncrossable_ledge_before_turning() -> None:
+    entity = _stub(player_x=500.0)
+    entity.is_at_ledge.return_value = True
+    entity.can_jump = False
+    state = _chase(entity)
+
+    assert state.update(1 / 60) is None
+    assert entity.move_axis == 0.0  # holds the edge instead of walking into it
+    outcome = None
+    for _ in range(120):
+        outcome = state.update(1 / 60)
+        if outcome == EnemyState.LEDGE:
+            break
+    assert outcome == EnemyState.LEDGE  # the wait expires into the old turn
+
+
 def test_respect_backs_off_and_throws_nothing() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "respect"

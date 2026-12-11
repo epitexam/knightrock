@@ -268,7 +268,10 @@ def test_every_visible_sprite_is_a_candidate_at_every_camera_position() -> None:
 @pytest.fixture(scope="module")
 def real_level() -> Level:
     surface = pygame.Surface((1280, 720))
-    return Level(surface, LevelManager(LEVEL_PATHS).get(0), InputManager())
+    # Level 1 is the big shipped map these characterisations were written
+    # against; level 0 is a different, smaller map now that the registry lists
+    # every level.
+    return Level(surface, LevelManager(LEVEL_PATHS).get(1), InputManager())
 
 
 @needs_real_level

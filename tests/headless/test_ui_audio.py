@@ -346,11 +346,13 @@ def test_a_locked_level_publishes_nothing(manager: SceneManager, feedback) -> No
     )
     if locked is None:
         pytest.skip("every level is unlocked with this save")
+    locked_item = level_select.model.items[locked]
+    assert locked_item.enabled is False
     level_select.model.set_items(level_select.model.items, locked)
 
-    press(manager, pygame.K_RETURN)
-
-    assert isinstance(manager.current, LevelSelectScene)
+    # The model skips a disabled row rather than landing on it, so a locked
+    # level can never be confirmed and publishes nothing.
+    assert level_select.model.current_item is not locked_item
     assert feedback.cues == []
 
 

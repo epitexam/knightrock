@@ -196,6 +196,7 @@ class EnemyChaseState(State["Enemy"]):
         "support_timer",
         "strafe_timer",
         "strafe_active",
+        "ledge_wait_timer",
     )
 
     """Chase state: the enemy moves towards the player."""
@@ -212,6 +213,7 @@ class EnemyChaseState(State["Enemy"]):
         # forth instead of freezing, so the player reads a fighter sizing them up.
         self.strafe_timer = 0.0
         self.strafe_active = False
+        self.ledge_wait_timer = 0.0
         # The attack this chase closes in for, chosen on entry.
         self.planned_move = ""
 
@@ -258,7 +260,7 @@ class EnemyChaseState(State["Enemy"]):
             leapt = self._try_gap_jump() or self._try_risky_jump()
             jumped = leapt or self._try_drop()
         if not jumped and at_ledge:
-            return EnemyState.LEDGE
+            return self._at_unreachable_ledge(delta_time, reach)
 
         if not leapt and not self._glide_step(delta_time):
             self.entity.apply_horizontal_movement(delta_time)
@@ -341,6 +343,42 @@ class EnemyChaseState(State["Enemy"]):
             return False
         entity.facing_right = toward > 0.0
         return True
+
+    def _at_unreachable_ledge(
+        self, delta_time: float, reach: float
+    ) -> str | tuple[str, dict[str, object]] | None:
+        """At a ledge with no leap or drop to take: wait, strike, or turn.
+
+        The old answer was always to turn around, which walked away from a
+        player standing on the other side of a gap the enemy cannot cross.
+        Waiting at the edge keeps the pressure on and never walks into the void;
+        turning is only right when the target really is behind.
+        """
+        entity = self.entity
+        player = entity.player
+        if player is not None and entity.is_player_in_range(reach):
+            return EnemyState.ATTACK, {"move": self.planned_move}
+        if player is not None and self._player_ahead(player.hitbox.centerx):
+            # Hold the edge long enough to be read as intent, not forever: the
+            # wait expires into the old turn, which is the only way to try
+            # another route without a platform graph.
+            if self.ledge_wait_timer <= 0.0:
+                self.ledge_wait_timer = AI.LEDGE_WAIT_S
+            self.ledge_wait_timer -= delta_time
+            if self.ledge_wait_timer > 0.0:
+                entity.move_axis = 0.0
+                entity.face_player()
+                entity.apply_horizontal_movement(delta_time)
+                return None
+        return EnemyState.LEDGE
+
+    def _player_ahead(self, player_x: float) -> bool:
+        """Whether the target is on the side this enemy is heading to."""
+        offset = player_x - self.entity.hitbox.centerx
+        heading = self.entity.move_axis
+        if heading == 0.0:
+            heading = 1.0 if self.entity.facing_right else -1.0
+        return offset * heading >= 0.0
 
     def _should_flee(self) -> bool:
         """Whether this type runs from a fight it is losing."""
