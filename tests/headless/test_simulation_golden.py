@@ -251,11 +251,11 @@ def build_respawn_level() -> Level:
 # search at once. Sole-cause evidence: RESPAWN, the one scenario with no enemy,
 # is bit-identical to the digest above it; only PHYSICS and RIDE, both of which
 # place a goblin, moved.
-# Re-captured 2026-12-11 for the shared engagement sides: attackers stand on
-# opposite sides of the player instead of stacking. RESPAWN (no enemy) is
-# unchanged and RIDE did not move; PHYSICS, where two goblins fight, did.
-PHYSICS_DIGEST = "2912f520beb259620c3e54d2435c5ef11e561b78189c5c049dc70035c56de5e4"
-RIDE_DIGEST = "adb6fa7c835348570c64445c8e112c167fcce69905dfd7d0fb7fd0d27911e55d"
+# Re-captured 2026-12-11 for the zone alert: a guard in sight heats a shared
+# alert level that speeds the chase, so both scenarios with a goblin moved.
+# RESPAWN, the one scenario with no enemy, is bit-identical to the digest above.
+PHYSICS_DIGEST = "d8e7277f39af0eccb321dca49af14471174dfeb673e05d2d361d0b6400582d73"
+RIDE_DIGEST = "4b075c02d6837b1ec84acb96dbbc984e20fb0e84a42ea2d4b3a401589c9aa1a9"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

@@ -295,6 +295,17 @@ def test_an_interest_behind_a_wall_or_out_of_range_is_not_noticed() -> None:
     assert best_stimulus(far.perception.stimuli) is None
 
 
+def test_a_sighted_guard_heats_the_zone_and_its_absence_cools_it() -> None:
+    perceiver = StubPerceiver()
+    system = PerceptionSystem(PerceptionConfig(awareness=AwarenessConfig(rise_per_s=50.0)))
+    for _ in range(10):
+        system.process(0.1, [perceiver], StubTarget(150.0))
+    assert system.alert_board.level > 0.0
+    calm = PerceptionSystem(PerceptionConfig(awareness=AwarenessConfig(rise_per_s=50.0)))
+    calm.process(0.1, [StubPerceiver()], None)
+    assert calm.alert_board.level == 0.0
+
+
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue = NoiseQueue()
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))

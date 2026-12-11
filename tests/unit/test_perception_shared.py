@@ -90,6 +90,26 @@ def test_a_reaped_enemy_leaves_a_corpse_interest() -> None:
     assert (board.interests[0].x, board.interests[0].y) == (20.0, 20.0)
 
 
+def test_the_zone_alert_rises_fast_falls_slow_and_round_trips() -> None:
+    from src.simulation.perception.alerts import AlertBoard
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    board = AlertBoard()
+    assert board.level == 0.0
+    for _ in range(100):
+        board.arm()
+    assert board.level == 1.0  # capped
+    board.decay(1.0)
+    assert board.level == pytest.approx(1.0 - PerceptionSettings.ALERT_DECAY_PER_S)
+
+    saved = board.save_state()
+    restored = AlertBoard()
+    restored.load_state(saved)
+    assert restored.level == board.level
+    restored.load_state("bad")
+    assert restored.level == 0.0
+
+
 def test_the_belief_seeds_spreads_and_picks_its_likeliest_cell() -> None:
     belief = BeliefMap(cell_size=32.0)
     belief.seed(16.0, 16.0)

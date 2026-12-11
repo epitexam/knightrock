@@ -257,6 +257,7 @@ class Level:
         self.register_snapshot_provider(
             "perception_interests", self.perception_system.interest_board
         )
+        self.register_snapshot_provider("perception_alert", self.perception_system.alert_board)
         self._wire_perception()
         self.projectile_system = ProjectileSystem(
             self.groups,
@@ -319,6 +320,7 @@ class Level:
                 fighter.combat.noise_sink = self.perception_system.noise_queue
             if isinstance(fighter, Enemy):
                 fighter.belief_map = self.perception_system.belief_map
+                fighter.alert_board = self.perception_system.alert_board
 
     def reconvert_tiles(self) -> None:
         """Convert the frozen planes to the display format, if there is one."""

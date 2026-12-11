@@ -14,6 +14,7 @@ from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
+from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.model import PerceptionState, Stimulus
@@ -24,6 +25,7 @@ from src.simulation.settings import Animation as AnimationSettings
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Guard as GuardSettings
+from src.simulation.settings import Perception as PerceptionSettings
 from src.simulation.states.enemy_states import (
     EnemyAmbushState,
     EnemyAttackState,
@@ -143,6 +145,8 @@ class Enemy(Entity):
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
     belief_map: BeliefMap | None = None
+    #: The encounter's heat, shared with the level's perception system.
+    alert_board: AlertBoard | None = None
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool
@@ -489,6 +493,14 @@ class Enemy(Entity):
         )
         rank = next((index for index, other in enumerate(engaged) if other is self), 0)
         return 1.0 if rank % 2 == 0 else -1.0
+
+    @property
+    def zone_alert_mult(self) -> float:
+        """How much the encounter's heat speeds a chase (1 when calm)."""
+        board = self.alert_board
+        if board is None:
+            return 1.0
+        return 1.0 + board.level * PerceptionSettings.ALERT_SPEED_BONUS
 
     @property
     def support_speed_mult(self) -> float:

@@ -54,6 +54,7 @@ def _stub(
         boss_punish_timer=0.0,
         boss_speed_mult=1.0,
         engagement_side=1.0,
+        zone_alert_mult=1.0,
         support_boost_timer=0.0,
         support_speed_mult=1.0,
         chase_speed=120.0,

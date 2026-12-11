@@ -19,6 +19,9 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Alerte de zone (2026-12-11)** : `AlertBoard` partagée et snapshotée, armée
+> quand un garde voit, relâchée lentement, qui accélère la poursuite.
+>
 > **Intérêts du monde (2026-12-11)** : `InterestBoard` bornée et snapshotée
 > (cadavres, à étendre), consommée par la perception comme stimuli visibles ;
 > les gardes vont enquêter sur un intérêt, pas sur un simple bruit de pas.

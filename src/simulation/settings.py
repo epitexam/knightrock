@@ -1140,6 +1140,12 @@ class Perception:
     #: Stimulus kinds a guard will walk to. A footstep makes it turn and look;
     #: a corpse, a hurt ally or a team alert makes it go and check.
     INVESTIGABLE_STIMULI = ("corpse", "ally_hurt", "team")
+    #: Zone alert: rises per second while anyone has the player in sight and
+    #: falls much more slowly, so a fight stays hot after one lost sighting.
+    ALERT_RISE_PER_S = 0.5
+    ALERT_DECAY_PER_S = 0.08
+    #: Extra movement speed a fully alert zone gives a chasing enemy.
+    ALERT_SPEED_BONUS = 0.25
     #: Distance a fighter covers between two footstep noises. Short enough that
     #: a runner is audible within a guard's hearing reach, long enough that a
     #: standing crowd does not flood the queue.

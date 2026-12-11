@@ -20,6 +20,7 @@ from typing import Protocol, cast
 import pygame
 
 from src.shared.render_hints import RenderHints
+from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.awareness import AwarenessConfig, Phase, phase
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import (
@@ -123,6 +124,8 @@ class PerceptionSystem:
     def __init__(self, config: PerceptionConfig | None = None) -> None:
         self.config = config if config is not None else PerceptionConfig()
         self._noise_queue = NoiseQueue()
+        #: The encounter's heat: armed by any guard in sight, released slowly.
+        self.alert_board = AlertBoard()
         #: Where the player probably is, shared by every guard; a level state
         #: restored by a rollback like the noise queue.
         self.belief_map = BeliefMap()
@@ -178,6 +181,10 @@ class PerceptionSystem:
         if PerceptionSettings.BELIEF_ENABLED:
             self.belief_map.advance(delta_time)
         self._share_alerts(watchers)
+        if any(watcher.perception.phase is Phase.ALERT for watcher in watchers):
+            self.alert_board.arm()
+        else:
+            self.alert_board.decay(delta_time)
 
     def _share_alerts(self, watchers: list[Perceiver]) -> None:
         """An alerted guard raises its neighbours' suspicion, never their sight.
@@ -630,8 +637,9 @@ class NullPerceptionSystem:
 
     def __init__(self) -> None:
         self.noise_queue: NoiseQueue | NullNoiseQueue = NullNoiseQueue()
-        # Present so the level can register and wire it without a special case.
+        # Present so the level can register and wire them without a special case.
         self.interest_board = InterestBoard()
+        self.alert_board = AlertBoard()
 
     def process(
         self,

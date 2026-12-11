@@ -57,6 +57,7 @@ def _stub(
         boss_punish_timer=0.0,
         boss_speed_mult=1.0,
         engagement_side=1.0,
+        zone_alert_mult=1.0,
         support_speed_mult=1.0,
         retreat_health=0.0,
         behavior_flags=frozenset(),

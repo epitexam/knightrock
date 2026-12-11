@@ -218,6 +218,7 @@ class EnemyChaseState(State["Enemy"]):
             * (0.6 + 0.4 * self.entity.aggression)
             * self.entity.boss_speed_mult
             * self.entity.support_speed_mult
+            * self.entity.zone_alert_mult
         )
         self.leap_glide_timer = 0.0
         self.planned_move = self.entity.plan_move() or ""
