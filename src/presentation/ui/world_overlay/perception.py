@@ -106,6 +106,10 @@ class PerceptionLayer:
     #: work across frames instead of recasting every ray every frame.
     _CACHE_QUANTUM = 4.0
     _CACHE_LIMIT = 64
+    #: Degrees the outermost glyphs of a multi-mark lean outward, and how far
+    #: apart they sit as a fraction of one glyph's width.
+    _TILT_DEG = 18.0
+    _SPREAD = 0.85
 
     def __init__(self, renderer: PanelRenderer, metrics: MetricsCache) -> None:
         self.renderer = renderer
@@ -115,6 +119,7 @@ class PerceptionLayer:
         #: Four glyphs and a few scale steps: the whole fight reuses them.
         self._glyph_cache: dict[tuple[str, Color], pygame.Surface] = {}
         self._scaled_cache: dict[tuple[str, Color, float], pygame.Surface] = {}
+        self._rotated_cache: dict[tuple[str, Color, float, float], pygame.Surface] = {}
 
     def draw(self, sprites: Iterable[pygame.sprite.Sprite], camera: Camera) -> None:
         """Draw one frame of perception hints into the renderer's surface."""
@@ -245,14 +250,59 @@ class PerceptionLayer:
             scale = _mark_scale(progress)
             if scale < 0.3:
                 continue
-            surface = self._scaled_glyph(glyph, font, color, scale)
-            x = screen_rect.centerx - surface.get_width() // 2
             # It snaps out, holds, then drifts up and vanishes -- no backdrop,
-            # just the glyph, so it reads as a shout rather than a label.
-            y = top - metrics.mark_gap - surface.get_height() - progress * metrics.mark_rise
-            if y < 0:
+            # just the glyphs, so it reads as a shout rather than a label.
+            anchor_y = top - metrics.mark_gap - progress * metrics.mark_rise
+            if anchor_y < 0:
                 continue
+            self._draw_glyphs(glyph, font, color, scale, (screen_rect.centerx, anchor_y))
+
+    def _draw_glyphs(
+        self,
+        glyph: str,
+        font: pygame.font.Font,
+        color: Color,
+        scale: float,
+        anchor: tuple[float, float],
+    ) -> None:
+        """Draw one mark, fanning repeated glyphs out with the ends leaning away.
+
+        ``!!`` is two exclamation marks tilted outward, not the string "!!":
+        the outer ones lean and rise, which is what makes it read as an
+        explosion rather than as text.
+        """
+        char = glyph[0]
+        count = len(glyph)
+        base = self._scaled_glyph(char, font, color, scale)
+        width, height = base.get_size()
+        slots = [index - (count - 1) / 2.0 for index in range(count)]
+        # Centre last: it must sit on top of the ones it overlaps.
+        for slot in sorted(slots, key=abs, reverse=True):
+            surface = self._rotated_glyph(char, font, color, scale, -slot * self._TILT_DEG)
+            x = anchor[0] + slot * width * self._SPREAD - surface.get_width() / 2.0
+            y = anchor[1] - surface.get_height() - abs(slot) * height * 0.25
             self.renderer.surface.blit(surface, (x, y))
+
+    def _rotated_glyph(
+        self,
+        glyph: str,
+        font: pygame.font.Font,
+        color: Color,
+        scale: float,
+        angle: float,
+    ) -> pygame.Surface:
+        """A cached rotation of the scaled glyph; upright returns it untouched."""
+        if angle == 0.0:
+            return self._scaled_glyph(glyph, font, color, scale)
+        key = (glyph, color, scale, angle)
+        cached = self._rotated_cache.get(key)
+        if cached is not None:
+            return cached
+        rotated = pygame.transform.rotate(self._scaled_glyph(glyph, font, color, scale), angle)
+        if len(self._rotated_cache) >= 128:
+            self._rotated_cache.pop(next(iter(self._rotated_cache)))
+        self._rotated_cache[key] = rotated
+        return rotated
 
     def _glyph_surface(self, glyph: str, font: pygame.font.Font, color: Color) -> pygame.Surface:
         """The glyph with its dark rim, baked once into one transparent surface."""

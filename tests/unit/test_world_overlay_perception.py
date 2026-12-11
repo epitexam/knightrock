@@ -84,7 +84,8 @@ def _band_above_bar(world_ui: WorldUI, enemy: SimpleNamespace) -> pygame.Rect:
         world_ui.surface, enemy, Camera(Framing(float(SIZE[0]), float(SIZE[1]))).apply(enemy.hitbox)
     )
     assert bar is not None
-    return pygame.Rect(bar.left, max(0, bar.top - 48), bar.width, 48)
+    # Wider than the bar: a fanned multi-mark spreads past the bar's width.
+    return pygame.Rect(bar.centerx - 48, max(0, bar.top - 48), 96, 48)
 
 
 def _band_is_lit(world_ui: WorldUI, band: pygame.Rect) -> bool:
@@ -118,6 +119,24 @@ def test_a_calm_enemy_or_an_expired_mark_gets_nothing(world_ui: WorldUI, camera:
     world_ui.surface.fill((0, 0, 0))
     world_ui.draw_health_bars([expired], camera)
     assert not _band_is_lit(world_ui, _band_above_bar(world_ui, expired))
+
+
+def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Camera) -> None:
+    def lit(mark: str) -> int:
+        enemy = overlay_entity(
+            render_hints=RenderHints(perception_mark=mark, perception_mark_timer=0.5)
+        )
+        world_ui.surface.fill((0, 0, 0))
+        world_ui.draw_health_bars([enemy], camera)
+        band = _band_above_bar(world_ui, enemy)
+        return sum(
+            1
+            for x in range(band.left, band.right)
+            for y in range(band.top, band.bottom)
+            if world_ui.surface.get_at((x, y))[:3] != (0, 0, 0)
+        )
+
+    assert lit("!!!") > lit("!")
 
 
 def test_perception_layer_off_draws_nothing(world_ui: WorldUI, camera: Camera) -> None:
