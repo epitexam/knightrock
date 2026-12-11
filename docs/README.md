@@ -29,6 +29,7 @@ This directory is a self-contained documentation set for Knightrock. The [root R
 - [Overview](architecture/overview.md) - the fixed-tick simulation, scene stack and event bus.
 - [Rendering pipeline](architecture/rendering.md) - framing, displays, window sizing, camera rounding, culling and draw planes.
 - [Combat and physics](architecture/combat-and-physics.md) - assists, knockback, hit-stop and the ground pivot.
+- [Enemy AI and perception](architecture/ai-and-perception.md) - the perception, decision, execution and coordination layers, their invariants and where each lives.
 - [Repository layout](reference/repository-layout.md) - the annotated source tree.
 
 ## Guides

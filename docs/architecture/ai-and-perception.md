@@ -1,0 +1,72 @@
+# Enemy AI and perception
+
+[Documentation index](../README.md) - [Repository layout](../reference/repository-layout.md) - [Conventions](../reference/conventions.md)
+
+This page is the map of how an enemy decides. It is the architecture, not the
+history: the running log of every step lives in `docs/plan/ai-perception-system.md`.
+
+## Layers
+
+```
+Perception ──► Decision ──► Execution ──► Coordination ──► Presentation
+ (what it      (what it      (the FSM:      (team state:     (marks, rings,
+  knows)        wants)        what it does)   roles, alert)   HUD, debug)
+```
+
+The rule is one-way: a layer reads the one on its left and never reaches back.
+The FSM does not score; the thinker does not move anybody.
+
+## What lives where
+
+| Concern | Module | Notes |
+|---|---|---|
+| Sight and hearing | `src/simulation/perception/system.py` | Cone, coffin shape, occlusion, ray budget per enemy, noise queue, team alert sharing, world interests |
+| Pure geometry | `src/simulation/perception/geometry.py` | `in_cone`, `coffin_half_angle`, `distance_falloff`, `BoxIndex`, `segment_first_hit` |
+| Certainty | `src/simulation/perception/awareness.py` | `step`, `phase`, hysteresis |
+| Memory and state | `src/simulation/perception/model.py` | `PerceptionState`, `Stimulus`, `step_perception`, `mark_tier` |
+| Team belief | `src/simulation/perception/belief_map.py` | Diffused probability of where the player is |
+| Encounter pacing | `src/simulation/perception/alerts.py` | Phase ladder, alert level, radio calls |
+| World interests | `src/simulation/perception/interests.py` | Corpses and other things worth noticing |
+| Sound pathing | `src/simulation/perception/sound_path.py` | Walkable flood between ear and noise |
+| Decision | `src/simulation/ai/thinker.py`, `positioning.py`, `director.py` | Scored options, engagement ring, combat pacing |
+| Execution | `src/simulation/states/enemy_states.py` | The shared FSM: idle, patrol, suspicious, search, chase, attack, ambush, flee, reactions |
+| Per-type data | `data/gameplay/enemies.json` | Senses, role, preferred range, weights, boss phases |
+
+## Invariants
+
+- **Determinism.** Nothing in a tick reads the wall clock or an unseeded RNG.
+  The decision layer draws no random numbers; the entity's random stream is
+  left for the things that should be random (guard height, patrol seed).
+- **Rollback.** Every scalar that changes a decision travels in
+  `EntitySnapshot.extra` or through a `SnapshotPort` (noise queue, belief map,
+  interests, alert board, combat director). Per enemy: perception, gaze pitch,
+  thought and its timers, tactical point, boss phase and entrance flag.
+  Presentation read-outs (marks, rings, HUD state) live in `RenderHints` and are
+  deliberately outside the snapshot.
+- **Data over code.** A new enemy type is a row in `enemies.json`, not a class.
+  A new behaviour is a flag, a role or a weight before it is a branch.
+- **Readability before cleverness.** A guard that loses to something it could
+  not show is a bug even when the simulation is right.
+
+## The stealth loop
+
+`AlertBoard` carries the encounter mood: `infiltration -> alert -> evasion ->
+caution -> infiltration`, each phase timed. A guard in sight arms it and queues
+a radio call; the level answers with a reserve guard. The belief map spreads
+where the player might be and is wiped where any guard can see. Marks over the
+head are brief comic pops on a rising tier (`? -> ?? -> ??? -> !`), never a
+permanent badge.
+
+## Tuning
+
+Every number is in `src/simulation/settings.py` (`Perception`, `Awareness`,
+`AI`, `Debug`) or in `data/gameplay/enemies.json`. There are no gameplay
+literals in the systems.
+
+## Tests
+
+The contract is the suite: geometry properties (no angular hole, no missed
+wall), a perception shape that matches between debug and simulation, rollback
+invariants that walk every field, and characterization digests for the whole
+pipeline (`tests/headless/test_simulation_golden.py`), re-captured only for an
+intentional change and with the cause stated.
