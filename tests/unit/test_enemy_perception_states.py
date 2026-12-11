@@ -60,6 +60,7 @@ def _stub(
         thought="",
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
+        platform_graph=None,
         support_speed_mult=1.0,
         retreat_health=0.0,
         behavior_flags=frozenset(),

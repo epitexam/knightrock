@@ -28,6 +28,7 @@ from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import eye_point
 from src.simulation.perception.model import PerceptionState, Stimulus, best_stimulus
 from src.simulation.physics import apply_velocity_friction
+from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import AI, Locomotion
 from src.simulation.settings import Animation as AnimationSettings
@@ -171,6 +172,8 @@ class Enemy(Entity):
     alert_board: AlertBoard | None = None
     #: Pacing of the fight, shared with the level; it only moves the attack cap.
     attack_director: CombatDirector | None = None
+    #: Static terrain graph, shared with the level; derived, never snapshotted.
+    platform_graph: PlatformGraph | None = None
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool

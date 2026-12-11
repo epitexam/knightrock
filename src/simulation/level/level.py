@@ -50,6 +50,7 @@ from src.simulation.level.systems.tick_system import TickSystem
 from src.simulation.level.world_builder import WorldBuilder
 from src.simulation.perception.model import Noise
 from src.simulation.perception.system import PerceptionSystem
+from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import (
     LevelSnapshot,
@@ -248,6 +249,9 @@ class Level:
         # tick, so each one must know it (moving platforms are re-bucketed
         # each tick by PlatformSystem).
         self.spatial_hash.add_all(self.groups.collision_sprites)
+        # Static terrain as a graph of walkable surfaces: derived once, like
+        # the hash, so a rollback has nothing to restore.
+        self.platform_graph = PlatformGraph.build(self.groups.collision_sprites)
         for entity in self.groups.fighters:
             if entity.spatial_hash is None:
                 entity.spatial_hash = self.spatial_hash
@@ -382,6 +386,7 @@ class Level:
                 fighter.belief_map = self.perception_system.belief_map
                 fighter.alert_board = self.perception_system.alert_board
                 fighter.attack_director = self.combat_director
+                fighter.platform_graph = self.platform_graph
 
     def reconvert_tiles(self) -> None:
         """Convert the frozen planes to the display format, if there is one."""

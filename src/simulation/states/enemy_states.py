@@ -21,7 +21,7 @@ from src.simulation.states.state_machine import State, number_arg
 from src.simulation.states.turn_state import TurnState, request_turn
 
 if TYPE_CHECKING:
-    from src.simulation.entities.enemies.enemy import Enemy
+    from src.simulation.entities.enemies.enemy import Enemy, PlayerReference
 
 
 class EnemyState(StrEnum):
@@ -359,6 +359,10 @@ class EnemyChaseState(State["Enemy"]):
         if player is not None and entity.is_player_in_range(reach):
             return EnemyState.ATTACK, {"move": self.planned_move}
         if player is not None and self._player_ahead(player.hitbox.centerx):
+            if not self._reachable(player):
+                # The platform graph already knows there is no way there from
+                # this edge: turning is not panic, it is the only move.
+                return EnemyState.LEDGE
             # Hold the edge long enough to be read as intent, not forever: the
             # wait expires into the old turn, which is the only way to try
             # another route without a platform graph.
@@ -371,6 +375,24 @@ class EnemyChaseState(State["Enemy"]):
                 entity.apply_horizontal_movement(delta_time)
                 return None
         return EnemyState.LEDGE
+
+    def _reachable(self, player: PlayerReference) -> bool:
+        """Whether the platform graph sees a way from here to the player.
+
+        No graph -- a stub, a bare arena -- means "unknown", answered as
+        reachable so the old wait-and-turn behaviour is unchanged.
+        """
+        graph = self.entity.platform_graph
+        if graph is None:
+            return True
+        route = graph.route(
+            (self.entity.hitbox.centerx, self.entity.hitbox.bottom),
+            (player.hitbox.centerx, player.hitbox.bottom),
+            self.entity.jump_range(),
+            self.entity.jump_apex(),
+            AI.MAX_LEDGE_DROP_PX,
+        )
+        return route is not None
 
     def _player_ahead(self, player_x: float) -> bool:
         """Whether the target is on the side this enemy is heading to."""
