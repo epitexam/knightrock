@@ -121,6 +121,15 @@ def test_a_calm_enemy_or_an_expired_mark_gets_nothing(world_ui: WorldUI, camera:
     assert not _band_is_lit(world_ui, _band_above_bar(world_ui, expired))
 
 
+def test_the_mark_bounces_up_and_down_on_its_way_up() -> None:
+    from src.presentation.ui.world_overlay.perception import _mark_rise
+
+    assert _mark_rise(0.0) == pytest.approx(0.0)
+    assert _mark_rise(1.0) == pytest.approx(1.0)
+    # A dip after the first bounce is exactly the back-and-forth the eye reads.
+    assert _mark_rise(0.1) > _mark_rise(0.3)
+
+
 def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Camera) -> None:
     def lit(mark: str) -> int:
         enemy = overlay_entity(

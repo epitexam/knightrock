@@ -56,6 +56,17 @@ def _mark_scale(progress: float) -> float:
     return shrunk if shrunk > 0.0 else 0.0
 
 
+def _mark_rise(progress: float) -> float:
+    """How far up the mark is, in units of its total rise, over its life.
+
+    Not a straight climb: it bounces up, dips back, bounces again with a
+    damping envelope, and only the last stretch is a clean departure. The
+    oscillation is what makes it feel alive rather than sliding.
+    """
+    bob = math.sin(progress * math.pi * 5.0) * 0.25 * (1.0 - progress)
+    return progress + bob
+
+
 def _angle_delta(angle: float, facing: float) -> float:
     """Signed shortest rotation from ``facing`` to ``angle``, in [-pi, pi]."""
     return (angle - facing + math.pi) % (2.0 * math.pi) - math.pi
@@ -252,7 +263,7 @@ class PerceptionLayer:
                 continue
             # It snaps out, holds, then drifts up and vanishes -- no backdrop,
             # just the glyphs, so it reads as a shout rather than a label.
-            anchor_y = top - metrics.mark_gap - progress * metrics.mark_rise
+            anchor_y = top - metrics.mark_gap - _mark_rise(progress) * metrics.mark_rise
             if anchor_y < 0:
                 continue
             self._draw_glyphs(glyph, font, color, scale, (screen_rect.centerx, anchor_y))
