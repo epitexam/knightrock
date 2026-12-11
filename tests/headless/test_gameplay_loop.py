@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from src.shared.render_hints import RenderHints
 from src.simulation.level.systems.gameplay_loop import CombatLoop, GameplayLoop
 from tests.unit.helpers import activate, entity_at
 from tests.unit.helpers import make_attack as attack
@@ -184,6 +185,7 @@ def _idle_player(world_time_scale: float = 1.0) -> SimpleNamespace:
         dash_started_this_frame=False,
         world_time_scale=world_time_scale,
         hitbox=pygame.FRect(0.0, 0.0, 48.0, 56.0),
+        render_hints=RenderHints(),
     )
 
 

@@ -33,6 +33,7 @@ from src.presentation.ui.hud import (
 from src.presentation.ui.panel_renderer import PanelRenderer
 from src.presentation.ui.styles import TEXT_CRIT, TEXT_OK, TEXT_WARN
 from src.shared.colors import Colors
+from src.shared.render_hints import RenderHints
 from src.simulation.entities.player_kit import (
     Battery,
     Direction,
@@ -74,6 +75,7 @@ def _player(**overrides) -> SimpleNamespace:
         "prompt": PromptController(),
         "dash": SimpleNamespace(charges=2, max_charges=2),
         "combat": SimpleNamespace(combo_count=0, combo_timer=0.0),
+        "render_hints": RenderHints(),
     }
     fields.update(overrides)
     return SimpleNamespace(**fields)

@@ -349,6 +349,25 @@ class HUD:
         if layout is None:
             return
         self._paint(layout)
+        self._draw_stealth(player)
+
+    #: What each stealth read looks like: colour and one word.
+    _STEALTH_LOOK: dict[str, tuple[Color, str]] = {
+        "hidden": (TEXT_OK, "HIDDEN"),
+        "exposed": (TEXT_MUTED, "EXPOSED"),
+        "suspicious": (TEXT_WARN, "?"),
+        "spotted": (TEXT_CRIT, "!"),
+    }
+
+    def _draw_stealth(self, player: Player) -> None:
+        """Paint the visibility read at the top-left corner, if there is one."""
+        look = self._STEALTH_LOOK.get(player.render_hints.stealth_state)
+        if look is None:
+            return
+        color, label = look
+        margin = self._px(HUD_MARGIN)
+        glyph = self.renderer.render_text(label, self.renderer.label_font, color)
+        self.renderer.surface.blit(glyph, (margin, margin))
 
     def _paint(self, layout: HudLayout) -> None:
         """Draw one frame's HUD."""

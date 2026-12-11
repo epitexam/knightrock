@@ -90,6 +90,16 @@ def test_a_reaped_enemy_leaves_a_corpse_interest() -> None:
     assert (board.interests[0].x, board.interests[0].y) == (20.0, 20.0)
 
 
+def test_the_stealth_read_prioritizes_the_worst_guard() -> None:
+    from src.simulation.level.systems.gameplay_loop import stealth_state_of
+    from src.simulation.perception.awareness import Phase
+
+    assert stealth_state_of([], 0.0) == "exposed"
+    assert stealth_state_of([], 0.5) == "hidden"
+    assert stealth_state_of([Phase.UNAWARE, Phase.SUSPICIOUS], 0.0) == "suspicious"
+    assert stealth_state_of([Phase.SUSPICIOUS, Phase.ALERT], 1.0) == "spotted"
+
+
 def test_hide_zones_are_read_from_the_object_layer() -> None:
     from src.simulation.level.level import hide_zones_from
     from src.simulation.level.level_data import LevelData, ObjectData, ObjectLayerData

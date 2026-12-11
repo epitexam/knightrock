@@ -26,6 +26,7 @@ from src.presentation.display.framing import Framing
 from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.renderer import Renderer
 from src.presentation.ui.hud import HUD
+from src.shared.render_hints import RenderHints
 from src.simulation.entities.player_kit import Battery, FuryGauge, PromptController, SlotMachine
 from src.simulation.sprite_groups import SpriteGroups
 from tests.fakes import FighterSprite
@@ -71,6 +72,7 @@ class Player:
     prompt = PromptController()
     dash = SimpleNamespace(charges=2, max_charges=2, recharge_timer=0.0)
     combat = SimpleNamespace(combo_count=0, combo_timer=0.0)
+    render_hints = RenderHints()
 
 
 def make_world() -> tuple[Renderer, SpriteGroups, Enemy, HUD, Player]:

@@ -56,6 +56,13 @@ class RenderHints:
 
     perception_mark_timer: float = 0.0
 
+    stealth_state: str = ""
+    """The player's own read of the situation: hidden, exposed, suspicious, spotted.
+
+    Written by the tick that knows every guard's phase, read by the HUD. It is
+    a hint, not a rule: nothing in the simulation branches on it.
+    """
+
     def pop_mark(self, mark: str, duration: float) -> None:
         """Show a mark now and let it retract after ``duration``.
 

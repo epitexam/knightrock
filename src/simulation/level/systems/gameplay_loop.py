@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from src.simulation.level.systems.projectile_system import ProjectileSystem
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
+from src.simulation.perception.awareness import Phase
 from src.simulation.perception.interests import InterestBoard
 from src.simulation.perception.model import Noise
 from src.simulation.perception.system import NullPerceptionSystem, PerceptionSystem
@@ -46,7 +47,21 @@ from src.simulation.rollback import RollbackSystem
 from src.simulation.settings import Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 
-__all__ = ["CombatLoop", "GameplayLoop", "concealment_of"]
+__all__ = ["CombatLoop", "GameplayLoop", "concealment_of", "stealth_state_of"]
+
+
+def stealth_state_of(phases: Iterable[Phase], concealment: float) -> str:
+    """The player's read: spotted, suspicious, hidden or exposed.
+
+    ``hidden`` needs concealment; ``exposed`` is simply being in the open with
+    nobody yet reacting. One string, no state, so the HUD can trust it.
+    """
+    worst = max(phases, key=list(Phase).index, default=Phase.UNAWARE)
+    if worst is Phase.ALERT:
+        return "spotted"
+    if worst is Phase.SUSPICIOUS:
+        return "suspicious"
+    return "hidden" if concealment > 0.0 else "exposed"
 
 
 def concealment_of(box: pygame.FRect, zones: Iterable[pygame.FRect]) -> float:
@@ -350,6 +365,12 @@ class GameplayLoop(CombatLoop):
                 self.spatial_hash,
                 groups.collision_sprites,
                 self._on_screen(player),
+                concealment,
+            )
+            # Presentation-only read-out for the HUD: one glance tells the
+            # player whether they are hidden, in the open or caught.
+            player.render_hints.stealth_state = stealth_state_of(
+                (fighter.perception.phase for fighter in fighters if isinstance(fighter, Enemy)),
                 concealment,
             )
             self.platform_system.process(world_delta)
