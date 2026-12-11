@@ -231,6 +231,7 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
     return SimpleNamespace(
         player=SimpleNamespace(
             hitbox=pygame.FRect(500, 150, 40, 48),
+            facing_right=True,
             combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
         ),
         hitbox=pygame.FRect(100, 150, 40, 48),

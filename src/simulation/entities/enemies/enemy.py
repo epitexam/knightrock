@@ -589,25 +589,37 @@ class Enemy(Entity):
     def engagement_side(self) -> float:
         """Which side of the player this fighter takes: +1 or -1.
 
-        Rank among the engaged enemies, ordered by id, alternating sides. A
-        rank rather than a reservation, exactly like the search slots: the
-        roster and the ids are stable, so every enemy computes the same split
-        without any shared state to snapshot. Two attackers end up flanking;
-        a third joins the first side rather than standing on top of anyone.
+        Prefer the side with fewer engaged allies; on a tie prefer the side the
+        player is not facing, and alternate by id so a pair does not both pick
+        the same one. A rank rather than a reservation -- the roster and the ids
+        are stable, so every enemy computes the same split with no shared state
+        to snapshot.
         """
+        player = self.player
+        if player is None:
+            return 1.0
+        player_x = player.hitbox.centerx
         engaged = sorted(
             (
                 other
                 for other in self.roster
                 if isinstance(other, Enemy)
-                and other.player is self.player
+                and other is not self
+                and other.player is player
                 and other.state_machine.current_state_name
                 in (EnemyState.CHASE, EnemyState.ATTACK, EnemyState.CHARGE)
             ),
             key=lambda other: other.id,
         )
-        rank = next((index for index, other in enumerate(engaged) if other is self), 0)
-        return 1.0 if rank % 2 == 0 else -1.0
+        left = sum(1 for other in engaged if other.hitbox.centerx < player_x)
+        right = sum(1 for other in engaged if other.hitbox.centerx > player_x)
+        if left != right:
+            preferred = -1.0 if left < right else 1.0
+        else:
+            # Evenly split: the first one goes behind the player's facing.
+            preferred = -1.0 if player.facing_right else 1.0
+        rank = sum(1 for other in engaged if other.id < self.id)
+        return preferred if rank % 2 == 0 else -preferred
 
     @property
     def zone_alert_mult(self) -> float:

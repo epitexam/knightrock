@@ -46,6 +46,7 @@ def _jumper_stub(*, wall: bool = False, above: bool = False) -> SimpleNamespace:
         combat=SimpleNamespace(),
         player=SimpleNamespace(
             hitbox=pygame.FRect(300, player_y, 40, 48),
+            facing_right=True,
             combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
         ),
         is_player_in_range=Mock(return_value=False),
@@ -178,6 +179,7 @@ def _chasing_enemy(can_jump: bool) -> Enemy:
     wall = _tile(200.0, 100.0, width=32.0, height=200.0)
     player = SimpleNamespace(
         hitbox=pygame.FRect(500, 150, 40, 48),
+        facing_right=True,
         combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
     )
     enemy = Enemy(
@@ -240,6 +242,7 @@ def _gap_chase_enemy(
     floor_a, floor_b = _gap_world(gap=gap)
     player = SimpleNamespace(
         hitbox=pygame.FRect(player_pos[0], player_pos[1], 40, 48),
+        facing_right=True,
         combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
     )
     cfg = EnemyConfig(
@@ -330,6 +333,7 @@ def _pit_chase_enemy() -> tuple[Enemy, SimpleNamespace]:
     floor_a = _tile(0.0, 200.0, width=200.0)
     player = SimpleNamespace(
         hitbox=pygame.FRect(300.0, 420.0, 40, 48),
+        facing_right=True,
         combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
     )
     cfg = EnemyConfig(
@@ -375,6 +379,7 @@ def test_jumper_risks_a_slightly_too_wide_gap() -> None:
     floor_b = _tile(265.0, 200.0, width=200.0)
     player = SimpleNamespace(
         hitbox=pygame.FRect(350.0, 152.0, 40, 48),
+        facing_right=True,
         combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
     )
     cfg = EnemyConfig(
@@ -415,6 +420,7 @@ def test_jumper_risks_a_deep_drop_onto_the_far_side() -> None:
     floor_b = _tile(240.0, 380.0, width=200.0)
     player = SimpleNamespace(
         hitbox=pygame.FRect(350.0, 332.0, 40, 48),
+        facing_right=True,
         combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
     )
     cfg = EnemyConfig(

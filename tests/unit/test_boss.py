@@ -30,7 +30,11 @@ def _boss_config() -> BossConfig:
 def _boss() -> Enemy:
     data = shipped_gameplay_data()
     config = replace(data.enemies["goblin"], boss=_boss_config())
-    player = SimpleNamespace(hitbox=pygame.FRect(400.0, 150.0, 40.0, 48.0))
+    player = SimpleNamespace(
+        hitbox=pygame.FRect(400.0, 150.0, 40.0, 48.0),
+        facing_right=True,
+        combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
+    )
     boss = create_enemy(
         "goblin",
         config=config,
@@ -96,8 +100,16 @@ def test_engaged_attackers_split_to_opposite_sides() -> None:
     second.roster = (first, second)
     for fighter in (first, second):
         fighter.state_machine.change_state(EnemyState.CHASE, force=True)
-    assert first.engagement_side == 1.0
-    assert second.engagement_side == -1.0
+    assert first.engagement_side == -second.engagement_side
+
+
+def test_a_lone_attacker_prefers_the_side_the_player_is_not_facing() -> None:
+    boss = _boss()
+    boss.roster = ()
+    boss.player.facing_right = True  # type: ignore[union-attr]
+    assert boss.engagement_side == -1.0
+    boss.player.facing_right = False  # type: ignore[union-attr]
+    assert boss.engagement_side == 1.0
 
 
 def test_only_the_last_two_moves_are_remembered() -> None:
