@@ -255,6 +255,7 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         boss_speed_mult=1.0,
         engagement_side=1.0,
         thought="",
+        tactical_x=float("inf"),
         zone_alert_mult=1.0,
         support_speed_mult=1.0,
         retreat_health=0.0,

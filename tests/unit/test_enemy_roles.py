@@ -57,6 +57,7 @@ def _stub(
         boss_speed_mult=1.0,
         engagement_side=1.0,
         thought="",
+        tactical_x=float("inf"),
         zone_alert_mult=1.0,
         support_boost_timer=0.0,
         support_speed_mult=1.0,
@@ -299,7 +300,7 @@ def test_a_thought_holds_while_it_is_committed() -> None:
     enemy.think_timer = 0.0
     enemy._think(0.1)  # noqa: SLF001
     assert enemy.thought == "hold"
-    assert enemy.think_timer == 0.0  # no re-evaluation during the commitment
+    assert enemy.think_pending == ""  # no challenger is even considered
 
 
 def test_the_thought_survives_a_snapshot_round_trip() -> None:

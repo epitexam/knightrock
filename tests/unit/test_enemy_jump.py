@@ -60,6 +60,7 @@ def _jumper_stub(*, wall: bool = False, above: bool = False) -> SimpleNamespace:
         boss_speed_mult=1.0,
         engagement_side=1.0,
         thought="",
+        tactical_x=float("inf"),
         zone_alert_mult=1.0,
         retreat_health=0.0,
         behavior_flags=frozenset(),

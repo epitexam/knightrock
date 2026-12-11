@@ -1,5 +1,6 @@
 """State machine states for enemies (AI)."""
 
+import math
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -302,13 +303,13 @@ class EnemyChaseState(State["Enemy"]):
             entity.move_axis = 0.0
             entity.facing_right = toward > 0.0
             return True
-        side = entity.engagement_side
-        if entity.thought == "flank":
-            side = -side
-        # Stand on this fighter's side of the player, not on the player: a pair
-        # of attackers then flanks instead of overlapping, and the facing stays
-        # on the player even while walking around them.
-        desired = player_x + side * AI.ENGAGEMENT_OFFSET_PX
+        # The ring decides where to stand; flanking mirrors it to the far side.
+        # Before the first think there is no ring point, so the side is a seed.
+        desired = entity.tactical_x
+        if not math.isfinite(desired):
+            desired = player_x + entity.engagement_side * AI.ENGAGEMENT_OFFSET_PX
+        elif entity.thought == "flank":
+            desired = 2.0 * player_x - desired
         to_desired = desired - entity.hitbox.centerx
         if abs(to_desired) < AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0

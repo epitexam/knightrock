@@ -10,6 +10,7 @@ from pygame.math import Vector2
 from pygame.sprite import Group
 
 from src.platform.assets import shared_library
+from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose
 from src.simulation.animation.animator import AnimationSpec, Animator
@@ -159,6 +160,8 @@ class Enemy(Entity):
     think_pending: str
     think_reaction: float
     think_commit: float
+    #: Where the engagement ring says to stand; inf until the first think.
+    tactical_x: float
     #: Where the team believes the player is; shared and owned by the level's
     #: perception system, restored through its snapshot. None outside a level.
     belief_map: BeliefMap | None = None
@@ -280,6 +283,7 @@ class Enemy(Entity):
         self.think_pending = ""
         self.think_reaction = 0.0
         self.think_commit = 0.0
+        self.tactical_x = math.inf
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
         self.vision_occluded = config.vision_occluded
@@ -531,9 +535,7 @@ class Enemy(Entity):
         nearly equal options every think cycle.
         """
         if self.think_commit > 0.0:
-            # Committed: the decision stands until its minimum time is served.
             self.think_commit = max(0.0, self.think_commit - delta_time)
-            return
         if self.think_reaction > 0.0:
             self.think_reaction = max(0.0, self.think_reaction - delta_time)
             if self.think_reaction == 0.0 and self.think_pending:
@@ -545,10 +547,37 @@ class Enemy(Entity):
         if self.think_timer > 0.0:
             return
         self.think_timer = AI.THINK_INTERVAL_S
+        # The ring is re-evaluated on the think cadence, even while a thought is
+        # committed: holding a decision is not holding a position.
+        self.tactical_x = self._engagement_point()
+        if self.think_commit > 0.0:
+            return
         choice = choose(self._think_inputs(), THINKER_DECISIONS, self.thought, AI.THINK_HYSTERESIS)
         if choice != self.thought:
             self.think_pending = choice
             self.think_reaction = AI.THINK_REACTION_S
+
+    def _engagement_point(self) -> float:
+        """The spot on the ring this fighter should head for."""
+        player = self.player
+        if player is None:
+            return self.hitbox.centerx
+        allies = tuple(
+            other.hitbox.centerx
+            for other in self.roster
+            if isinstance(other, Enemy)
+            and other is not self
+            and other.player is player
+            and other.state_machine.current_state_name
+            in (EnemyState.CHASE, EnemyState.ATTACK, EnemyState.CHARGE)
+        )
+        return choose_engagement_point(
+            player.hitbox.centerx,
+            self.hitbox.centerx,
+            player.facing_right,
+            allies,
+            AI.ENGAGEMENT_OFFSET_PX,
+        )
 
     def _update_boss_phase(self) -> None:
         """Step into every phase whose threshold health has passed.
@@ -851,6 +880,7 @@ class Enemy(Entity):
             "think_pending": self.think_pending,
             "think_reaction": self.think_reaction,
             "think_commit": self.think_commit,
+            "tactical_x": self.tactical_x,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
             "boss_phase": self.boss_phase,
@@ -890,6 +920,7 @@ class Enemy(Entity):
         self.think_pending = str(extra.get("think_pending", ""))
         self.think_reaction = float(extra.get("think_reaction", 0.0))
         self.think_commit = float(extra.get("think_commit", 0.0))
+        self.tactical_x = float(extra.get("tactical_x", math.inf))
         self.boss_phase = int(extra.get("boss_phase", 0))
         raw_moves = extra.get("recent_moves", ())
         self.recent_moves = (
