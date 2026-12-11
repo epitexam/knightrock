@@ -1051,6 +1051,9 @@ class AI:
     #: A search tests body points nearest this, in world px, before it trusts
     #: one sighting: farther away, one clear point is enough evidence.
     DETAIL_DISTANCE_PX = 260.0
+    #: Fighters share the space around the player by taking a side; this is how
+    #: far from the player's centre each side stands, so a pair does not stack.
+    ENGAGEMENT_OFFSET_PX = 24.0
     #: The role vocabulary. An archetype is a stat block plus one of these,
     #: never a separate brain.
     ROLES = ("rusher", "skirmisher", "tank", "artillery", "swarm", "support")

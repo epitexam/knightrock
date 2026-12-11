@@ -467,6 +467,30 @@ class Enemy(Entity):
         self.support_boost_timer = max(self.support_boost_timer, boost_s)
 
     @property
+    def engagement_side(self) -> float:
+        """Which side of the player this fighter takes: +1 or -1.
+
+        Rank among the engaged enemies, ordered by id, alternating sides. A
+        rank rather than a reservation, exactly like the search slots: the
+        roster and the ids are stable, so every enemy computes the same split
+        without any shared state to snapshot. Two attackers end up flanking;
+        a third joins the first side rather than standing on top of anyone.
+        """
+        engaged = sorted(
+            (
+                other
+                for other in self.roster
+                if isinstance(other, Enemy)
+                and other.player is self.player
+                and other.state_machine.current_state_name
+                in (EnemyState.CHASE, EnemyState.ATTACK, EnemyState.CHARGE)
+            ),
+            key=lambda other: other.id,
+        )
+        rank = next((index for index, other in enumerate(engaged) if other is self), 0)
+        return 1.0 if rank % 2 == 0 else -1.0
+
+    @property
     def support_speed_mult(self) -> float:
         """How much a nearby support type is urging this fighter on."""
         return 1.15 if self.support_boost_timer > 0.0 else 1.0

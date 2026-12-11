@@ -19,6 +19,10 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Côtés d'engagement (2026-12-11)** : les attaquants se répartissent de part
+> et d'autre du joueur par rang déterministe (aucune table de claims à
+> snapshoter).
+>
 > **Utility généralisée (2026-12-11)** : le choix d'attaque de tous les
 > ennemis est scoré (portée, ajustement, poids, anti-répétition), sans tirage
 > aléatoire ; `remember_move` vaut pour tous les types.

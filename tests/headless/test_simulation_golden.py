@@ -251,11 +251,10 @@ def build_respawn_level() -> Level:
 # search at once. Sole-cause evidence: RESPAWN, the one scenario with no enemy,
 # is bit-identical to the digest above it; only PHYSICS and RIDE, both of which
 # place a goblin, moved.
-# Re-captured 2026-12-11 for the utility move choice: enemies no longer draw
-# from their random stream to pick an attack, so every later draw (guard
-# heights, intervals) shifts. RESPAWN (no enemy) is unchanged and RIDE did not
-# move; PHYSICS, which holds a fighting goblin, did.
-PHYSICS_DIGEST = "344992c30be3216465ce63a16c36a72d307bba6b82118ce26a4f6f4d51b1e1f9"
+# Re-captured 2026-12-11 for the shared engagement sides: attackers stand on
+# opposite sides of the player instead of stacking. RESPAWN (no enemy) is
+# unchanged and RIDE did not move; PHYSICS, where two goblins fight, did.
+PHYSICS_DIGEST = "2912f520beb259620c3e54d2435c5ef11e561b78189c5c049dc70035c56de5e4"
 RIDE_DIGEST = "adb6fa7c835348570c64445c8e112c167fcce69905dfd7d0fb7fd0d27911e55d"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 

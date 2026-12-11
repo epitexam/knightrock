@@ -263,23 +263,30 @@ class EnemyChaseState(State["Enemy"]):
         player = entity.player
         if player is None:
             return True
-        offset = player.hitbox.centerx - entity.hitbox.centerx
+        player_x = player.hitbox.centerx
+        offset = player_x - entity.hitbox.centerx
         toward = 1.0 if offset > 0.0 else -1.0
         band = entity.preferred_range
         backing = (
             band is not None and abs(offset) < band[0] and entity.role not in ("rusher", "swarm")
         )
-        if abs(offset) < AI.CHASE_STOP_DISTANCE_PX:
-            entity.move_axis = 0.0
-            return True
         if backing:
             entity.move_axis = -toward
             entity.facing_right = toward > 0.0
             return True
-        entity.move_axis = toward
+        # Stand on this fighter's side of the player, not on the player: a pair
+        # of attackers then flanks instead of overlapping, and the facing stays
+        # on the player even while walking around them.
+        desired = player_x + entity.engagement_side * AI.ENGAGEMENT_OFFSET_PX
+        to_desired = desired - entity.hitbox.centerx
+        if abs(to_desired) < AI.CHASE_STOP_DISTANCE_PX:
+            entity.move_axis = 0.0
+            entity.facing_right = toward > 0.0
+            return True
+        entity.move_axis = 1.0 if to_desired > 0.0 else -1.0
         if request_turn(entity):
             return False
-        entity.facing_right = entity.move_axis > 0
+        entity.facing_right = toward > 0.0
         return True
 
     def _should_flee(self) -> bool:

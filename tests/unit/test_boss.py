@@ -85,6 +85,21 @@ def test_the_move_choice_prefers_reach_and_never_repeats_three_times() -> None:
     assert boss.plan_move() != first
 
 
+def test_engaged_attackers_split_to_opposite_sides() -> None:
+    first, second = _boss(), _boss()
+    first.id = "a"
+    second.id = "b"
+    # In a level every enemy holds the same player reference; the rank split
+    # is per shared target, so the test has to share it too.
+    second.player = first.player
+    first.roster = (first, second)
+    second.roster = (first, second)
+    for fighter in (first, second):
+        fighter.state_machine.change_state(EnemyState.CHASE, force=True)
+    assert first.engagement_side == 1.0
+    assert second.engagement_side == -1.0
+
+
 def test_only_the_last_two_moves_are_remembered() -> None:
     boss = _boss()
     boss.remember_move("a")
