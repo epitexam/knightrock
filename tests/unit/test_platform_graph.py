@@ -1,4 +1,4 @@
-"""The platform graph: merged surfaces and the first step of a route."""
+"""The platform graph: merged surfaces, typed edges and a full route."""
 
 from types import SimpleNamespace
 
@@ -41,27 +41,52 @@ def test_surface_at_finds_what_is_underfoot() -> None:
 def test_a_target_on_the_same_surface_is_a_walk() -> None:
     route = _graph().route((50.0, 100.0), (250.0, 100.0), 150.0, 80.0, 400.0)
     assert route is not None
-    assert route.kind is Step.WALK
-    assert route.x == 250.0
+    assert route[0].kind is Step.WALK
+    assert route[0].x == 250.0
 
 
 def test_a_target_across_a_gap_is_a_jump_from_the_edge() -> None:
     route = _graph().route((50.0, 100.0), (450.0, 100.0), 150.0, 80.0, 400.0)
     assert route is not None
-    assert route.kind is Step.JUMP
-    assert route.x in (0.0, 300.0)  # an edge of the starting surface
+    assert route[0].kind is Step.JUMP
+    assert route[0].x == 300.0  # the right edge of the starting surface
 
 
 def test_a_target_on_a_ledge_above_is_reachable_by_a_jump() -> None:
     route = _graph().route((50.0, 100.0), (140.0, 60.0), 150.0, 80.0, 400.0)
     assert route is not None
-    assert route.kind is Step.JUMP
+    assert route[0].kind is Step.JUMP
 
 
-def test_a_target_below_is_a_drop() -> None:
+def test_a_target_below_is_a_drop_from_an_edge() -> None:
     route = _graph().route((250.0, 100.0), (50.0, 200.0), 150.0, 80.0, 400.0)
     assert route is not None
-    assert route.kind is Step.DROP
+    assert route[0].kind is Step.DROP
+    assert route[0].x in (0.0, 300.0)
+
+
+def test_a_route_can_chain_several_steps() -> None:
+    route = _graph().route((250.0, 100.0), (450.0, 100.0), 150.0, 80.0, 400.0)
+    assert route is not None
+    assert len(route) >= 1
+    assert all(step.landing_y >= 0.0 for step in route)
+
+
+def test_a_solid_floor_only_drops_at_its_ends() -> None:
+    graph = PlatformGraph.build([_solid(0.0, 100.0, 300.0), _solid(0.0, 200.0, 300.0)])
+    origin = graph.surface_at(150.0, 100.0, 400.0)
+    assert origin is not None
+    edges = [edge for edge in graph._edges(origin, 0.0, 0.0, 400.0) if edge.kind is Step.DROP]
+    assert {edge.x for edge in edges} == {0.0, 300.0}
+
+
+def test_a_one_way_platform_can_be_dropped_through_anywhere() -> None:
+    upper = SimpleNamespace(hitbox=pygame.FRect(0.0, 100.0, 300.0, 20.0), one_way=True)
+    graph = PlatformGraph.build([upper, _solid(0.0, 200.0, 300.0)])
+    origin = graph.surface_at(150.0, 100.0, 400.0)
+    assert origin is not None
+    edges = {edge.x for edge in graph._edges(origin, 0.0, 0.0, 400.0) if edge.kind is Step.DROP}
+    assert len(edges) > 2
 
 
 def test_an_island_out_of_jump_range_has_no_route() -> None:

@@ -8,6 +8,7 @@ from src.shared.state_names import StateName
 from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
+from src.simulation.physics.platform_graph import RouteStep, Step
 from src.simulation.settings import AI, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
@@ -21,7 +22,7 @@ from src.simulation.states.state_machine import State, number_arg
 from src.simulation.states.turn_state import TurnState, request_turn
 
 if TYPE_CHECKING:
-    from src.simulation.entities.enemies.enemy import Enemy, PlayerReference
+    from src.simulation.entities.enemies.enemy import Enemy
 
 
 class EnemyState(StrEnum):
@@ -359,13 +360,22 @@ class EnemyChaseState(State["Enemy"]):
         if player is not None and entity.is_player_in_range(reach):
             return EnemyState.ATTACK, {"move": self.planned_move}
         if player is not None and self._player_ahead(player.hitbox.centerx):
-            if not self._reachable(player):
+            route = self._route_to_player()
+            if route is None and self.entity.platform_graph is not None:
                 # The platform graph already knows there is no way there from
                 # this edge: turning is not panic, it is the only move.
                 return EnemyState.LEDGE
+            if route is not None and route[0].kind is Step.DROP:
+                # Deliberate fall: the graph says the way down leads to the
+                # player, so walk off the edge instead of turning away from it.
+                direction = 1.0 if route[0].x >= entity.hitbox.centerx else -1.0
+                entity.move_axis = direction
+                entity.facing_right = direction > 0.0
+                entity.apply_horizontal_movement(delta_time)
+                return None
             # Hold the edge long enough to be read as intent, not forever: the
             # wait expires into the old turn, which is the only way to try
-            # another route without a platform graph.
+            # another route without executing the whole graph.
             if self.ledge_wait_timer <= 0.0:
                 self.ledge_wait_timer = AI.LEDGE_WAIT_S
             self.ledge_wait_timer -= delta_time
@@ -376,23 +386,23 @@ class EnemyChaseState(State["Enemy"]):
                 return None
         return EnemyState.LEDGE
 
-    def _reachable(self, player: PlayerReference) -> bool:
-        """Whether the platform graph sees a way from here to the player.
+    def _route_to_player(self) -> tuple[RouteStep, ...] | None:
+        """The platform graph's route from here to the player, if any.
 
-        No graph -- a stub, a bare arena -- means "unknown", answered as
-        reachable so the old wait-and-turn behaviour is unchanged.
+        No graph -- a stub, a bare arena -- means "unknown", answered as no
+        route so the old wait-and-turn behaviour is unchanged.
         """
         graph = self.entity.platform_graph
-        if graph is None:
-            return True
-        route = graph.route(
+        player = self.entity.player
+        if graph is None or player is None:
+            return None
+        return graph.route(
             (self.entity.hitbox.centerx, self.entity.hitbox.bottom),
             (player.hitbox.centerx, player.hitbox.bottom),
             self.entity.jump_range(),
             self.entity.jump_apex(),
             AI.MAX_LEDGE_DROP_PX,
         )
-        return route is not None
 
     def _player_ahead(self, player_x: float) -> bool:
         """Whether the target is on the side this enemy is heading to."""

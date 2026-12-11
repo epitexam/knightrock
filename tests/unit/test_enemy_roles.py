@@ -60,6 +60,8 @@ def _stub(
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
         platform_graph=None,
+        jump_range=Mock(return_value=200.0),
+        jump_apex=Mock(return_value=100.0),
         support_boost_timer=0.0,
         support_speed_mult=1.0,
         chase_speed=120.0,
@@ -294,6 +296,22 @@ def test_a_chase_waits_at_an_uncrossable_ledge_before_turning() -> None:
         if outcome == EnemyState.LEDGE:
             break
     assert outcome == EnemyState.LEDGE  # the wait expires into the old turn
+
+
+def test_a_chase_walks_off_when_the_graph_says_drop() -> None:
+    """The best move at some edges is to let yourself fall -- deliberately."""
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=500.0)
+    entity.is_at_ledge.return_value = True
+    entity.can_jump = False
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.DROP, 700.0, 200.0),)
+    )
+    state = _chase(entity)
+
+    assert state.update(1 / 60) is None
+    assert entity.move_axis == 1.0  # toward the drop point, not a blind turn
 
 
 def test_respect_backs_off_and_throws_nothing() -> None:

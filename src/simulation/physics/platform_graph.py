@@ -19,7 +19,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
-from src.simulation.physics.spatial_hash import collider_box
+from src.simulation.physics.spatial_hash import collider_box, is_one_way
 
 #: Horizontal sampling of a surface when looking for what lies below it.
 SAMPLE_STEP_PX = 16.0
@@ -42,6 +42,9 @@ class Surface:
     y: float
     left: float
     right: float
+    #: A one-way platform can be dropped through anywhere along it; a solid
+    #: floor only at its ends. Conservative when a merge mixes both: solid.
+    one_way: bool = False
 
     def contains(self, x: float) -> bool:
         """Whether ``x`` is over this surface."""
@@ -49,11 +52,12 @@ class Surface:
 
 
 @dataclass(frozen=True)
-class Route:
-    """The first step toward a target: what to do and where to do it."""
+class RouteStep:
+    """One step of a route: what to do, where to take off, where it lands."""
 
     kind: Step
     x: float
+    landing_y: float
 
 
 @dataclass(frozen=True)
@@ -74,19 +78,23 @@ class PlatformGraph:
     @classmethod
     def build(cls, colliders: Iterable[object]) -> PlatformGraph:
         """Merge every collider's top edge into walkable surfaces."""
-        raw: list[tuple[float, float, float]] = []
+        raw: list[tuple[float, float, float, bool]] = []
         for collider in colliders:
             box = collider_box(collider)
             if box is not None and box.width > 0.0:
-                raw.append((float(box.top), float(box.left), float(box.right)))
+                raw.append(
+                    (float(box.top), float(box.left), float(box.right), is_one_way(collider))
+                )
         raw.sort()
         surfaces: list[Surface] = []
-        for y, left, right in raw:
+        for y, left, right, one_way in raw:
             if surfaces and surfaces[-1].y == y and left <= surfaces[-1].right + 1e-6:
                 last = surfaces[-1]
-                surfaces[-1] = Surface(y, last.left, max(last.right, right))
+                surfaces[-1] = Surface(
+                    y, last.left, max(last.right, right), last.one_way and one_way
+                )
             else:
-                surfaces.append(Surface(y, left, right))
+                surfaces.append(Surface(y, left, right, one_way))
         return cls(tuple(surfaces))
 
     def surface_at(self, x: float, y: float, max_drop: float) -> int | None:
@@ -114,8 +122,8 @@ class PlatformGraph:
         jump_range: float,
         jump_apex: float,
         max_drop: float,
-    ) -> Route | None:
-        """The first step from ``start`` to ``target``, or None if unreachable.
+    ) -> tuple[RouteStep, ...] | None:
+        """The steps from ``start`` to ``target``, or None if unreachable.
 
         Edges are generated for the query's own movement limits, so the same
         graph answers for a slow heavy enemy and an agile one.
@@ -125,11 +133,11 @@ class PlatformGraph:
         if origin is None or goal is None:
             return None
         if origin == goal:
-            return Route(Step.WALK, target[0])
+            return (RouteStep(Step.WALK, target[0], self.surfaces[origin].y),)
         parents = self._search(origin, goal, jump_range, jump_apex, max_drop)
         if parents is None:
             return None
-        return self._first_step(parents, origin, goal)
+        return self._steps(parents, origin, goal)
 
     def _search(
         self,
@@ -155,15 +163,18 @@ class PlatformGraph:
                 frontier.append(edge.target)
         return None
 
-    @staticmethod
-    def _first_step(parents: dict[int, tuple[int, _Edge]], origin: int, goal: int) -> Route:
-        """Walk the parent chain back to origin and keep its first edge."""
+    def _steps(
+        self, parents: dict[int, tuple[int, _Edge]], origin: int, goal: int
+    ) -> tuple[RouteStep, ...]:
+        """Walk the parent chain back to origin, in travel order."""
+        chain: list[RouteStep] = []
         node = goal
-        edge = parents[node][1]
-        while parents[node][0] != origin:
-            node = parents[node][0]
-            edge = parents[node][1]
-        return Route(edge.kind, edge.x)
+        while node != origin:
+            parent, edge = parents[node]
+            chain.append(RouteStep(edge.kind, edge.x, self.surfaces[node].y))
+            node = parent
+        chain.reverse()
+        return tuple(chain)
 
     def _edges(
         self,
@@ -174,7 +185,11 @@ class PlatformGraph:
     ) -> Iterator[_Edge]:
         """Every connection out of one surface for these movement limits."""
         surface = self.surfaces[index]
-        for x in self._samples(surface):
+        # A solid floor can only be left at its ends; a one-way platform can be
+        # dropped through anywhere. Emitting a drop at every sample of a solid
+        # floor was a lie: there is nothing to fall through in the middle.
+        drop_points = self._samples(surface) if surface.one_way else (surface.left, surface.right)
+        for x in drop_points:
             below = self._first_below(x, surface.y + 1.0, max_drop)
             if below is not None:
                 yield _Edge(below, Step.DROP, x)
