@@ -19,6 +19,10 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Arène de boss (2026-12-11)** : la caméra est bornée à la `boss_zone` (clamp
+> de la cible suivie, `CameraPort` expose la taille de vue), et l'entrée joue
+> une fois une pause invulnérable + flash (`boss_introduced` snapshoté).
+>
 > **Ledge et progression (2026-12-11)** : au bord, la poursuite attend d'abord
 > (1,5 s) au lieu de faire demi-tour immédiatement, et frappe si sa portée le
 > permet ; le demi-tour ne reste que le repli après l'attente. `levels.json`

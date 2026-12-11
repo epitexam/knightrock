@@ -77,6 +77,12 @@ class CameraPort(Protocol):
 
     def add_trauma(self, amount: float) -> None: ...
 
+    @property
+    def viewport_width(self) -> float: ...
+
+    @property
+    def viewport_height(self) -> float: ...
+
 
 class NullCamera:
     """Camera for a headless tick: framing exists, but nothing is drawn."""
@@ -89,6 +95,14 @@ class NullCamera:
 
     def add_trauma(self, amount: float) -> None:
         return None
+
+    @property
+    def viewport_width(self) -> float:
+        return 0.0
+
+    @property
+    def viewport_height(self) -> float:
+        return 0.0
 
 
 class OverlayPort(Protocol):

@@ -45,7 +45,7 @@ from src.simulation.perception.system import NullPerceptionSystem, PerceptionSys
 from src.simulation.physics.entity_grid import EntityGrid
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
-from src.simulation.settings import Physics, World
+from src.simulation.settings import AI, Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.states.enemy_states import EnemyState
 
@@ -373,6 +373,8 @@ class GameplayLoop(CombatLoop):
             fighter.render_hints.previous_center = fighter.hitbox.center  # type: ignore[attr-defined]
         self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
         effective_delta = self.begin_tick(raw_delta)
+        fighters = self._fighters(groups)
+        arena: pygame.FRect | None = None
 
         if effective_delta > 0.0:
             # Debug keys share the gameplay gate: a hit-stop is a still picture,
@@ -382,6 +384,9 @@ class GameplayLoop(CombatLoop):
             # exists now, and skipping its first perception tick made it stand
             # blind and inert until the player happened to enter its view.
             fighters = self._fighters(groups)
+            arena = self._active_arena(fighters, player)
+            if arena is not None:
+                self._introduce_boss(arena, fighters)
             # The tick frontier: one capture per tick, before any movement or
             # attack start, so a sweep covers the whole tick including the
             # platform carry. Covers sprites spawned this tick too.
@@ -442,14 +447,43 @@ class GameplayLoop(CombatLoop):
                 self.progression_system.process(player)
 
         # The tail runs on a frozen tick too: the camera keeps easing and the
-        # tick is still counted and recorded.
-        self.camera_system.process(raw_delta, player)
+        # tick is still counted and recorded. Inside a boss arena the view is
+        # kept on the room.
+        self.camera_system.process(raw_delta, player, arena)
         self.notification_system.process(
             player,
             deaths=self.respawn_system.deaths,
             exit_reached=self.progression_system.exit_reached,
         )
         self.tick_system.process(level, rollback)
+
+    def _active_arena(self, fighters: tuple[Entity, ...], player: Player) -> pygame.FRect | None:
+        """The arena the player is committed to, if any."""
+        for zone in self.boss_zones:
+            if boss_arena_active(player.hitbox, (zone,), fighters):
+                return zone
+        return None
+
+    def _introduce_boss(self, arena: pygame.FRect, fighters: tuple[Entity, ...]) -> None:
+        """Play the entrance beat once: a short invulnerable pause and a flash.
+
+        ``boss_introduced`` is snapshotted, so a rewind into the entrance does
+        not replay it.
+        """
+        for fighter in fighters:
+            if (
+                isinstance(fighter, Enemy)
+                and fighter.boss_config is not None
+                and not fighter.is_dead
+                and not fighter.boss_introduced
+                and arena.colliderect(fighter.hitbox)
+            ):
+                fighter.boss_introduced = True
+                fighter.vitals.invincibility_timer = max(
+                    fighter.vitals.invincibility_timer, AI.BOSS_INTRO_S
+                )
+                fighter.render_hints.flash_timer = max(fighter.render_hints.flash_timer, 0.3)
+                fighter.state_machine.change_state(EnemyState.IDLE, force=True)
 
     def _advance_director(self, fighters: tuple[Entity, ...], delta_time: float) -> None:
         """Feed the director this tick's heat and crowd."""

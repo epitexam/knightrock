@@ -151,7 +151,7 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
 
     level.spawn_system.process.assert_not_called()  # type: ignore[attr-defined]
     level.camera_system.process.assert_called_once_with(  # type: ignore[attr-defined]
-        0.016, player
+        0.016, player, None
     )
     level.notification_system.process.assert_called_once()  # type: ignore[attr-defined]
     level.tick_system.process.assert_called_once_with(level, level.rollback)  # type: ignore[attr-defined]
@@ -260,7 +260,7 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
     assert level.exit_reached is True
     level.spawn_system.process.assert_called_once()  # type: ignore[attr-defined]
     level.camera_system.process.assert_called_once_with(  # type: ignore[attr-defined]
-        0.016, player
+        0.016, player, None
     )
     level.notification_system.process.assert_called_once()  # type: ignore[attr-defined]
     level.tick_system.process.assert_called_once_with(level, level.rollback)  # type: ignore[attr-defined]

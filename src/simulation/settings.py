@@ -1055,6 +1055,8 @@ class AI:
     #: and how deep a drop the platform graph is allowed to route through.
     LEDGE_WAIT_S = 1.5
     MAX_LEDGE_DROP_PX = 400.0
+    #: Invulnerable pause when the boss arena entrance is first entered.
+    BOSS_INTRO_S = 1.0
     #: Fighters share the space around the player by taking a side; this is how
     #: far from the player's centre each side stands, so a pair does not stack.
     ENGAGEMENT_OFFSET_PX = 24.0

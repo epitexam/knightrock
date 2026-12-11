@@ -175,15 +175,18 @@ def test_the_arena_holds_until_its_boss_dies() -> None:
 def test_the_boss_state_survives_a_snapshot_round_trip() -> None:
     boss = _boss()
     boss.boss_phase = 1
+    boss.boss_introduced = True
     boss.recent_moves = ("claw_swipe", "claw_reach")
     boss.boss_punish_timer = 0.4
     snapshot = boss.save_state()
 
     boss.boss_phase = 0
+    boss.boss_introduced = False
     boss.recent_moves = ()
     boss.boss_punish_timer = 0.0
     boss.load_state(snapshot)
 
     assert boss.boss_phase == 1
+    assert boss.boss_introduced is True
     assert boss.recent_moves == ("claw_swipe", "claw_reach")
     assert boss.boss_punish_timer == 0.4

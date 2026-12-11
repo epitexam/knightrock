@@ -151,6 +151,9 @@ class Enemy(Entity):
     think_weights: Mapping[str, float]
     boss_config: BossConfig | None
     boss_phase: int
+    #: Whether the arena entrance beat has played for this boss. Snapshot: a
+    #: rewind into the entrance must not replay it twice.
+    boss_introduced: bool
     recent_moves: tuple[str, ...]
     boss_punish_timer: float
     support_boost_timer: float
@@ -278,6 +281,7 @@ class Enemy(Entity):
         self.think_weights = dict(config.think_weights)
         self.boss_config = config.boss
         self.boss_phase = 0
+        self.boss_introduced = False
         # Last two attacks, for the "never three in a row" rule. A tuple of
         # strings is plain data, so it snapshots with the rest of the enemy.
         self.recent_moves = ()
@@ -913,6 +917,7 @@ class Enemy(Entity):
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
             "boss_phase": self.boss_phase,
+            "boss_introduced": self.boss_introduced,
             "recent_moves": self.recent_moves,
             "boss_punish_timer": self.boss_punish_timer,
             "support_boost_timer": self.support_boost_timer,
@@ -951,6 +956,7 @@ class Enemy(Entity):
         self.think_commit = float(extra.get("think_commit", 0.0))
         self.tactical_x = float(extra.get("tactical_x", math.inf))
         self.boss_phase = int(extra.get("boss_phase", 0))
+        self.boss_introduced = bool(extra.get("boss_introduced", False))
         raw_moves = extra.get("recent_moves", ())
         self.recent_moves = (
             tuple(str(name) for name in raw_moves) if isinstance(raw_moves, tuple) else ()
@@ -969,6 +975,7 @@ class Enemy(Entity):
         self.think_reaction = 0.0
         self.think_commit = 0.0
         self.boss_phase = 0
+        self.boss_introduced = False
         self.recent_moves = ()
         self.boss_punish_timer = 0.0
         self.support_boost_timer = 0.0
