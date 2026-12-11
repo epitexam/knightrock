@@ -19,6 +19,14 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Audit de perception et correctifs (2026-12-11)** : parcours exact des
+> cellules (DDA) pour l'index de murs au lieu de l'échantillonnage (fuite
+> mesurée 1/2000), éventail de debug densifié (plus de trous visuels), cône
+> borné au viewport, forme « cercueil » et rayon de perte appliqués aussi au
+> debug, epsilon au bord du rayon de contact, budget de rayons par ennemi,
+> cinq points d'échantillonnage, croyance et intérêts avec le même cône
+> effectif, alerte d'équipe bloquée par les murs, grille sonore à 16 px.
+>
 > **Directeur et niveaux de test (2026-12-11)** : `CombatDirector` (intensité
 > snapshotée suivant l'alerte et la cohue, +/- 1 attaquant autorisé) branché dans
 > le tick. Niveaux Tiled locaux créés pour tester à la main : `stealth.tmx`,

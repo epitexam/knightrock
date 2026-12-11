@@ -207,7 +207,7 @@ def test_an_alert_guard_raises_a_neighbours_suspicion_not_its_sight() -> None:
     )
     ally = StubPerceiver(x=200.0)
     far = StubPerceiver(x=2000.0)
-    PerceptionSystem(config())._share_alerts([source, ally, far])  # noqa: SLF001
+    PerceptionSystem(config())._share_alerts([source, ally, far], None, ())  # noqa: SLF001
     assert ally.perception.phase is Phase.SUSPICIOUS
     assert ally.perception.visible is False
     team = best_stimulus(ally.perception.stimuli)

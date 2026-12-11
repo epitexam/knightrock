@@ -81,10 +81,62 @@ def test_the_coffin_is_a_cone_near_then_narrows_far_away() -> None:
 def test_the_eye_is_high_on_the_body_and_the_samples_are_head_and_torso() -> None:
     box = pygame.FRect(0.0, 0.0, 40.0, 100.0)
     assert eye_point(box) == (20.0, 20.0)
-    torso, head, feet = sample_points(box)
-    assert torso == pytest.approx((20.0, 50.0))
-    assert head == pytest.approx((20.0, 25.0))
+    chest, belly, head, feet, middle = sample_points(box)
+    assert chest == pytest.approx((20.0, 40.0))
+    assert belly == pytest.approx((20.0, 65.0))
+    assert head == pytest.approx((20.0, 20.0))
     assert feet == pytest.approx((20.0, 85.0))
+    assert middle == pytest.approx((20.0, 50.0))
+
+
+def test_the_box_index_never_misses_a_crossed_box() -> None:
+    """The property the old sampled walk broke: a thin wall must not leak."""
+    import random
+
+    from src.simulation.perception.geometry import BoxIndex
+
+    rng = random.Random(11)
+    for _ in range(600):
+        boxes = [
+            pygame.FRect(
+                rng.uniform(-200, 200),
+                rng.uniform(-200, 200),
+                rng.uniform(2, 24),
+                rng.uniform(2, 24),
+            )
+            for _ in range(12)
+        ]
+        start = (rng.uniform(-250, 250), rng.uniform(-250, 250))
+        end = (rng.uniform(-250, 250), rng.uniform(-250, 250))
+        nearby = BoxIndex(boxes, cell_size=64.0).near(start, end)
+        crossed = [box for box in boxes if segment_first_hit(start, end, [box]) is not None]
+        assert all(box in nearby for box in crossed)
+
+
+def test_the_cone_has_no_angular_hole() -> None:
+    """Every direction inside the cone at a distance is seen, without gaps."""
+    from src.simulation.perception.geometry import coffin_half_angle
+
+    half = math.radians(55.0)
+    reach = 360.0
+    for distance in (20.0, 60.0, 120.0, 220.0, 320.0, 359.0):
+        effective = coffin_half_angle(distance, reach, half, 0.5, 0.6)
+        for step in range(-120, 121):
+            angle = math.radians(step * 0.5)
+            if abs(abs(angle) - effective) < 1e-6:
+                continue  # exactly on the boundary: floating point may differ
+            point = (distance * math.cos(angle), distance * math.sin(angle))
+            assert in_cone((0.0, 0.0), (1.0, 0.0), point, reach, effective, 0.0) == (
+                abs(angle) <= effective
+            )
+
+
+def test_the_contact_bubble_edge_is_not_ragged() -> None:
+    """At exactly the radius every direction is inside, not every other one."""
+    for step in range(0, 360, 5):
+        angle = math.radians(step)
+        point = (40.0 * math.cos(angle), 40.0 * math.sin(angle))
+        assert in_cone((0.0, 0.0), (1.0, 0.0), point, 200.0, math.radians(10), 40.0) is True
 
 
 def test_a_wall_between_the_two_points_blocks_the_line() -> None:

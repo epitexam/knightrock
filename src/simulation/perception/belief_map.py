@@ -16,7 +16,12 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-from src.simulation.perception.geometry import BoxIndex, in_cone, line_is_clear
+from src.simulation.perception.geometry import (
+    BoxIndex,
+    coffin_half_angle,
+    in_cone,
+    line_is_clear,
+)
 from src.simulation.settings import Perception as PerceptionSettings
 
 #: Neighbours a probability bleeds into: four, so the map spreads as a diamond
@@ -148,7 +153,17 @@ class BeliefMap:
         seen: list[tuple[int, int]] = []
         for key in sorted(self.cells):
             point = self.center_of(key)
-            if not in_cone(eye, facing, point, range_px, half_angle, 0.0):
+            distance = math.dist(eye, point)
+            # The same narrowing shape the eye really has: a full cone here
+            # wiped cells the guard could never see and lost the trail.
+            effective = coffin_half_angle(
+                distance,
+                range_px,
+                half_angle,
+                PerceptionSettings.CONE_PEAK_RATIO,
+                PerceptionSettings.FAR_CONE_RATIO,
+            )
+            if not in_cone(eye, facing, point, range_px, effective, 0.0):
                 continue
             if line_is_clear(eye, point, index.near(eye, point)):
                 seen.append(key)

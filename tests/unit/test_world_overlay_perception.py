@@ -174,6 +174,21 @@ def test_two_guards_hearing_one_sound_draw_one_ring(world_ui: WorldUI, camera: C
     assert lit_pixels(world_ui.surface) == one
 
 
+def test_the_cone_fan_has_no_angular_gap_larger_than_its_step() -> None:
+    import math
+
+    from src.presentation.ui.world_overlay.perception import CONE_MAX_STEP_RAD, _cone_angles
+
+    eye = (100.0, 100.0)
+    facing = 0.0
+    half = math.radians(60.0)
+    walls = [pygame.FRect(300.0, 50.0, 20.0, 120.0)]
+    angles = _cone_angles(eye, facing, half, 400.0, walls)
+    deltas = sorted((angle - facing + math.pi) % (2.0 * math.pi) - math.pi for angle in angles)
+    gaps = [right - left for left, right in zip(deltas, deltas[1:], strict=False)]
+    assert max(gaps) <= CONE_MAX_STEP_RAD + 1e-6
+
+
 def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Camera) -> None:
     def lit(mark: str) -> int:
         enemy = overlay_entity(

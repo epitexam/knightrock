@@ -36,7 +36,10 @@ def in_cone(
     dx = target[0] - eye[0]
     dy = target[1] - eye[1]
     dist_sq = dx * dx + dy * dy
-    if dist_sq <= close_radius_px * close_radius_px:
+    # The epsilon keeps the contact bubble's edge from flickering: at exactly
+    # the radius, floating point puts some directions just inside and others
+    # just outside, which reads as a ragged hole in the circle.
+    if dist_sq <= close_radius_px * close_radius_px + 1e-6:
         return True
     if dist_sq > range_px * range_px:
         return False
@@ -81,19 +84,58 @@ class BoxIndex:
     def near(
         self, start: tuple[float, float], end: tuple[float, float]
     ) -> list[pygame.Rect | pygame.FRect]:
-        """Every box in a cell the segment crosses, each returned once."""
-        length = math.hypot(end[0] - start[0], end[1] - start[1])
-        steps = int(length / (self.cell_size * 0.5)) + 1
+        """Every box in a cell the segment crosses, each returned once.
+
+        Walks the cells exactly (Amanatides-Woo) instead of sampling points
+        along the segment: a sampled point can step over a corner cell, and a
+        thin wall in it was then invisible to that ray -- a leak through a wall.
+        """
         found: dict[int, pygame.Rect | pygame.FRect] = {}
-        for step in range(steps + 1):
-            t = step / steps
-            key = (
-                math.floor((start[0] + (end[0] - start[0]) * t) / self.cell_size),
-                math.floor((start[1] + (end[1] - start[1]) * t) / self.cell_size),
-            )
-            for box in self._buckets.get(key, ()):
+        for cell in self._cells(start, end):
+            for box in self._buckets.get(cell, ()):
                 found[id(box)] = box
         return list(found.values())
+
+    def _cells(
+        self, start: tuple[float, float], end: tuple[float, float]
+    ) -> tuple[tuple[int, int], ...]:
+        """Every cell the segment touches, in order, corners included.
+
+        On an exact corner crossing the two side cells are emitted as well as
+        the diagonal one: a box that only touches the segment at that corner is
+        still a box the ray grazes.
+        """
+        cell = (math.floor(start[0] / self.cell_size), math.floor(start[1] / self.cell_size))
+        last = (math.floor(end[0] / self.cell_size), math.floor(end[1] / self.cell_size))
+        dx = end[0] - start[0]
+        dy = end[1] - start[1]
+        step_x = (dx > 0.0) - (dx < 0.0)
+        step_y = (dy > 0.0) - (dy < 0.0)
+        max_x, delta_x = self._axis(cell[0], start[0], dx)
+        max_y, delta_y = self._axis(cell[1], start[1], dy)
+        cells = [cell]
+        while cell != last:
+            if abs(max_x - max_y) < 1e-9:
+                cells.append((cell[0] + step_x, cell[1]))
+                cells.append((cell[0], cell[1] + step_y))
+                cell = (cell[0] + step_x, cell[1] + step_y)
+                max_x += delta_x
+                max_y += delta_y
+            elif max_x < max_y:
+                cell = (cell[0] + step_x, cell[1])
+                max_x += delta_x
+            else:
+                cell = (cell[0], cell[1] + step_y)
+                max_y += delta_y
+            cells.append(cell)
+        return tuple(cells)
+
+    def _axis(self, cell: int, origin: float, delta: float) -> tuple[float, float]:
+        """Distance parameter to the next boundary on one axis, and its stride."""
+        if delta == 0.0:
+            return math.inf, math.inf
+        boundary = (cell + (1 if delta > 0.0 else 0)) * self.cell_size
+        return (boundary - origin) / delta, self.cell_size / abs(delta)
 
 
 def coffin_half_angle(
@@ -143,15 +185,18 @@ def eye_point(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
 def sample_points(box: pygame.Rect | pygame.FRect) -> tuple[tuple[float, float], ...]:
     """Points of a body a sight ray may aim at, most telling first.
 
-    Torso leads because it is what most cover leaves exposed. Head and feet
-    follow so that a fighter behind a low wall is still seen by the head, and
-    one behind a high wall by the feet -- and so the *share* of visible points
-    can stand for how exposed it really is.
+    Five, not three: a narrow railing can block the torso, the head and the feet
+    while the chest is visible, and one missed point is a guard that cannot see
+    a player standing in the open. The order is what most often settles it --
+    chest, belly, head, feet -- then the centre as a last resort, and the share
+    of visible points stands for how exposed the body is.
     """
     return (
-        (box.centerx, box.top + box.height * 0.5),
-        (box.centerx, box.top + box.height * 0.25),
+        (box.centerx, box.top + box.height * 0.40),
+        (box.centerx, box.top + box.height * 0.65),
+        (box.centerx, box.top + box.height * 0.20),
         (box.centerx, box.top + box.height * 0.85),
+        (box.centerx, box.top + box.height * 0.50),
     )
 
 

@@ -258,7 +258,11 @@ def build_respawn_level() -> Level:
 # lethal, which changes a fight on the carried platform. RESPAWN, the one
 # scenario with no enemy, is bit-identical to the digest above; PHYSICS did not
 # move this time.
-PHYSICS_DIGEST = "886fcbc2638e2712f9843574b1fc38adc02e8695b700e123b575dd57d01e6c3e"
+# Re-captured 2026-12-11 for the perception audit fixes: five body sample
+# points instead of three, a per-enemy ray budget, team alerts that respect
+# walls and a finer sound-path grid. RESPAWN (no enemy) is unchanged and RIDE
+# did not move; PHYSICS, which holds a fighting goblin, did.
+PHYSICS_DIGEST = "80895447f5f4485fd769b4a9818d3b489e0830e939f8b23838a6df6ef2281be2"
 RIDE_DIGEST = "60ebe9204de7f6e0e34e88b60c71586d3a25df7905da3df37d1649ce00aa2c1f"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 

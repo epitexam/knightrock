@@ -1196,7 +1196,7 @@ class Perception:
     MAX_RAYCASTS_PER_TICK = 64
     #: Cell edge of the coarse grid a sound floods to find its way round walls.
     #: Small enough to follow a doorway, large enough that one flood is cheap.
-    PATH_CELL_SIZE_PX = 32.0
+    PATH_CELL_SIZE_PX = 16.0
     # The shared belief map: a coarse grid of where the player probably is. The
     # cell is large so the map stays a handful of hundreds of entries, and the
     # spread/decay rates are per second so they follow the fixed tick.

@@ -162,17 +162,18 @@ class PerceptionSystem:
             return
         noises = self._noise_queue.drain()
         self.interest_board.age(delta_time)
-        budget = self.config.max_raycasts_per_tick
         watchers = list(perceivers)
         for perceiver in watchers:
+            # A budget per enemy, not shared: with one pool the last guards of a
+            # crowd silently lost their occlusion test and saw through walls.
+            budget = self.config.max_raycasts_per_tick
             sight, used = self._sight(
                 perceiver, target, spatial_hash, obstacles, budget, concealment
             )
             budget -= used
             if sight.visible:
                 self._update_belief(perceiver, sight, spatial_hash, obstacles, target)
-            noise, used = self._heard(perceiver, noises, spatial_hash, obstacles, budget, on_screen)
-            budget -= used
+            noise, _ = self._heard(perceiver, noises, spatial_hash, obstacles, budget, on_screen)
             perceiver.perception = self._with_readout(
                 perceiver,
                 sight,
@@ -187,19 +188,24 @@ class PerceptionSystem:
             )
         if PerceptionSettings.BELIEF_ENABLED:
             self.belief_map.advance(delta_time)
-        self._share_alerts(watchers)
+        self._share_alerts(watchers, spatial_hash, obstacles)
         self.alert_board.advance(
             delta_time,
             any(watcher.perception.phase is Phase.ALERT for watcher in watchers),
         )
 
-    def _share_alerts(self, watchers: list[Perceiver]) -> None:
+    def _share_alerts(
+        self,
+        watchers: list[Perceiver],
+        spatial_hash: SpatialHash | None,
+        obstacles: Iterable[object],
+    ) -> None:
         """An alerted guard raises its neighbours' suspicion, never their sight.
 
         One pass reads who is alerted, a second writes, so the result does not
         depend on the order the roster happens to be in. The ally gets a capped
         awareness and a team stimulus at the remembered position: it turns and
-        looks, but it has not seen the player.
+        looks, but it has not seen the player. A wall stops the shout.
         """
         alerted = [
             watcher
@@ -208,7 +214,6 @@ class PerceptionSystem:
         ]
         if not alerted:
             return
-        radius = PerceptionSettings.TEAM_ALERT_RADIUS_PX
         for watcher in watchers:
             if watcher.perception.phase is Phase.ALERT:
                 continue
@@ -217,11 +222,7 @@ class PerceptionSystem:
                     other
                     for other in alerted
                     if other is not watcher
-                    and math.hypot(
-                        other.hitbox.centerx - watcher.hitbox.centerx,
-                        other.hitbox.centery - watcher.hitbox.centery,
-                    )
-                    <= radius
+                    and self._can_alert(other, watcher, spatial_hash, obstacles)
                 ),
                 None,
             )
@@ -240,6 +241,33 @@ class PerceptionSystem:
                     PerceptionSettings.TEAM_ALERT_FLOOR,
                 ),
             )
+
+    def _can_alert(
+        self,
+        source: Perceiver,
+        target: Perceiver,
+        spatial_hash: SpatialHash | None,
+        obstacles: Iterable[object],
+    ) -> bool:
+        """Whether the alert can travel: near enough, and not through a wall."""
+        start = center(source.hitbox)
+        end = center(target.hitbox)
+        if math.dist(start, end) > PerceptionSettings.TEAM_ALERT_RADIUS_PX:
+            return False
+        if spatial_hash is None and not obstacles:
+            return True
+        boxes = self._collect(
+            pygame.FRect(
+                min(start[0], end[0]),
+                min(start[1], end[1]),
+                abs(end[0] - start[0]),
+                abs(end[1] - start[1]),
+            ),
+            spatial_hash,
+            obstacles,
+            (source, target),
+        )
+        return line_is_clear(start, end, boxes)
 
     def _update_belief(
         self,
@@ -310,8 +338,21 @@ class PerceptionSystem:
         found: list[Stimulus] = []
         for item in board.interests:
             point = (item.x, item.y)
+            distance = math.dist(eye, point)
+            effective = coffin_half_angle(
+                distance,
+                perceiver.vision_range,
+                half,
+                PerceptionSettings.CONE_PEAK_RATIO,
+                PerceptionSettings.FAR_CONE_RATIO,
+            )
             if not in_cone(
-                eye, facing, point, perceiver.vision_range, half, perceiver.vision_close_radius
+                eye,
+                facing,
+                point,
+                perceiver.vision_range,
+                effective,
+                perceiver.vision_close_radius,
             ):
                 continue
             if not line_is_clear(eye, point, index.near(eye, point)):

@@ -24,7 +24,7 @@ from src.presentation.ui.world_overlay.metrics import (
 )
 from src.shared.colors import Color, Colors
 from src.simulation.perception.awareness import Phase
-from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
+from src.simulation.perception.geometry import BoxIndex, coffin_half_angle, ray_hit_distance
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Awareness as AwarenessSettings
 from src.simulation.settings import Perception as PerceptionSettings
@@ -72,6 +72,12 @@ def _angle_delta(angle: float, facing: float) -> float:
     return (angle - facing + math.pi) % (2.0 * math.pi) - math.pi
 
 
+#: Largest angular gap between two drawn rays. Corner rays alone are exact but
+#: sparse -- in an open room the fan is just its two edges, which reads as a
+#: hollow cone. Filling to this step keeps the exact corners *and* a solid fan.
+CONE_MAX_STEP_RAD = math.radians(4.0)
+
+
 def _cone_angles(
     eye: tuple[float, float],
     facing: float,
@@ -79,12 +85,12 @@ def _cone_angles(
     range_px: float,
     walls: list[pygame.Rect | pygame.FRect],
 ) -> list[float]:
-    """Ray angles that outline the visible polygon: the cone edges and every wall corner.
+    """Ray angles: the cone edges, every wall corner, and enough fill between.
 
     Casting at the corner angles (and a hair either side) is the standard trick
     that makes the fan exact instead of approximate: between two consecutive
-    such angles the nearest wall cannot change, so no detail is missed. Capped
-    so a huge level cannot turn one debug frame into thousands of rays.
+    such angles the nearest wall cannot change. The fill step is a purely
+    visual addition on top, so no interior is left empty.
     """
     epsilon = 1e-4
     angles = [facing - half, facing + half]
@@ -105,8 +111,22 @@ def _cone_angles(
             if abs(_angle_delta(angle, facing)) <= half:
                 angles.append(angle - epsilon)
                 angles.append(angle + epsilon)
-    angles.sort(key=lambda angle: _angle_delta(angle, facing))
-    return angles[:CONE_RAY_COUNT]
+    # Work in angles relative to the facing: no wrap inside one cone.
+    deltas = sorted(_angle_delta(angle, facing) for angle in angles)
+    filled: list[float] = []
+    for delta in deltas:
+        if filled:
+            gap = delta - filled[-1]
+            if gap > CONE_MAX_STEP_RAD:
+                count = int(gap / CONE_MAX_STEP_RAD)
+                start = filled[-1]
+                filled.extend(start + gap * index / (count + 1) for index in range(1, count + 1))
+        filled.append(delta)
+    if len(filled) > CONE_RAY_COUNT:
+        stride = len(filled) / CONE_RAY_COUNT
+        filled = [filled[int(index * stride)] for index in range(CONE_RAY_COUNT)]
+        filled[-1] = deltas[-1]
+    return [facing + delta for delta in filled]
 
 
 class PerceptionLayer:
@@ -185,7 +205,9 @@ class PerceptionLayer:
         half = min(math.pi, math.radians(fov) / 2.0)
         color = _PHASE_COLORS.get(perception.phase, Colors.debug_cone)
         origin = self._screen_point(eye, camera)
-        for tip in self._fan(sprite, eye, facing, half, vision_range, walls, wall_index):
+        # A target already seen stays in reach longer, exactly as in the rule.
+        reach = vision_range * (PerceptionSettings.LOSE_RANGE_MULT if perception.visible else 1.0)
+        for tip in self._fan(sprite, eye, facing, half, reach, walls, wall_index, camera):
             pygame.draw.line(
                 self.renderer.surface,
                 color,
@@ -203,16 +225,25 @@ class PerceptionLayer:
         vision_range: float,
         walls: list[pygame.Rect | pygame.FRect],
         wall_index: BoxIndex,
+        camera: Camera,
     ) -> list[tuple[float, float]]:
         """Ray tips for this cone, recomputed only when the cone really moved."""
         quantum = self._CACHE_QUANTUM
+        viewport = camera.viewport
+        occluded = bool(getattr(sprite, "vision_occluded", True))
         key: tuple[object, ...] = (
             round(eye[0] / quantum),
             round(eye[1] / quantum),
-            facing,
+            round(facing, 4),
             round(vision_range),
             round(half * 180.0 / math.pi),
-            bool(getattr(sprite, "vision_occluded", True)),
+            occluded,
+            (
+                round(viewport.left),
+                round(viewport.top),
+                round(viewport.width),
+                round(viewport.height),
+            ),
         )
         cached = self._fan_cache.get(id(sprite))
         if cached is not None and cached[0] == key:
@@ -220,20 +251,76 @@ class PerceptionLayer:
         tips: list[tuple[float, float]] = []
         for angle in _cone_angles(eye, facing, half, vision_range, walls):
             direction = (math.cos(angle), math.sin(angle))
-            distance = vision_range
-            if getattr(sprite, "vision_occluded", True):
-                tip_full = (
-                    eye[0] + direction[0] * vision_range,
-                    eye[1] + direction[1] * vision_range,
-                )
+            # The visible shape is the coffin, bounded by the view: the walls
+            # it could hit off screen are not known here, so it does not
+            # pretend to see through them.
+            distance = min(
+                vision_range,
+                self._coffin_limit(abs(_angle_delta(angle, facing)), vision_range, half),
+                self._view_limit(eye, direction, viewport),
+            )
+            if distance <= 0.0:
+                continue
+            if occluded:
+                tip_full = (eye[0] + direction[0] * distance, eye[1] + direction[1] * distance)
                 distance = ray_hit_distance(
-                    eye, direction, vision_range, wall_index.near(eye, tip_full)
+                    eye, direction, distance, wall_index.near(eye, tip_full)
                 )
             tips.append((eye[0] + direction[0] * distance, eye[1] + direction[1] * distance))
         if len(self._fan_cache) >= self._CACHE_LIMIT and id(sprite) not in self._fan_cache:
             self._fan_cache.pop(next(iter(self._fan_cache)))
         self._fan_cache[id(sprite)] = (key, tips)
         return tips
+
+    @staticmethod
+    def _coffin_limit(delta: float, reach: float, half: float) -> float:
+        """How far this ray stays inside the coffin shape.
+
+        The shape narrows with distance, so a ray near the edge only stays in
+        it for a while. Solved by walking back from the limit: the effective
+        half-angle is decreasing, so the first distance that contains the ray
+        is the boundary.
+        """
+        if half <= 0.0:
+            return 0.0
+        distance = reach
+        while distance > 0.0:
+            effective = coffin_half_angle(
+                distance,
+                reach,
+                half,
+                PerceptionSettings.CONE_PEAK_RATIO,
+                PerceptionSettings.FAR_CONE_RATIO,
+            )
+            if delta <= effective:
+                return distance
+            distance -= 16.0
+        return 0.0
+
+    @staticmethod
+    def _view_limit(
+        origin: tuple[float, float], direction: tuple[float, float], viewport: pygame.FRect
+    ) -> float:
+        """Distance along the ray until it leaves the viewport.
+
+        Only walls inside the view are handed to the fan, so a ray going past
+        the edge would have nothing to hit and would draw a false clear line.
+        """
+        limit = math.inf
+        for position, component, low, high in (
+            (origin[0], direction[0], viewport.left, viewport.right),
+            (origin[1], direction[1], viewport.top, viewport.bottom),
+        ):
+            if abs(component) < 1e-9:
+                if position < low or position > high:
+                    return 0.0
+                continue
+            first = (low - position) / component
+            second = (high - position) / component
+            if first > second:
+                first, second = second, first
+            limit = min(limit, second)
+        return max(0.0, limit)
 
     def draw_marks(
         self,

@@ -49,7 +49,9 @@ def path_length(
     """
     if cell_size <= 0.0:
         return None
-    margin = cell_size * 2.0
+    # Four cells of margin, so a wall on the direct line always has room to be
+    # walked around inside the window even with a fine grid.
+    margin = cell_size * 4.0
     x0 = math.floor((min(start[0], end[0]) - margin) / cell_size)
     x1 = math.floor((max(start[0], end[0]) + margin) / cell_size)
     y0 = math.floor((min(start[1], end[1]) - margin) / cell_size)
