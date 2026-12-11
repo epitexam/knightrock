@@ -64,6 +64,33 @@ def test_walking_a_stride_announces_a_footstep() -> None:
     assert 0.0 < sink.noises[0].loudness <= 1.0
 
 
+def test_a_faster_step_is_louder() -> None:
+    slow_sink = RecordingSink()
+    slow = _enemy(slow_sink)
+    slow.velocity = pygame.math.Vector2(50.0, 0.0)
+    slow.hitbox.centerx += 80.0
+    slow._announce_steps()  # noqa: SLF001
+
+    fast_sink = RecordingSink()
+    fast = _enemy(fast_sink)
+    fast.velocity = pygame.math.Vector2(500.0, 0.0)
+    fast.hitbox.centerx += 80.0
+    fast._announce_steps()  # noqa: SLF001
+
+    assert fast_sink.noises[0].loudness > slow_sink.noises[0].loudness
+
+
+def test_announce_is_silent_without_a_listener_and_speaks_with_one() -> None:
+    enemy = _enemy(RecordingSink())
+    enemy.combat.noise_sink = None
+    enemy.announce(1.0, "dash")  # must not raise
+    sink = RecordingSink()
+    enemy.combat.noise_sink = sink
+    enemy.announce(0.8, "dash", priority=1)
+    assert sink.noises[0].kind == "dash"
+    assert sink.noises[0].priority == 1
+
+
 def test_standing_still_and_being_airborne_are_silent() -> None:
     sink = RecordingSink()
     enemy = _enemy(sink)

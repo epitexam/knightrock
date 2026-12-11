@@ -624,7 +624,12 @@ class Player(Entity):
 
     def handle_jump(self) -> None:
         """Process jump input with coyote time, wall jumps, and midair jumps."""
+        before = self.velocity.y
         resolve_jump(self)
+        # A jump is a noise; walking is not. The impulse is the only thing that
+        # makes vy change here, so comparing before/after catches it exactly.
+        if self.velocity.y < min(before, 0.0):
+            self.announce(0.7, "jump", priority=1)
 
     def _on_reset(self) -> None:
         self.jump.reset()

@@ -497,6 +497,9 @@ class PlayerDashState(PlayerBaseState):
         self.entity.dash.duration_timer = self.entity.dash.duration
         # Signal dash start for screen shake/trauma
         self.entity.dash_started_this_frame = True
+        # A dash is a burst of movement and a burst of noise: guards should
+        # get a reason to look even when the player crosses behind them.
+        self.entity.announce(0.8, "dash", priority=1)
 
     def exit(self, next_state: str | None = None) -> None:
         """Exit the state and restore the original hitbox width."""

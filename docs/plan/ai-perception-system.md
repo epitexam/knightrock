@@ -19,6 +19,9 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Bruits d'action (2026-12-11)** : pas d'intensité proportionnelle à la
+> vitesse, bruit de dash et de saut, émis par un unique `Entity.announce()`.
+>
 > **Marques d'intention (2026-12-10)** : `?`/`??`/`!`/`!!` toujours affichés
 > au-dessus de la barre de vie ennemie (police pixelisée, cache de texte),
 > lisibles par le joueur et non seulement en debug.

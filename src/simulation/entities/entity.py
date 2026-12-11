@@ -1038,14 +1038,24 @@ class Entity:
         if self.step_accum < stride:
             return
         self.step_accum %= stride
+        # Faster feet are louder feet: a walk is a hint, a sprint is an alarm.
+        speed = (self.velocity.x**2 + self.velocity.y**2) ** 0.5
+        scaled = PerceptionSettings.FOOTSTEP_LOUDNESS * max(
+            0.25, speed / max(1.0, Physics.PLAYER_SPEED)
+        )
+        self.announce(min(1.0, scaled), "footstep")
+
+    def announce(self, loudness: float, kind: str, priority: int = 0) -> None:
+        """Emit a gameplay noise at this fighter's centre, if anything listens.
+
+        One place for every producer -- footsteps, landings, dashes, jumps and
+        attacks -- so a fighter built without a combat component or a noise
+        sink stays silent instead of raising, and the position is always the
+        body's, never a stale copy.
+        """
         if isinstance(self.combat, CombatComponent) and self.combat.noise_sink is not None:
             self.combat.noise_sink.emit(
-                Noise(
-                    self.hitbox.centerx,
-                    self.hitbox.centery,
-                    PerceptionSettings.FOOTSTEP_LOUDNESS,
-                    "footstep",
-                )
+                Noise(self.hitbox.centerx, self.hitbox.centery, loudness, kind, priority=priority)
             )
 
     def _on_floor_contact(self) -> None:
@@ -1385,18 +1395,8 @@ class Entity:
         self.render_hints.landed_impact = fall_speed if landed else 0.0
         if landed:
             self._bounce_off_the_ground(fall_speed)
-            if isinstance(self.combat, CombatComponent) and self.combat.noise_sink is not None:
-                loudness = min(1.0, fall_speed / Physics.MAX_FALL_SPEED) if fall_speed > 0 else 0.0
-                if loudness > 0.0:
-                    self.combat.noise_sink.emit(
-                        Noise(
-                            self.hitbox.centerx,
-                            self.hitbox.centery,
-                            loudness,
-                            "landing",
-                            priority=1,
-                        )
-                    )
+            if fall_speed > 0.0:
+                self.announce(min(1.0, fall_speed / Physics.MAX_FALL_SPEED), "landing", priority=1)
         self._tick_juggle(delta_time, was_grounded)
         self._tick_stun(delta_time)
         self.combat.sync_attack_box()

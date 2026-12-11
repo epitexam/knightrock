@@ -355,6 +355,7 @@ def test_dash_uses_exposed_recharge_and_gravity_configuration() -> None:
         normal_gravity=2000.0,
         on_surface={"floor": False, "left": False, "right": False},
         open_dodge_window=lambda: None,
+        announce=lambda *args, **kwargs: None,
     )
     entity.dash.charges = 2
     state = PlayerDashState(entity)
