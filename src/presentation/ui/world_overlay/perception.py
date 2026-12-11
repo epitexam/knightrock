@@ -363,6 +363,54 @@ class PerceptionLayer:
         self._scaled_cache[key] = cached
         return cached
 
+    #: A sound ring lives this long, grows to this radius and thins as it goes.
+    _RING_LIFE_S = 0.5
+    _RING_MIN_RADIUS = 6.0
+    _RING_MAX_RADIUS = 40.0
+    _RING_WIDTH = 2
+    #: Stimuli that are not sounds: they get their own read elsewhere.
+    _NOT_SOUND = ("team", "corpse")
+
+    def draw_sound_rings(
+        self,
+        sprites: Iterable[pygame.sprite.Sprite],
+        camera: Camera,
+    ) -> None:
+        """Draw one expanding ring per fresh sound, at where it was heard.
+
+        Deduplicated by position: two guards hearing the same step is one ring,
+        not two. The ring is the player's proof that a noise was real and where
+        it carried -- Mark of the Ninja's second rule.
+        """
+        surface = self.renderer.surface
+        drawn: set[tuple[int, int]] = set()
+        for sprite in sprites:
+            perception: PerceptionState | None = getattr(sprite, "perception", None)
+            if perception is None:
+                continue
+            for stimulus in perception.stimuli:
+                if stimulus.kind in self._NOT_SOUND:
+                    continue
+                key = (round(stimulus.x), round(stimulus.y))
+                if key in drawn:
+                    continue
+                drawn.add(key)
+                share = min(1.0, stimulus.age / self._RING_LIFE_S)
+                if share >= 1.0:
+                    continue
+                radius = (
+                    self._RING_MIN_RADIUS + (self._RING_MAX_RADIUS - self._RING_MIN_RADIUS) * share
+                )
+                color = Colors.debug_awareness if stimulus.priority >= 2 else Colors.debug_lkp
+                width = max(1, int(self._RING_WIDTH * (1.0 - share)))
+                pygame.draw.circle(
+                    surface,
+                    color,
+                    self._screen_point((stimulus.x, stimulus.y), camera),
+                    radius,
+                    width,
+                )
+
     def _last_known(
         self,
         perception: PerceptionState,

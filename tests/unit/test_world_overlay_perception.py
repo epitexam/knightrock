@@ -141,6 +141,40 @@ def test_the_mark_bounces_up_and_down_on_its_way_up() -> None:
     assert _mark_rise(0.1) > _mark_rise(0.3)
 
 
+def test_a_fresh_sound_draws_a_ring_and_an_old_one_does_not(
+    world_ui: WorldUI, camera: Camera
+) -> None:
+    from src.simulation.perception.model import Stimulus
+
+    fresh = overlay_entity(
+        perception=PerceptionState(stimuli=(Stimulus("footstep", 120.0, 120.0, age=0.1),))
+    )
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_sound_rings([fresh], camera)
+    assert lit_pixels(world_ui.surface) > 0
+
+    stale = overlay_entity(
+        perception=PerceptionState(stimuli=(Stimulus("footstep", 120.0, 120.0, age=2.0),))
+    )
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_sound_rings([stale], camera)
+    assert lit_pixels(world_ui.surface) == 0
+
+
+def test_two_guards_hearing_one_sound_draw_one_ring(world_ui: WorldUI, camera: Camera) -> None:
+    from src.simulation.perception.model import Stimulus
+
+    stimulus = Stimulus("attack", 120.0, 120.0, priority=2, age=0.1)
+    first = overlay_entity(perception=PerceptionState(stimuli=(stimulus,)))
+    second = overlay_entity(perception=PerceptionState(stimuli=(stimulus,)))
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_sound_rings([first], camera)
+    one = lit_pixels(world_ui.surface)
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_sound_rings([first, second], camera)
+    assert lit_pixels(world_ui.surface) == one
+
+
 def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Camera) -> None:
     def lit(mark: str) -> int:
         enemy = overlay_entity(

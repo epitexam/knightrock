@@ -231,4 +231,5 @@ class WorldUI:
         # Marks first: they sit above the bars, so the bar pass never paints
         # over them, and the bar drawing itself stays the delegated call.
         self._perception.draw_marks(fighters, camera, screen_rects)
+        self._perception.draw_sound_rings(fighters, camera)
         return _draw_health_bars(self.surface, fighters, camera, screen_rects)
