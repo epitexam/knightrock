@@ -394,6 +394,8 @@ class WorldBuilder:
         self.asset_port: AssetPort = asset_port if asset_port is not None else shared_library()
         self.tuning = tuning
         self.spatial_hash: SpatialHash | None = None
+        #: Enemy objects marked ``reserve``: held off-stage until an alert.
+        self.reserve_objects: list[tuple[str, tuple[float, float]]] = []
 
     def bind_spatial_hash(self, spatial_hash: SpatialHash) -> None:
         """Adopt the level's collision grid for the entities about to be built."""
@@ -472,6 +474,11 @@ class WorldBuilder:
         """
         if obj.name == "player" or obj.name in ZONE_OBJECT_NAMES:
             # Zones are read as geometry by the level, not instantiated here.
+            return
+        if props.flag(obj.properties, "reserve", False, where=f"{obj.name} object"):
+            # A reserve waits off-stage until the alert calls it in; the level
+            # owns the list, the spawner brings them in.
+            self.reserve_objects.append((obj.name, (obj.x, obj.y)))
             return
         config = self.gameplay_data.enemies.get(obj.name)
         if config is not None:

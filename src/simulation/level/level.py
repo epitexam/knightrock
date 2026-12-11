@@ -26,7 +26,7 @@ from src.simulation.ai.director import CombatDirector
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.data.provider import GameplayData
 from src.simulation.entities.enemies.enemy import Enemy
-from src.simulation.entities.entity import EntitySnapshot
+from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player import Player
 from src.simulation.entities.projectile import Projectile
@@ -324,6 +324,7 @@ class Level:
             enemy_configs=self.world_builder.gameplay_data.enemies,
             id_factory=self.id_factory,
             noise_sink=self.perception_system.noise_queue,
+            reserve_enemies=tuple(self.world_builder.reserve_objects),
         )
 
         self.gameplay_loop = GameplayLoop(
@@ -348,6 +349,7 @@ class Level:
             hide_zones=self.hide_zones,
             boss_zones=self.boss_zones,
             combat_director=self.combat_director,
+            on_radio=self._release_reserve,
         )
 
         if self.events is not None:
@@ -380,13 +382,23 @@ class Level:
         the snapshot providers registered next to this call.
         """
         for fighter in self.groups.fighters:
-            if isinstance(fighter.combat, CombatComponent):
-                fighter.combat.noise_sink = self.perception_system.noise_queue
-            if isinstance(fighter, Enemy):
-                fighter.belief_map = self.perception_system.belief_map
-                fighter.alert_board = self.perception_system.alert_board
-                fighter.attack_director = self.combat_director
-                fighter.platform_graph = self.platform_graph
+            self._wire_fighter(fighter)
+
+    def _wire_fighter(self, fighter: Entity) -> None:
+        """Give one fighter the level's shared perception and AI collaborators."""
+        if isinstance(fighter.combat, CombatComponent):
+            fighter.combat.noise_sink = self.perception_system.noise_queue
+        if isinstance(fighter, Enemy):
+            fighter.belief_map = self.perception_system.belief_map
+            fighter.alert_board = self.perception_system.alert_board
+            fighter.attack_director = self.combat_director
+            fighter.platform_graph = self.platform_graph
+
+    def _release_reserve(self) -> None:
+        """Bring in one reserve guard, wired like a placed one."""
+        enemy = self.spawn_system.release_reserve(self.player)
+        if enemy is not None:
+            self._wire_fighter(enemy)
 
     def reconvert_tiles(self) -> None:
         """Convert the frozen planes to the display format, if there is one."""

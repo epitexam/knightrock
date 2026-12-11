@@ -110,6 +110,7 @@ class SpawnSystem:
         enemy_configs: Mapping[str, EnemyConfig] | None = None,
         id_factory: IdFactory | None = None,
         noise_sink: NoiseSink | None = None,
+        reserve_enemies: Sequence[tuple[str, tuple[float, float]]] = (),
     ) -> None:
         self.groups = groups
         #: The configurations the level's own enemies were built from, so a
@@ -120,6 +121,10 @@ class SpawnSystem:
         self.projectile_system = projectile_system
         self.id_factory = id_factory if id_factory is not None else IdFactory()
         self.noise_sink = noise_sink
+        #: Authored guards held off-stage until an alert calls them in. Not a
+        #: snapshot provider: like the debug spawner, a rewind does not undo a
+        #: spawn (the spawned entity itself is snapshotted).
+        self.reserve_enemies: list[tuple[str, tuple[float, float]]] = list(reserve_enemies)
         self.spawn_cooldowns = dict.fromkeys(DEBUG_SPAWNS.values(), 0.0)
         self.debug_cooldowns: dict[str, float] = {}
         #: Last refused bench key, kept for the overlay instead of killing the
@@ -289,6 +294,28 @@ class SpawnSystem:
             velocity=(DEBUG_SHOT_SPEED * direction, -50.0),
             faction=player.faction,
         )
+
+    def release_reserve(self, player: Player) -> Enemy | None:
+        """Bring one reserve guard in at the place the level authored."""
+        if not self.reserve_enemies:
+            return None
+        name, (x, y) = self.reserve_enemies.pop(0)
+        try:
+            enemy = create_enemy(
+                name,
+                config=self.enemy_configs.get(name),
+                pos=(x, y),
+                groups=(self.groups.all_sprites,),
+                collision_sprites=self.groups.collision_sprites,
+                player_reference=player,
+                spatial_hash=self.spatial_hash,
+                id_factory=self.id_factory,
+            )
+        except KeyError:
+            return None
+        self.groups.add_fighter(enemy)
+        self._wire_noise(enemy)
+        return enemy
 
     def spawn_juggle_dummy(self, player: Player) -> Any | None:
         """Pop an airborne dummy ahead of the player to juggle."""

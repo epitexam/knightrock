@@ -21,6 +21,56 @@ def _headless_display() -> None:
     pygame.display.set_mode((320, 240))
 
 
+def test_a_reserve_guard_waits_off_stage_then_answers_the_radio() -> None:
+    from src.platform.input.input_manager import InputManager
+    from src.simulation.entities.enemies.enemy import Enemy
+    from src.simulation.level.level import Level
+    from src.simulation.level.level_data import (
+        LevelConfig,
+        LevelData,
+        ObjectData,
+        ObjectLayerData,
+    )
+
+    def obj(name: str, x: float, reserve: bool = False) -> ObjectData:
+        return ObjectData(
+            name=name,
+            x=x,
+            y=100.0,
+            width=0.0,
+            height=0.0,
+            gid=None,
+            image=None,
+            points=None,
+            properties={"reserve": reserve} if reserve else {},
+        )
+
+    data = LevelData(
+        width=20,
+        height=10,
+        tile_size=64,
+        object_layers={
+            "Objects": ObjectLayerData(name="Objects", objects=[obj("player", 100.0)]),
+            "Enemies": ObjectLayerData(
+                name="Enemies",
+                objects=[obj("tooth", 300.0), obj("warden", 400.0, reserve=True)],
+            ),
+        },
+        config=LevelConfig(),
+    )
+    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+
+    placed = [f for f in level.groups.fighters if isinstance(f, Enemy)]
+    assert [enemy.enemy_type for enemy in placed] == ["tooth"]
+    assert level.spawn_system.reserve_enemies == [("warden", (400.0, 100.0))]
+
+    level._release_reserve()  # noqa: SLF001 - the radio seam under test
+
+    types = [f.enemy_type for f in level.groups.fighters if isinstance(f, Enemy)]
+    assert "warden" in types
+    assert level.spawn_system.reserve_enemies == []
+
+
 @pytest.mark.skipif(not LEVEL.is_file(), reason="the boss test level is a local Tiled asset")
 def test_the_boss_test_level_builds_with_its_zones_and_boss() -> None:
     from src.platform.input.input_manager import InputManager

@@ -201,6 +201,23 @@ def test_the_alert_ladder_descends_one_rung_at_a_time() -> None:
     assert board.phase is AlertPhase.ALERT
 
 
+def test_one_radio_call_per_escalation() -> None:
+    from src.simulation.perception.alerts import AlertBoard
+
+    board = AlertBoard()
+    board.advance(0.1, any_alerted=True)
+    assert board.radio_calls == 1
+    assert board.take_radio() is True
+    assert board.take_radio() is False
+
+    board.advance(0.1, any_alerted=True)  # still alert: no new call
+    assert board.radio_calls == 0
+
+    board.advance(100.0, any_alerted=False)  # down the ladder
+    board.advance(0.1, any_alerted=True)  # a new escalation
+    assert board.radio_calls == 1
+
+
 def test_the_belief_seeds_spreads_and_picks_its_likeliest_cell() -> None:
     belief = BeliefMap(cell_size=32.0)
     belief.seed(16.0, 16.0)

@@ -19,6 +19,11 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Radio et renforts (2026-12-11)** : chaque escalade en ALERT met un appel
+> radio en file (`AlertBoard.radio_calls`, snapshoté) ; la boucle le consomme et
+> le niveau libère un garde « réserve » déclaré dans la couche d'objets
+> (`reserve=true`), câblé comme un garde placé.
+>
 > **Arène de boss (2026-12-11)** : la caméra est bornée à la `boss_zone` (clamp
 > de la cible suivie, `CameraPort` expose la taille de vue), et l'entrée joue
 > une fois une pause invulnérable + flash (`boss_introduced` snapshoté).

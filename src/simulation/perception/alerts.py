@@ -33,6 +33,9 @@ class AlertBoard:
         self.level = 0.0
         self.phase = AlertPhase.INFILTRATION
         self.timer = 0.0
+        #: Unserved radio calls: one is queued each time the zone goes from not
+        #: alerted to alerted. The level's reserves answer them.
+        self.radio_calls = 0
 
     def advance(self, delta_time: float, any_alerted: bool) -> None:
         """One tick: an alert holds and refreshes, otherwise the ladder descends.
@@ -43,6 +46,8 @@ class AlertBoard:
         if delta_time <= 0.0:
             return
         if any_alerted:
+            if self.phase is not AlertPhase.ALERT:
+                self.radio_calls += 1  # a guard calls it in, once per escalation
             self.phase = AlertPhase.ALERT
             self.timer = PerceptionSettings.ALERT_HOLD_S
             self.level = min(1.0, self.level + PerceptionSettings.ALERT_RISE_PER_S * delta_time)
@@ -67,24 +72,34 @@ class AlertBoard:
             self.phase = AlertPhase.INFILTRATION
             self.timer = 0.0
 
+    def take_radio(self) -> bool:
+        """Consume one pending radio call, if any."""
+        if self.radio_calls <= 0:
+            return False
+        self.radio_calls -= 1
+        return True
+
     def save_state(self) -> object:
-        """Phase, timer and level, as plain values for the dedup token."""
-        return (self.phase.value, self.timer, self.level)
+        """Phase, timer, level and pending calls, as plain values."""
+        return (self.phase.value, self.timer, self.level, self.radio_calls)
 
     def load_state(self, state: object) -> None:
-        """Restore from :meth:`save_state`, or a bare level from an older save."""
+        """Restore from :meth:`save_state`, an older 3-tuple, or a bare level."""
         self.phase = AlertPhase.INFILTRATION
         self.timer = 0.0
         self.level = 0.0
+        self.radio_calls = 0
         if isinstance(state, (int, float)):
             self.level = float(state)
             return
-        if not isinstance(state, tuple) or len(state) != 3:
+        if not isinstance(state, tuple) or len(state) not in (3, 4):
             return
-        phase, timer, level = state
+        phase, timer, level = state[:3]
         try:
             self.phase = AlertPhase(str(phase))
         except ValueError:
             self.phase = AlertPhase.INFILTRATION
         self.timer = float(timer)
         self.level = float(level)
+        if len(state) == 4:
+            self.radio_calls = int(state[3])
