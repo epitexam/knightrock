@@ -77,6 +77,8 @@ The full list is recalled on screen by the `DEBUG KEYS` panel.
 - **Outlines** — cyan for OTG guard, purple for juggle gravity.
 - **Labels** — short cards, with a second line only during an attack or when a
   flag is set. Projectiles show speed, lifetime and pierce; tiles are skipped.
+  An enemy card also has an `AI` row: its current thought, perception phase and
+  certainty, and the engagement point it is heading for.
 - **Multi-box indices** — in-situ vector points, first filled, the rest hollow.
 - **Enemy intent marks** (always on, not debug) — on a phase *change*, a comic
   mark snaps out over the enemy's head with an overshoot, holds for a third of

@@ -314,6 +314,10 @@ class CardLayer:
         if attack_line is not None:
             lines.append(attack_line)
 
+        ai_line = self.ai_line(sprite)
+        if ai_line is not None:
+            lines.append(ai_line)
+
         flags = self.status_flag_tokens(sprite)
         if flags:
             lines.append(join_flag_tokens(flags))
@@ -471,6 +475,30 @@ class CardLayer:
                 )
                 return background_rect
         return None
+
+    @staticmethod
+    def ai_line(sprite: pygame.sprite.Sprite) -> list[tuple[str, Color]] | None:
+        """The decision read-out: what it chose, how sure, where it stands.
+
+        This is the inspector: one line that answers "why did it do that"
+        without a second debug panel. Non-perceivers get nothing.
+        """
+        perception = getattr(sprite, "perception", None)
+        if perception is None:
+            return None
+        thought = getattr(sprite, "thought", "") or "-"
+        phase = getattr(perception, "phase", None)
+        phase_name = getattr(phase, "value", "?")
+        awareness = float(getattr(perception, "awareness", 0.0))
+        tactical = getattr(sprite, "tactical_x", None)
+        line: list[tuple[str, Color]] = [
+            ("AI ", LABEL_TAG),
+            (f"{thought} ", Colors.debug_lkp),
+            (f"{phase_name} {awareness:.2f}", Colors.debug_awareness),
+        ]
+        if tactical is not None and tactical != float("inf"):
+            line.append((f" @{tactical:.0f}", Colors.light_grey))
+        return line
 
     @staticmethod
     def projectile_line(sprite: pygame.sprite.Sprite) -> str:

@@ -108,6 +108,32 @@ def test_an_idle_sprite_gets_no_attack_row(world_ui) -> None:
     assert not any("p0" in line for line in row), row
 
 
+# -- the AI inspector row ----------------------------------------------------
+
+
+def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
+    """The one line that answers "why did it do that"."""
+    from src.simulation.perception.awareness import Phase
+    from src.simulation.perception.model import PerceptionState
+
+    sprite = _entity(
+        perception=PerceptionState(awareness=0.62, phase=Phase.SUSPICIOUS),
+        thought="flank",
+        tactical_x=120.0,
+    )
+    row = card_rows(world_ui._cards, sprite)
+    ai = next(line for line in row if line.startswith("AI"))
+    assert "flank" in ai
+    assert "suspicious" in ai
+    assert "0.62" in ai
+    assert "@120" in ai
+
+
+def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:
+    row = card_rows(world_ui._cards, _entity())
+    assert not any(line.startswith("AI") for line in row), row
+
+
 # -- status flags ------------------------------------------------------------
 
 
