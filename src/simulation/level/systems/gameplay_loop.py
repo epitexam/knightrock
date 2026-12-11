@@ -46,7 +46,54 @@ from src.simulation.rollback import RollbackSystem
 from src.simulation.settings import Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 
-__all__ = ["CombatLoop", "GameplayLoop"]
+__all__ = ["CombatLoop", "GameplayLoop", "concealment_of"]
+
+
+def concealment_of(box: pygame.FRect, zones: Iterable[pygame.FRect]) -> float:
+    """How much of ``box`` the hiding ``zones`` cover, from 0 to 1.
+
+    The share of the hitbox area inside the zones, not a boolean: half in the
+    grass is half hidden. Derived every tick, so a rollback has nothing to
+    restore, and pure, so it is tested without a level.
+    """
+    area = box.width * box.height
+    if area <= 0.0:
+        return 0.0
+    overlaps: list[pygame.FRect] = []
+    for zone in zones:
+        left = max(zone.left, box.left)
+        right = min(zone.right, box.right)
+        top = max(zone.top, box.top)
+        bottom = min(zone.bottom, box.bottom)
+        if right > left and bottom > top:
+            overlaps.append(pygame.FRect(left, top, right - left, bottom - top))
+    if not overlaps:
+        return 0.0
+    return min(1.0, _union_area(overlaps) / area)
+
+
+def _union_area(rects: list[pygame.FRect]) -> float:
+    """Area covered by at least one rectangle.
+
+    A sweep over the x edges: in each vertical strip the covered height is the
+    union of the y spans. Two overlapping grass patches then hide as much as
+    their union, not as much as the best of them.
+    """
+    edges = sorted({rect.left for rect in rects} | {rect.right for rect in rects})
+    total = 0.0
+    for x0, x1 in zip(edges, edges[1:], strict=False):
+        spans = sorted(
+            (rect.top, rect.bottom) for rect in rects if rect.left <= x0 and rect.right >= x1
+        )
+        merged: list[list[float]] = []
+        for top, bottom in spans:
+            if merged and top <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], bottom)
+            else:
+                merged.append([top, bottom])
+        covered = sum(bottom - top for top, bottom in merged)
+        total += covered * (x1 - x0)
+    return total
 
 
 class CombatLoop:
@@ -193,6 +240,7 @@ class GameplayLoop(CombatLoop):
         perception_system: PerceptionSystem | NullPerceptionSystem | None = None,
         spatial_hash: SpatialHash | None = None,
         view_size: tuple[int, int] | None = None,
+        hide_zones: tuple[pygame.FRect, ...] = (),
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -221,6 +269,9 @@ class GameplayLoop(CombatLoop):
         # The view the player sees, for the off-screen hearing rule. None in a
         # headless tick, where the rule simply does not apply.
         self.view_size = view_size
+        #: Hiding places, read from the level's object layer. Empty is a level
+        #: with no cover, where concealment is simply always zero.
+        self.hide_zones = hide_zones
         # Tick-local origin for hit noises; refreshed in ``update`` before any
         # combat runs, so no hit is announced from a stale position.
         self._last_player_center: tuple[float, float] = (0.0, 0.0)
@@ -291,6 +342,7 @@ class GameplayLoop(CombatLoop):
             # Perception reads last tick's geometry, before any movement, and
             # advances on the enemies' clock rather than the player's: a slowed
             # world must not make guards wiser than their own states.
+            concealment = self._concealment(player)
             self.perception_system.process(
                 world_delta,
                 tuple(fighter for fighter in fighters if isinstance(fighter, Enemy)),
@@ -298,6 +350,7 @@ class GameplayLoop(CombatLoop):
                 self.spatial_hash,
                 groups.collision_sprites,
                 self._on_screen(player),
+                concealment,
             )
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
@@ -332,6 +385,10 @@ class GameplayLoop(CombatLoop):
             exit_reached=self.progression_system.exit_reached,
         )
         self.tick_system.process(level, rollback)
+
+    def _concealment(self, player: Player) -> float:
+        """How much of the player a hiding zone covers, from 0 to 1."""
+        return concealment_of(player.hitbox, self.hide_zones)
 
     def _on_screen(self, player: Player) -> Callable[[float, float], bool] | None:
         """A view test centred on the player, or None without a view size.

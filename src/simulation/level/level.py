@@ -84,6 +84,21 @@ def _default_renderer(
 logger = logging.getLogger(__name__)
 
 
+def hide_zones_from(level_data: LevelData) -> tuple[pygame.FRect, ...]:
+    """Every ``hide_zone`` object of the level, as world rectangles.
+
+    A hiding zone is a place, not an entity: no sprite, no update, no state.
+    It is therefore read straight from the object layer instead of being
+    registered in ``OBJECT_FACTORIES`` and instantiated.
+    """
+    zones: list[pygame.FRect] = []
+    for layer in level_data.object_layers.values():
+        for obj in layer.objects:
+            if obj.name == "hide_zone" and obj.width > 0 and obj.height > 0:
+                zones.append(pygame.FRect(obj.x, obj.y, obj.width, obj.height))
+    return tuple(zones)
+
+
 class Level:
     """
     One game level: world assembly, simulation entry point and rendering.
@@ -139,6 +154,9 @@ class Level:
         self.surface = surface
         self.input_manager = input_manager
         self.level_data = level_data
+        #: Places where a fighter is out of sight: tall grass, an alcove, a
+        #: doorway. Geometric data, read once from the object layer.
+        self.hide_zones = hide_zones_from(level_data)
         #: An explicit producer choice survives a display-format change. The
         #: module default is used until a caller opts in or out on this level.
         self._bake_override: bool | None = None
@@ -302,6 +320,7 @@ class Level:
             perception_system=self.perception_system,
             spatial_hash=self.spatial_hash,
             view_size=surface.get_size(),
+            hide_zones=self.hide_zones,
         )
 
         if self.events is not None:

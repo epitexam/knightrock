@@ -147,12 +147,14 @@ class PerceptionSystem:
         spatial_hash: SpatialHash | None = None,
         obstacles: Iterable[object] = (),
         on_screen: Callable[[float, float], bool] | None = None,
+        concealment: float = 0.0,
     ) -> None:
         """Step every perceiver's perception. A frozen tick changes nothing.
 
         ``on_screen`` answers whether a world point is inside the view; it is
         optional because a headless tick has no view, and the rule it enables
-        only ever lowers what a guard hears.
+        only ever lowers what a guard hears. ``concealment`` is how much of the
+        target is inside a hiding zone: it dims sight, never hearing.
         """
         if delta_time <= 0.0:
             return
@@ -161,7 +163,9 @@ class PerceptionSystem:
         budget = self.config.max_raycasts_per_tick
         watchers = list(perceivers)
         for perceiver in watchers:
-            sight, used = self._sight(perceiver, target, spatial_hash, obstacles, budget)
+            sight, used = self._sight(
+                perceiver, target, spatial_hash, obstacles, budget, concealment
+            )
             budget -= used
             if sight.visible:
                 self._update_belief(perceiver, sight, spatial_hash, obstacles, target)
@@ -363,14 +367,16 @@ class PerceptionSystem:
         spatial_hash: SpatialHash | None,
         obstacles: Iterable[object],
         budget: int,
+        concealment: float = 0.0,
     ) -> tuple[SightResult, int]:
         """The best sample point this eye can see, or nothing.
 
         Range and angle reject a point before any occlusion test, and the
         strength carries two zones and a distance slope, so a sighting at the
         very edge of the cone is a slow suspicion rather than a full alert.
+        Concealment dims what is found and hides it entirely when complete.
         """
-        if target is None or perceiver.vision_range <= 0.0:
+        if target is None or perceiver.vision_range <= 0.0 or concealment >= 1.0:
             return SightResult(), 0
         eye = eye_point(perceiver.hitbox)
         facing = (1.0, 0.0) if perceiver.facing_right else (-1.0, 0.0)
@@ -401,7 +407,7 @@ class PerceptionSystem:
             else:
                 blocked = True
                 blocker = hit if blocker is None else hit
-        best = self._best_seen(seen, len(points), reach, eye)
+        best = self._best_seen(seen, len(points), reach, eye, concealment)
         if best.visible:
             return best, used
         if blocked:
@@ -425,14 +431,16 @@ class PerceptionSystem:
         total_points: int,
         reach: float,
         eye: tuple[float, float],
+        concealment: float = 0.0,
     ) -> SightResult:
         """Strongest visible point, weighted by the share of the body exposed.
 
         Only a point in the focused zone counts as confirmation; a peripheral
         or partly covered glimpse raises suspicion but cannot raise the alarm.
+        Concealment scales the whole result down: half hidden is half seen.
         """
         fraction = len(seen) / total_points if total_points else 0.0
-        exposure = 0.5 + 0.5 * fraction
+        exposure = (0.5 + 0.5 * fraction) * (1.0 - concealment)
         best = SightResult()
         for x, y, distance, zone in seen:
             strength = (
@@ -656,6 +664,7 @@ class NullPerceptionSystem:
         spatial_hash: SpatialHash | None = None,
         obstacles: Iterable[object] = (),
         on_screen: Callable[[float, float], bool] | None = None,
+        concealment: float = 0.0,
     ) -> None:
         """No-op with the same shape as the real stage."""
 

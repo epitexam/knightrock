@@ -330,6 +330,27 @@ def test_the_mark_timer_runs_out_and_clears_the_glyph() -> None:
     assert hints.perception_mark == ""
 
 
+def test_a_fully_concealed_target_is_not_seen() -> None:
+    perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [perceiver], StubTarget(200.0), concealment=1.0)
+    assert perceiver.perception.visible is False
+
+
+def test_partial_concealment_weakens_sight_but_never_hearing() -> None:
+    open_perceiver = StubPerceiver()
+    hidden = StubPerceiver()
+    system = PerceptionSystem(config())
+    system.process(0.1, [open_perceiver], StubTarget(200.0))
+    system.process(0.1, [hidden], StubTarget(200.0), concealment=0.5)
+    assert hidden.perception.awareness < open_perceiver.perception.awareness
+
+    listener = StubPerceiver(hearing=300.0)
+    system = PerceptionSystem(config())
+    system.noise_queue.emit(Noise(150.0, 10.0, 1.0, "footstep"))
+    system.process(0.1, [listener], None, concealment=1.0)
+    assert best_stimulus(listener.perception.stimuli) is not None
+
+
 def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     queue = NoiseQueue()
     queue.emit(Noise(1.0, 2.0, 1.0, "one"))

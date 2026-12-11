@@ -90,6 +90,58 @@ def test_a_reaped_enemy_leaves_a_corpse_interest() -> None:
     assert (board.interests[0].x, board.interests[0].y) == (20.0, 20.0)
 
 
+def test_hide_zones_are_read_from_the_object_layer() -> None:
+    from src.simulation.level.level import hide_zones_from
+    from src.simulation.level.level_data import LevelData, ObjectData, ObjectLayerData
+
+    zone = ObjectData(
+        name="hide_zone",
+        x=10.0,
+        y=20.0,
+        width=64.0,
+        height=32.0,
+        gid=None,
+        image=None,
+        points=None,
+        properties={},
+    )
+    stray = ObjectData(
+        name="statue",
+        x=0.0,
+        y=0.0,
+        width=10.0,
+        height=10.0,
+        gid=None,
+        image=None,
+        points=None,
+        properties={},
+    )
+    data = LevelData(
+        width=1,
+        height=1,
+        tile_size=64,
+        object_layers={"Objects": ObjectLayerData(name="Objects", objects=[zone, stray])},
+    )
+    assert hide_zones_from(data) == (pygame.FRect(10.0, 20.0, 64.0, 32.0),)
+
+
+def test_concealment_is_the_covered_share_of_the_body() -> None:
+    from src.simulation.level.systems.gameplay_loop import concealment_of
+
+    body = pygame.FRect(0.0, 0.0, 40.0, 40.0)
+    assert concealment_of(body, ()) == 0.0
+    assert concealment_of(body, (pygame.FRect(0.0, 0.0, 40.0, 40.0),)) == 1.0
+    half = concealment_of(body, (pygame.FRect(0.0, 0.0, 40.0, 20.0),))
+    assert half == pytest.approx(0.5)
+    # Overlapping zones never add up past full cover.
+    two = concealment_of(
+        body,
+        (pygame.FRect(0.0, 0.0, 40.0, 30.0), pygame.FRect(0.0, 10.0, 40.0, 30.0)),
+    )
+    assert two == 1.0
+    assert concealment_of(pygame.FRect(0.0, 0.0, 0.0, 0.0), ()) == 0.0
+
+
 def test_the_zone_alert_rises_fast_falls_slow_and_round_trips() -> None:
     from src.simulation.perception.alerts import AlertBoard
     from src.simulation.settings import Perception as PerceptionSettings
