@@ -19,6 +19,13 @@
 > Digests recapturés à chaque phase avec preuve de cause unique (RESPAWN, sans
 > ennemi, est resté bit-identique). Tous les gates passent, y compris `DEBUG=1`.
 >
+> **Infiltration (2026-12-11)** : les six chantiers validés sont livrés --
+> dissimulation dans des `hide_zone` (partielle), readout de visibilité au HUD,
+> anneaux de son, échelle d'alerte MGS avec paliers `?/??/???/!` (le `!!!` par
+> attaque est supprimé), prise silencieuse dans le dos et caillou de
+> distraction (touche debug `N`). Restent à faire : le contenu de niveau
+> (zones de cache, patrouilles) et une vraie touche de lancer du caillou.
+>
 > **Alerte de zone (2026-12-11)** : `AlertBoard` partagée et snapshotée, armée
 > quand un garde voit, relâchée lentement, qui accélère la poursuite.
 >

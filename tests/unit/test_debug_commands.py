@@ -13,7 +13,11 @@ from src.shared.colors import Colors
 from src.simulation.combat.attack_data import PLAYER_ATTACKS
 from src.simulation.combat.frame_data import move_id
 from src.simulation.data.attacks import attack_definition_to_dict, read_attack_definition
-from src.simulation.entities.projectile import FIREBOLT_CONFIG, PIERCING_BOLT_CONFIG
+from src.simulation.entities.projectile import (
+    FIREBOLT_CONFIG,
+    PIERCING_BOLT_CONFIG,
+    STONE_CONFIG,
+)
 from src.simulation.level.systems.projectile_system import ProjectileSystem
 from src.simulation.level.systems.spawn_system import (
     DEBUG_ATTACKS,
@@ -206,8 +210,23 @@ def test_fire_piercing_bolt_is_piercing() -> None:
     assert projectile.config.pierce is True
 
 
-def test_debug_shot_bindings_cover_both_presets() -> None:
-    assert set(DEBUG_SHOTS.values()) == {FIREBOLT_CONFIG, PIERCING_BOLT_CONFIG}
+def test_debug_shot_bindings_cover_every_preset() -> None:
+    assert set(DEBUG_SHOTS.values()) == {FIREBOLT_CONFIG, PIERCING_BOLT_CONFIG, STONE_CONFIG}
+
+
+def test_the_stone_is_a_distraction_not_a_hit() -> None:
+    assert STONE_CONFIG.hit.damage == 0.0
+    assert STONE_CONFIG.noise_on_expire > 0.0
+
+
+def test_an_expiring_projectile_runs_the_expire_hook() -> None:
+    groups = SpriteGroups()
+    system = ProjectileSystem(groups)
+    seen: list[object] = []
+    system.expire_hook = seen.append
+    shot = system.spawn(STONE_CONFIG, (10.0, 10.0), (100.0, 0.0), "player")
+    system._release(shot)  # noqa: SLF001 - the expiry seam under test
+    assert seen == [shot]
 
 
 def test_spawn_juggle_dummy_is_airborne_and_rising() -> None:

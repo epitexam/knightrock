@@ -21,6 +21,8 @@ Every showcase feature is reachable from a single hotkey, live in game.
 | `B` | Piercing projectile | passes through, hits each target once |
 | `C` | Juggle dummy | pops an airborne dummy in front of the player |
 | `G` `P` `T` | Spawn | goblin · slime · dummy |
+| `O` | Spawn | the `warden` boss |
+| `N` | Distraction | a stone: no damage, a noise and an interest where it lands |
 
 <details>
 <summary><b>Suggested juggle protocol</b></summary>
@@ -67,10 +69,12 @@ The full list is recalled on screen by the `DEBUG KEYS` panel.
 - **Enemy intent marks** (always on, not debug) — on a phase *change*, a comic
   mark snaps out over the enemy's head with an overshoot, holds for a third of
   a second, then drifts up and vanishes: `?` when it turns suspicious, `!` when
-  alerted without contact, `!!` when alerted with the target in sight and `!!!`
-  when it actually strikes. No backdrop, just the outlined glyph. They are not
-  permanent: a guard that stays alert does not keep a mark, it only reacts when
-  something changes.
+  alerted: the ladder rises `?` → `??` → `???` → `!` as certainty grows. No
+  backdrop, just the outlined glyph, and never permanently: a guard that stays
+  alert does not keep a mark, and a guard calming down pops nothing.
+- **Sound rings** (always on) — an expanding ring where guards heard something,
+  deduplicated by position, so a footstep is a visible fact and not an invisible
+  one.
 - **AI perception** (F12) — a ray fan shows the vision cone clipped by static geometry;
   the colour follows certainty (cyan calm, gold suspicious, red alert). A gold
   ring marks the last known position, and a bar above the fighter shows how sure

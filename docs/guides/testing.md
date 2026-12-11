@@ -8,7 +8,7 @@ combat, rendering or settings.
 uv run pytest
 ```
 
-> **Current baseline:** 4067 tests collected · 94 % instruction coverage ·
+> **Current baseline:** 4069 tests collected · 94 % instruction coverage ·
 > 84 % branch coverage · Ruff clean (505 files) · mypy clean (264 files
 > across `src main.py tools`). The passed/skipped split depends on whether the
 > git-ignored `assets/data` and `assets/graphics` are present: a checkout

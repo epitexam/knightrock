@@ -27,6 +27,7 @@ from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.projectile import (
     FIREBOLT_CONFIG,
     PIERCING_BOLT_CONFIG,
+    STONE_CONFIG,
     Projectile,
     ProjectileConfig,
 )
@@ -78,6 +79,8 @@ DEBUG_ATTACKS: dict[int, MoveId] = {
 DEBUG_SHOTS: dict[int, ProjectileConfig] = {
     pygame.K_v: FIREBOLT_CONFIG,
     pygame.K_b: PIERCING_BOLT_CONFIG,
+    # A stone: no damage, just a noise where it lands.
+    pygame.K_n: STONE_CONFIG,
 }
 
 #: Spawns an airborne dummy in front of the player to juggle.

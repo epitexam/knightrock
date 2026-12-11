@@ -87,6 +87,10 @@ class ProjectileSystem:
         self.table = ProjectileTable()
         self._slot_of_proxy: dict[int, int] = {}
         self._handle_of_proxy: dict[int, Handle] = {}
+        #: Called where a projectile expires, before it returns to the pool. The
+        #: level uses it to let a stone make its noise; the system itself needs
+        #: to know nothing about perception.
+        self.expire_hook: Callable[[Projectile], None] | None = None
 
     def spawn(
         self,
@@ -238,6 +242,9 @@ class ProjectileSystem:
             self._release(proxy)
 
     def _release(self, projectile: Projectile) -> None:
+        if self.expire_hook is not None:
+            # Before the kill: the hook reads the projectile's final position.
+            self.expire_hook(projectile)
         proxy_id = id(projectile)
         slot = self._slot_of_proxy.pop(proxy_id)
         released = self.table.release(slot)

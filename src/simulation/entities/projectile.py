@@ -43,6 +43,10 @@ class ProjectileConfig:
     #: How it is drawn (``src/presentation/rendering/strike_trails.py``); the sprite's
     #: own image stays blank so the drawing can glow past the hitbox.
     look: str = "bolt"
+    #: Loudness announced where it expires, 0 for a silent shot. A thrown stone
+    #: is a distraction: it hurts nothing and makes the guards look.
+    noise_on_expire: float = 0.0
+    noise_kind: str = "stone"
 
 
 class Projectile(Sprite):
@@ -214,6 +218,17 @@ FIREBOLT_CONFIG = ProjectileConfig(
         stagger=0.15,
     ),
     pierce=False,
+)
+
+#: Distraction stone for debug key N: no damage, a noise where it lands.
+STONE_CONFIG = ProjectileConfig(
+    size=(8.0, 8.0),
+    lifetime=0.9,
+    gravity=900.0,
+    hit=HitProperties(damage=0.0),
+    look="stone",
+    noise_on_expire=1.0,
+    noise_kind="stone",
 )
 
 #: Piercing bolt for debug key B.

@@ -47,6 +47,7 @@ from src.simulation.level.systems.respawn_system import PlayerRespawnSystem
 from src.simulation.level.systems.spawn_system import SpawnSystem
 from src.simulation.level.systems.tick_system import TickSystem
 from src.simulation.level.world_builder import WorldBuilder
+from src.simulation.perception.model import Noise
 from src.simulation.perception.system import PerceptionSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import (
@@ -283,6 +284,9 @@ class Level:
             contact_system=self.contact_system,
             id_factory=self.id_factory,
         )
+        # A stone is a distraction, not a hit: where it expires it makes a
+        # sound and leaves something to investigate.
+        self.projectile_system.expire_hook = self._on_projectile_expired
         # Assembled after the projectile system so it can be *given* rather
         # than assigned in afterwards. It used to be created before the world
         # build and handed its projectile system as an attribute write a few
@@ -325,6 +329,24 @@ class Level:
 
         if self.events is not None:
             self.events.emit(LevelStarted(level_id=self.level_id))
+
+    def _on_projectile_expired(self, projectile: Projectile) -> None:
+        """Announce a noisy projectile where it died.
+
+        The stone is the point: it has no damage, so the only thing it does is
+        move guards. The interest outlives the projectile, so the guards that
+        arrive later still find something to look at.
+        """
+        config = projectile.config
+        if config.noise_on_expire <= 0.0:
+            return
+        x, y = projectile.hitbox.centerx, projectile.hitbox.centery
+        self.perception_system.noise_queue.emit(
+            Noise(x, y, config.noise_on_expire, config.noise_kind, priority=1)
+        )
+        self.perception_system.interest_board.emit(
+            config.noise_kind, x, y, priority=1, strength=config.noise_on_expire
+        )
 
     def _wire_perception(self) -> None:
         """Give the placed fighters the level's shared perception state.
