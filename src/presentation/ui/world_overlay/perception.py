@@ -309,8 +309,11 @@ class PerceptionLayer:
         cached = self._rotated_cache.get(key)
         if cached is not None:
             return cached
-        rotated = pygame.transform.rotate(self._scaled_glyph(glyph, font, color, scale), angle)
-        if len(self._rotated_cache) >= 128:
+        # rotozoom antialiases the lean, where ``rotate`` leaves a hard stair.
+        rotated = pygame.transform.rotozoom(
+            self._scaled_glyph(glyph, font, color, scale), angle, 1.0
+        )
+        if len(self._rotated_cache) >= 256:
             self._rotated_cache.pop(next(iter(self._rotated_cache)))
         self._rotated_cache[key] = rotated
         return rotated
@@ -334,16 +337,25 @@ class PerceptionLayer:
         self, glyph: str, font: pygame.font.Font, color: Color, scale: float
     ) -> pygame.Surface:
         """A cached scale step of the glyph: the pop never allocates per frame."""
-        # Tenths, not quarters: coarser steps made the glyph jump in size from
-        # frame to frame, which read as the letters trembling.
-        step = max(0.1, round(scale * 10) / 10)
+        # Twentieths, not tenths: the finer the step, the less the glyph jumps
+        # in size from frame to frame, which is what read as trembling.
+        step = max(0.05, round(scale * 20) / 20)
         key = (glyph, color, step)
         cached = self._scaled_cache.get(key)
         if cached is not None:
             return cached
         base = self._glyph_surface(glyph, font, color)
-        cached = base if step == 1.0 else pygame.transform.scale_by(base, step)
-        if len(self._scaled_cache) >= 128:
+        if step == 1.0:
+            cached = base
+        else:
+            # Smooth, not nearest: at fractional scales the nearest-neighbour
+            # edges snap between pixels, which the eye reads as a stutter.
+            size = (
+                max(1, round(base.get_width() * step)),
+                max(1, round(base.get_height() * step)),
+            )
+            cached = pygame.transform.smoothscale(base, size)
+        if len(self._scaled_cache) >= 256:
             self._scaled_cache.pop(next(iter(self._scaled_cache)))
         self._scaled_cache[key] = cached
         return cached
