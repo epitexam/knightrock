@@ -412,6 +412,15 @@ def test_stimuli_with_a_source_survive_a_snapshot() -> None:
     assert restored.modality is Modality.HEARING
 
 
+def test_a_suspicious_enemy_keeps_its_guard() -> None:
+    enemy = _real_enemy()
+    enemy.state_machine.change_state(EnemyState.SUSPICIOUS, force=True)
+    enemy.guard = None
+    enemy.guard_timer = 0.0
+    enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is not None
+
+
 def test_the_gaze_lifts_toward_a_stimulus_above_and_returns_level() -> None:
     from src.simulation.perception.model import Stimulus
 

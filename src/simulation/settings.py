@@ -1157,6 +1157,14 @@ class Perception:
     #: drawn from the entity's random stream.
     SEARCH_OFFSETS_PX = (0.0, 48.0, -48.0)
     SUSPICION_DURATION_S = 1.5
+    #: The investigation beat: how far a guard dares step toward what it
+    #: noticed, how long a scan side lasts, how far it looks, how much a renewed
+    #: source buys, and how long a dismissed doubt keeps it from re-entering.
+    SUSPICION_APPROACH_PX = 64.0
+    SUSPICION_SCAN_S = 0.8
+    SUSPICION_SCAN_RANGE_PX = 40.0
+    SUSPICION_RENEW_BONUS_S = 1.0
+    SUSPICION_DISMISS_S = 2.0
     #: How long a heard or glimpsed stimulus stays worth reacting to.
     STIMULUS_LIFETIME_S = 3.0
     #: An alerted guard passes a capped suspicion to allies within this radius:

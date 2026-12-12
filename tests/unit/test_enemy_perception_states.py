@@ -73,6 +73,7 @@ def _stub(
         max_health=10.0,
         last_hit_from_x=0.0,
         announce=Mock(),
+        dismissed_timer=0.0,
         face_towards=Mock(),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
@@ -104,6 +105,45 @@ def test_suspicious_turns_toward_the_heard_position() -> None:
     state.enter()
     state.update(1 / 60)
     entity.face_towards.assert_called_once_with(300.0)
+
+
+def test_suspicious_steps_toward_the_source_then_scans() -> None:
+    entity = _stub(last_known_x=400.0, suspicion=5.0)
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    state.update(1 / 60)
+    assert entity.move_axis == 1.0
+    assert entity.apply_horizontal_movement.called
+
+    state.approached_px = 1e9  # budget spent
+    state.update(1 / 60)
+    assert entity.move_axis == 0.0
+
+
+def test_a_moving_source_renews_the_suspicion() -> None:
+    entity = _stub(last_known_x=400.0, suspicion=1.0)
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    state.timer = 0.5
+    entity.perception.last_known_x = 500.0
+    state.update(1 / 60)
+    assert state.timer > 0.5
+
+
+def test_leaving_for_patrol_sets_a_dismissal_cooldown() -> None:
+    entity = _stub(phase=Phase.UNAWARE)
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    state.exit(EnemyState.PATROL)
+    assert entity.dismissed_timer > 0.0
+
+
+def test_a_dismissed_doubt_does_not_reopen_the_patrol_right_away() -> None:
+    entity = _stub(phase=Phase.SUSPICIOUS)
+    entity.dismissed_timer = 1.0
+    state = EnemyPatrolState(entity)
+    state.enter()
+    assert state.update(1 / 60) is None
 
 
 def test_suspicious_chases_once_certainty_is_full() -> None:

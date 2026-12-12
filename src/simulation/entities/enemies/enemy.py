@@ -66,6 +66,8 @@ _FREE_STATES = (
     EnemyState.TURN,
     EnemyState.LEDGE,
     EnemyState.AMBUSH,
+    # It is investigating, not committing: guard up, as a wary person would.
+    EnemyState.SUSPICIOUS,
 )
 
 
@@ -168,6 +170,8 @@ class Enemy(Entity):
     think_pending: str
     think_reaction: float
     think_commit: float
+    #: Seconds left before a dismissed doubt may be raised again.
+    dismissed_timer: float
     #: Where the engagement ring says to stand; inf until the first think.
     tactical_x: float
     #: Where the team believes the player is; shared and owned by the level's
@@ -302,6 +306,7 @@ class Enemy(Entity):
         self.think_pending = ""
         self.think_reaction = 0.0
         self.think_commit = 0.0
+        self.dismissed_timer = 0.0
         self.tactical_x = math.inf
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
@@ -469,6 +474,7 @@ class Enemy(Entity):
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
         self._update_boss_phase()
+        self.dismissed_timer = max(0.0, self.dismissed_timer - delta_time)
         self._update_gaze(delta_time)
         self._think(delta_time)
         self.support_boost_timer = max(0.0, self.support_boost_timer - delta_time)
@@ -956,6 +962,7 @@ class Enemy(Entity):
             "think_pending": self.think_pending,
             "think_reaction": self.think_reaction,
             "think_commit": self.think_commit,
+            "dismissed_timer": self.dismissed_timer,
             "tactical_x": self.tactical_x,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
@@ -997,6 +1004,7 @@ class Enemy(Entity):
         self.think_pending = str(extra.get("think_pending", ""))
         self.think_reaction = float(extra.get("think_reaction", 0.0))
         self.think_commit = float(extra.get("think_commit", 0.0))
+        self.dismissed_timer = float(extra.get("dismissed_timer", 0.0))
         self.tactical_x = float(extra.get("tactical_x", math.inf))
         self.boss_phase = int(extra.get("boss_phase", 0))
         self.boss_introduced = bool(extra.get("boss_introduced", False))
@@ -1017,6 +1025,7 @@ class Enemy(Entity):
         self.think_pending = ""
         self.think_reaction = 0.0
         self.think_commit = 0.0
+        self.dismissed_timer = 0.0
         self.boss_phase = 0
         self.boss_introduced = False
         self.recent_moves = ()

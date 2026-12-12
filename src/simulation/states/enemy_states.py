@@ -60,6 +60,15 @@ def _suspecting(entity: Enemy) -> bool:
     return entity.perception.phase is Phase.SUSPICIOUS
 
 
+def _may_suspect(entity: Enemy) -> bool:
+    """Whether a doubt may be *raised* now: suspicious, and not just dismissed.
+
+    Without the cooldown, leaving SUSPICIOUS for PATROL re-entered it on the very
+    next tick, because the caution floor keeps the phase suspicious for a while.
+    """
+    return _suspecting(entity) and entity.dismissed_timer <= 0.0
+
+
 def _searchers(entity: Enemy) -> int:
     """How many other fighters are already walking the search."""
     return sum(
@@ -138,7 +147,7 @@ class EnemyIdleState(State["Enemy"]):
         if self.timer <= 0:
             if _alerted(self.entity):
                 return EnemyState.CHASE
-            if _suspecting(self.entity):
+            if _may_suspect(self.entity):
                 return EnemyState.SUSPICIOUS
             if _can_search(self.entity):
                 return EnemyState.SEARCH
@@ -177,7 +186,7 @@ class EnemyPatrolState(State["Enemy"]):
 
         if _alerted(self.entity):
             return EnemyState.CHASE
-        if _suspecting(self.entity):
+        if _may_suspect(self.entity):
             return EnemyState.SUSPICIOUS
 
         self.patrol_timer -= delta_time
@@ -649,44 +658,108 @@ class EnemyChaseState(State["Enemy"]):
 
 
 class EnemySuspiciousState(State["Enemy"]):
-    """Something was glimpsed or heard: turn toward it and hesitate.
+    """Something was glimpsed or heard: investigate it, then decide.
 
-    No attack is thrown here. The short hold is what gives the player a chance
-    to retreat before certainty reaches ALERT, and what makes a noise feel like
-    an investigation instead of instant knowledge of the player's position.
+    Not a frozen hold: the guard keeps its guard up, re-aims if the source
+    moves, steps a little toward it, and scans once it is there. A source that
+    keeps moving buys more time; one that goes quiet lets the doubt expire.
+    No attack is thrown here -- the beat is what gives the player a chance to
+    retreat before certainty reaches ALERT.
     """
 
-    snapshot_fields = ("timer", "turned")
+    snapshot_fields = (
+        "timer",
+        "target_x",
+        "target_y",
+        "approached_px",
+        "scan_timer",
+        "renewed",
+    )
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
-        self.timer = self.entity.suspicion_duration
-        self.turned = False
-        self.entity.move_axis = 0.0
-        self.entity.speed = self.entity.patrol_speed
+        entity = self.entity
+        self.timer = entity.suspicion_duration
+        self.approached_px = 0.0
+        self.scan_timer = 0.0
+        self.renewed = False
+        self.target_x, self.target_y = self._source()
+        entity.move_axis = 0.0
+        entity.speed = entity.patrol_speed
+
+    def _source(self) -> tuple[float, float]:
+        """What to investigate: the remembered player, else the best stimulus."""
+        perception = self.entity.perception
+        if perception.has_last_known:
+            return perception.last_known_x, perception.last_known_y
+        stimulus = best_stimulus(perception.stimuli)
+        if stimulus is None:
+            return self.entity.hitbox.centerx, self.entity.hitbox.centery
+        return stimulus.x, stimulus.y
+
+    def _refresh(self) -> None:
+        """Re-aim at a moved source, and let it buy a little more time."""
+        source = self._source()
+        if abs(source[0] - self.target_x) + abs(source[1] - self.target_y) <= 2.0:
+            return
+        self.target_x, self.target_y = source
+        self.renewed = True
+        self.scan_timer = 0.0
+
+    def _step(self, delta_time: float) -> None:
+        """Walk a few steps toward the source, never off an edge."""
+        entity = self.entity
+        offset = self.target_x - entity.hitbox.centerx
+        if (
+            abs(offset) <= AI.CHASE_STOP_DISTANCE_PX
+            or self.approached_px >= PerceptionSettings.SUSPICION_APPROACH_PX
+        ):
+            entity.move_axis = 0.0
+            self._scan(delta_time)
+            return
+        before = entity.hitbox.centerx
+        entity.move_axis = 1.0 if offset > 0.0 else -1.0
+        if entity.is_at_ledge():
+            entity.move_axis = 0.0
+            return
+        entity.apply_horizontal_movement(delta_time)
+        self.approached_px += abs(entity.hitbox.centerx - before)
+
+    def _scan(self, delta_time: float) -> None:
+        """Look either side of the source, slowly enough to read as looking."""
+        self.scan_timer += delta_time
+        period = max(1e-6, PerceptionSettings.SUSPICION_SCAN_S)
+        side = -1.0 if int(self.scan_timer / period) % 2 else 1.0
+        self.entity.face_towards(self.target_x + side * PerceptionSettings.SUSPICION_SCAN_RANGE_PX)
 
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
         if _alerted(entity):
             return EnemyState.CHASE
-        if not _suspecting(entity) and not entity.perception.has_last_known:
+        perception = entity.perception
+        if not _suspecting(entity) and not perception.has_last_known and not perception.stimuli:
             return EnemyState.PATROL
-        if not self.turned:
-            perception = entity.perception
-            stimulus = best_stimulus(perception.stimuli)
-            where = (
-                perception.last_known_x
-                if perception.has_last_known
-                else (stimulus.x if stimulus is not None else entity.hitbox.centerx)
+        self._refresh()
+        entity.face_towards(self.target_x)
+        if self.renewed:
+            self.timer = min(
+                self.timer + PerceptionSettings.SUSPICION_RENEW_BONUS_S,
+                entity.suspicion_duration * 2.0,
             )
-            entity.face_towards(where)
-            self.turned = True
+            self.renewed = False
+        self._step(delta_time)
         self.timer -= delta_time
         if self.timer <= 0.0:
+            # A shout pulls nearby allies in, but a sound can never confirm a
+            # target: their awareness is capped short of ALERT by perception.
+            entity.announce(0.8, "suspicious_call", priority=1)
             return EnemyState.SEARCH if _can_search(entity) else EnemyState.PATROL
         return None
 
     def exit(self, next_state: str | None = None) -> None:
         self.entity.move_axis = 0.0
+        if next_state == EnemyState.PATROL:
+            # Do not re-enter on the same fading doubt the instant we leave it.
+            self.entity.dismissed_timer = PerceptionSettings.SUSPICION_DISMISS_S
 
 
 class EnemySearchState(State["Enemy"]):
