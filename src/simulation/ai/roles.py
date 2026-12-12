@@ -33,11 +33,6 @@ class RoleCoordinator:
         if self.holders.get(role) == entity_id:
             del self.holders[role]
 
-    def release(self, entity_id: str) -> None:
-        """Drop every role this entity holds."""
-        for role in [role for role, holder in self.holders.items() if holder == entity_id]:
-            del self.holders[role]
-
     def purge(self, living_ids: frozenset[str]) -> None:
         """Forget holders that are no longer alive."""
         for role in [role for role, holder in self.holders.items() if holder not in living_ids]:

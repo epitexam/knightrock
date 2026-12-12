@@ -176,7 +176,7 @@ def test_the_signal_board_drains_and_round_trips() -> None:
     board = SignalBoard()
     board.emit(Signal(Modality.SMELL, "trail", 1.5, 2.5, 0.7, 1, 42))
     saved = board.save_state()
-    drained = board.drain()
+    drained = board.take(Modality.SMELL)
     assert len(drained) == 1 and board.is_empty()
     from src.simulation.settings import Perception as PerceptionSettings
 
@@ -417,12 +417,15 @@ def test_taking_hearing_leaves_interests() -> None:
 
 def test_the_interest_cap_holds_on_a_shared_board() -> None:
     from src.simulation.perception.interests import InterestBoard
-    from src.simulation.perception.signal import SignalBoard
+    from src.simulation.perception.signal import Modality, Signal, SignalBoard
 
     shared = SignalBoard(limit=64)
+    shared.emit(Signal(Modality.HEARING, "footstep", 0.0, 0.0, 0.5))
     board = InterestBoard(shared, limit=2)
     for index in range(4):
         board.emit("corpse", float(index * 10), 0.0, priority=index)
 
     assert len(board.interests) == 2
     assert {item.priority for item in board.interests} == {2, 3}
+    # Evicting interests never touches the sounds sharing the board.
+    assert [s.kind for s in shared.take(Modality.HEARING)] == ["footstep"]

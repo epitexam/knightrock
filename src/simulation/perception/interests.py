@@ -82,6 +82,8 @@ class InterestBoard:
                 signal.lifetime,
             )
             for signal in self._signals.signals
+            # The board is shared with sounds: this view is one channel only.
+            if signal.modality is Modality.INTEREST
         )
 
     def is_empty(self) -> bool:

@@ -14,7 +14,7 @@ def test_a_role_has_one_holder() -> None:
 def test_releasing_frees_the_role():
     coordinator = RoleCoordinator()
     coordinator.claim("flank", "a")
-    coordinator.release("a")
+    coordinator.release_role("flank", "a")
     assert coordinator.holder("flank") is None
     assert coordinator.claim("flank", "b") is True
 

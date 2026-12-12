@@ -365,3 +365,16 @@ def test_a_busy_boss_keeps_its_recover_window() -> None:
 
     assert boss.boss_resume == BossAction.RECOVER.value
     assert boss.boss_action_timer == timer  # not spent while reacting
+
+
+def test_a_real_hurt_boss_keeps_its_recover_window() -> None:
+    boss = _boss()
+    boss.boss_start_recover()
+    timer = boss.boss_action_timer
+    boss.state_machine.change_state(EnemyState.HURT, force=True)
+    assert boss.state_machine.current_state_name == EnemyState.HURT
+
+    boss._tick_boss(0.5)  # noqa: SLF001
+
+    assert boss.boss_resume == "recover"
+    assert boss.boss_action_timer == timer

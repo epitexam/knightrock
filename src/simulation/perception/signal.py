@@ -103,12 +103,6 @@ class SignalBoard:
         self.signals = [item for item in self.signals if item.modality is not modality]
         return taken
 
-    def drain(self) -> tuple[Signal, ...]:
-        """Take every signal, leaving the board empty."""
-        taken = tuple(self.signals)
-        self.signals.clear()
-        return taken
-
     def is_empty(self) -> bool:
         """Whether nothing is pending."""
         return not self.signals
