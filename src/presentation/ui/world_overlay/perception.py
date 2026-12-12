@@ -352,16 +352,20 @@ class PerceptionLayer:
     def _draw_belief(self, belief: BeliefMap, camera: Camera) -> None:
         """One outline per belief cell: gold for likely, grey for already checked."""
         half = belief.cell_size / 2.0
+        candidates = set(belief.top_cells(8))
         for key, value in belief.cells.items():
             x, y = belief.center_of(key)
             rect = camera.apply(
                 pygame.FRect(x - half, y - half, belief.cell_size, belief.cell_size)
             )
             if key in belief.searched:
-                color = Colors.grey
+                color, width = Colors.grey, 1
+            elif key in candidates:
+                # The cells the searcher will actually consider: drawn heavier.
+                color, width = Colors.debug_awareness, 2
             else:
-                color = Colors.debug_lkp if value > 0.5 else Colors.debug_cone
-            pygame.draw.rect(self.renderer.surface, color, rect, 1)
+                color, width = (Colors.debug_lkp if value > 0.5 else Colors.debug_cone), 1
+            pygame.draw.rect(self.renderer.surface, color, rect, width)
 
     def draw_marks(
         self,

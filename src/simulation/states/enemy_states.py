@@ -803,15 +803,21 @@ class EnemySearchState(State["Enemy"]):
     rewind resumes the same sweep.
     """
 
-    snapshot_fields = ("timer", "direction", "point_index", "stalled", "search_target_x")
+    snapshot_fields = (
+        "timer",
+        "direction",
+        "point_index",
+        "stalled",
+        "search_target_x",
+        "phase_at_enter",
+    )
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         entity = self.entity
-        phase = self._phase()
+        self.phase_at_enter = self._phase_name()
         # A hunted player gets a long, aggressive search; once the zone falls to
         # caution, the squad gives up sooner and goes back to patrolling.
-        factor = 1.5 if phase is AlertPhase.EVASION else 0.5 if phase is AlertPhase.CAUTION else 1.0
-        self.timer = entity.search_duration * factor
+        self.timer = entity.search_duration * self._phase_factor(self.phase_at_enter)
         self.direction = float(entity.patrol_direction)
         # Staggered start: the guards already searching have claimed the first
         # points around the remembered spot, so this one takes the next.
@@ -822,7 +828,7 @@ class EnemySearchState(State["Enemy"]):
         # unless it is the one watching an exit, or the zone is in full evasion.
         self.stalled = (
             self.point_index >= AI.MAX_SEARCHERS
-            and phase is not AlertPhase.EVASION
+            and self.phase_at_enter != AlertPhase.EVASION.value
             and self._watcher_x() is None
         )
         entity.speed = entity.patrol_speed
@@ -831,6 +837,20 @@ class EnemySearchState(State["Enemy"]):
         """The encounter phase, when the level gave this enemy a board."""
         board = self.entity.alert_board
         return None if board is None else board.phase
+
+    def _phase_name(self) -> str:
+        """The phase as a plain string, snapshot-friendly."""
+        phase = self._phase()
+        return "" if phase is None else phase.value
+
+    @staticmethod
+    def _phase_factor(phase: str) -> float:
+        """How long a search lasts in that phase: longer hunted, shorter wary."""
+        if phase == AlertPhase.EVASION.value:
+            return 1.5
+        if phase == AlertPhase.CAUTION.value:
+            return 0.5
+        return 1.0
 
     def _ordered_searchers(self) -> list[Enemy]:
         """Every searcher, including this one, by id: the squad's stable order."""
@@ -854,7 +874,13 @@ class EnemySearchState(State["Enemy"]):
         ordered = self._ordered_searchers()
         if not exits or len(ordered) < 2 or ordered[-1] is not self.entity:
             return None
-        return min(exits, key=lambda point: abs(point[0] - self.entity.hitbox.centerx))[0]
+        nearest = min(exits, key=lambda point: abs(point[0] - self.entity.hitbox.centerx))[0]
+        anchor = self._anchor_x()
+        if anchor is not None and abs(nearest - anchor) > PerceptionSettings.SEARCH_RADIUS_PX:
+            # Too far to be part of this search: better to sweep than to
+            # abandon the area and cross the whole level.
+            return None
+        return nearest
 
     def _stalled_now(self) -> bool:
         """Whether this searcher should give up now (a hunt keeps everyone)."""
@@ -950,7 +976,15 @@ class EnemySearchState(State["Enemy"]):
         entity = self.entity
         if _alerted(entity):
             return EnemyState.CHASE
-        if self.stalled or self._stalled_now() or self._anchor_x() is None:
+        current_phase = self._phase_name()
+        if current_phase != self.phase_at_enter:
+            # The zone changed rung mid-search: keep the elapsed proportion by
+            # rescaling what is left to the new phase's pace.
+            old = self._phase_factor(self.phase_at_enter)
+            self.timer *= self._phase_factor(current_phase) / old
+            self.phase_at_enter = current_phase
+        self.stalled = self._stalled_now()
+        if self.stalled or self._anchor_x() is None:
             return EnemyState.PATROL
         self.timer -= delta_time
         if self.timer <= 0.0:
@@ -963,7 +997,17 @@ class EnemySearchState(State["Enemy"]):
         offset = target_x - entity.hitbox.centerx
         if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0
-            entity.face_towards(target_x)
+            watched = self._watcher_x()
+            if watched is not None:
+                # A watcher holds its post and looks either side of it.
+                side = (
+                    PerceptionSettings.SUSPICION_SCAN_RANGE_PX
+                    if self.point_index % 2
+                    else -PerceptionSettings.SUSPICION_SCAN_RANGE_PX
+                )
+                entity.face_towards(watched + side)
+            else:
+                entity.face_towards(target_x)
             # Reached this point: look around from the next one.
             self.point_index += 1
             self.search_target_x = self._pick_point()

@@ -314,3 +314,18 @@ def test_an_enemy_with_no_vision_draws_no_cone(world_ui: WorldUI, camera: Camera
     enemy = overlay_entity(perception=PerceptionState(), vision_range=0.0)
     world_ui.draw_debug_overlays([enemy], camera)
     assert lit_pixels(world_ui.surface) == 0
+
+
+def test_a_checked_cell_is_drawn_grey(world_ui: WorldUI, camera: Camera) -> None:
+    from src.shared.colors import Colors
+    from src.simulation.perception.belief_map import BeliefMap
+
+    belief = BeliefMap(cell_size=64.0)
+    belief.seed(120.0, 120.0)
+    belief.mark_searched_at(120.0, 120.0)
+    world_ui.layers["perception"] = True
+    world_ui.surface.fill((0, 0, 0))
+    world_ui.draw_debug_overlays([overlay_entity(belief_map=belief)], camera)
+    center_x, center_y = belief.center_of((1, 1))
+    rect = camera.apply(pygame.FRect(center_x - 32.0, center_y - 32.0, 64.0, 64.0))
+    assert world_ui.surface.get_at((round(rect.left), round(rect.centery)))[:3] == Colors.grey

@@ -405,3 +405,48 @@ def test_the_search_follows_the_alert_phase() -> None:
     plain = EnemySearchState(entity)
     plain.enter()
     assert plain.timer == 10.0
+
+
+def test_an_exit_beyond_the_search_radius_is_not_watched() -> None:
+    entity = _stub(last_known_x=100.0, search=5.0)
+    mate = _stub(search=5.0)
+    entity.id = "b"
+    mate.id = "a"
+    entity.state_machine.current_state_name = EnemyState.SEARCH
+    mate.state_machine.current_state_name = EnemyState.SEARCH
+    entity.roster = (entity, mate)
+    mate.roster = (entity, mate)
+    entity.exit_points = ((5000.0, 0.0),)
+    state = EnemySearchState(entity)
+    state.enter()
+    assert state.search_target_x != 5000.0
+
+
+def test_the_timer_rescales_when_the_phase_changes() -> None:
+    from src.simulation.perception.alerts import AlertBoard, AlertPhase
+
+    entity = _stub(search=10.0)
+    board = AlertBoard()
+    board.phase = AlertPhase.ALERT
+    entity.alert_board = board
+    state = EnemySearchState(entity)
+    state.enter()
+    assert state.timer == 10.0
+
+    board.phase = AlertPhase.CAUTION
+    state.update(0.0)
+    assert state.timer == pytest.approx(5.0)
+
+
+def test_evasion_lifts_the_cap_even_after_enter() -> None:
+    from src.simulation.perception.alerts import AlertBoard, AlertPhase
+
+    entity = _stub(search=5.0)
+    board = AlertBoard()
+    board.phase = AlertPhase.EVASION
+    entity.alert_board = board
+    state = EnemySearchState(entity)
+    state.point_index = 99
+    assert state._stalled_now() is False  # noqa: SLF001
+    board.phase = AlertPhase.ALERT
+    assert state._stalled_now() is True  # noqa: SLF001
