@@ -8,7 +8,7 @@ the rollback keeps working without a nested machine.
 from __future__ import annotations
 
 from src.simulation.boss.state import BossContext, BossIntent, BossMindState
-from src.simulation.entities.enemies.schema import BossConfig
+from src.simulation.entities.enemies.schema import BossConfig, BossPhase
 
 
 class BossMind:
@@ -16,6 +16,37 @@ class BossMind:
 
     def __init__(self, config: BossConfig) -> None:
         self.config = config
+
+    def _phase(self, state: BossMindState) -> BossPhase:
+        """The phase the state is in, clamped to the table."""
+        return self.config.phases[min(state.phase, len(self.config.phases) - 1)]
+
+    def punish_window(self, state: BossMindState) -> float:
+        """How long the boss is open after an attack in this phase."""
+        return self._phase(state).punish_window_s
+
+    def speed_mult(self, state: BossMindState) -> float:
+        """Movement speed of this phase, enrage included."""
+        speed = self._phase(state).speed_mult
+        return speed * self.config.enrage_speed_mult if state.enraged else speed
+
+    def moves(self, state: BossMindState) -> tuple[str, ...]:
+        """The moves this phase may choose; empty means the whole type."""
+        return self._phase(state).moves
+
+    def introduce(self, state: BossMindState) -> tuple[BossMindState, BossIntent]:
+        """Play the entrance beat once: invulnerable pause, then the fight.
+
+        Idempotent: a second call after the first returns the state untouched,
+        so a rewind into the entrance cannot replay it.
+        """
+        if state.introduced:
+            return state, BossIntent(speed_mult=self.speed_mult(state))
+        next_state = BossMindState(state.phase, state.summon_timer, state.enraged, introduced=True)
+        return next_state, BossIntent(
+            speed_mult=self.speed_mult(next_state),
+            invulnerable_s=self.config.transition_invuln_s,
+        )
 
     def tick(
         self, state: BossMindState, context: BossContext, delta_time: float
@@ -50,10 +81,9 @@ class BossMind:
             enraged = True
             enraged_now = True
 
-        speed = phase.speed_mult * (boss.enrage_speed_mult if enraged else 1.0)
         next_state = BossMindState(target, summon_timer, enraged, state.introduced)
         return next_state, BossIntent(
-            speed_mult=speed,
+            speed_mult=self.speed_mult(next_state),
             invulnerable_s=boss.transition_invuln_s if entered else 0.0,
             summon=summon,
             entered_phase=entered,

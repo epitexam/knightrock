@@ -159,6 +159,20 @@ def test_a_resting_enemy_shows_the_gap_of_its_last_move(world_ui) -> None:
     assert "gap+10" in ai
 
 
+def test_the_ai_row_shows_the_boss_phase(world_ui) -> None:
+    from src.simulation.entities.enemies.schema import BossConfig, BossPhase
+    from src.simulation.perception.model import PerceptionState
+
+    sprite = _entity(
+        perception=PerceptionState(),
+        boss_config=BossConfig(phases=(BossPhase(1.0),)),
+        boss_phase=1,
+    )
+    row = card_rows(world_ui._cards, sprite)
+    ai = next(line for line in row if line.startswith("AI"))
+    assert "P1" in ai
+
+
 def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:
     row = card_rows(world_ui._cards, _entity())
     assert not any(line.startswith("AI") for line in row), row

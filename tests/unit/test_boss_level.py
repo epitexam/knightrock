@@ -92,3 +92,33 @@ def test_the_boss_test_level_builds_with_its_zones_and_boss() -> None:
     assert bosses, "the level places no boss"
     assert level.boss_zones[0].colliderect(bosses[0].hitbox)
     assert level.player.hitbox.right < level.boss_zones[0].left
+
+
+def test_entering_the_arena_introduces_the_boss() -> None:
+    path = LEVEL.parent / "boss_arena.tmx"
+    if not path.is_file():
+        pytest.skip("boss_arena.tmx is a local Tiled asset")
+
+    from src.platform.input.input_manager import InputManager
+    from src.simulation.entities.enemies.enemy import Enemy
+    from src.simulation.level.level import Level
+    from src.simulation.level.level_data import LevelData
+    from src.simulation.level.tmx_adapter import TmxAdapter
+
+    data = LevelData.from_tmx(TmxAdapter.load(path))
+    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+    boss = next(
+        fighter
+        for fighter in level.groups.fighters
+        if isinstance(fighter, Enemy) and fighter.boss_config is not None
+    )
+    assert boss.boss_introduced is False
+    zone = level.boss_zones[0]
+    level.player.hitbox.centerx = zone.centerx
+    level.player.hitbox.bottom = 832.0
+    level.player.sync_rects()
+
+    level.update(1 / 60)
+
+    assert boss.boss_introduced is True
+    assert boss.vitals.invincibility_timer > 0.0

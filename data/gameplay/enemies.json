@@ -577,6 +577,89 @@
         "summon_interval_s": 10.0
       },
       "animations": {}
+    },
+    "seer": {
+      "size": [
+        40.0,
+        56.0
+      ],
+      "color": [
+        90,
+        80,
+        160
+      ],
+      "health": 380.0,
+      "attacks": "slime",
+      "attack_name": "slime_spit",
+      "moves": [
+        {
+          "name": "slime_spit",
+          "range": 220.0,
+          "weight": 2.0
+        },
+        {
+          "name": "body_slam",
+          "range": 50.0,
+          "weight": 1.0
+        }
+      ],
+      "chase_speed": 70.0,
+      "patrol_speed": 35.0,
+      "role": "artillery",
+      "preferred_range": [
+        150.0,
+        260.0
+      ],
+      "aggression": 0.5,
+      "vision_range": 380.0,
+      "vision_fov_deg": 120.0,
+      "hearing_range": 220.0,
+      "suspicion_duration": 4.0,
+      "search_duration": 12.0,
+      "attack_range": 60.0,
+      "can_jump": false,
+      "guards": true,
+      "stun_max": 120.0,
+      "stun_duration": 1.6,
+      "weight": 1.3,
+      "boss": {
+        "phases": [
+          {
+            "health_threshold": 1.0,
+            "moves": [
+              "slime_spit"
+            ],
+            "telegraph_min_s": 0.0,
+            "punish_window_s": 1.2
+          },
+          {
+            "health_threshold": 0.55,
+            "moves": [
+              "slime_spit",
+              "body_slam"
+            ],
+            "speed_mult": 1.1,
+            "telegraph_min_s": 0.0,
+            "punish_window_s": 1.5,
+            "summons": true
+          },
+          {
+            "health_threshold": 0.25,
+            "moves": [
+              "slime_spit",
+              "body_slam"
+            ],
+            "speed_mult": 1.2,
+            "telegraph_min_s": 0.0,
+            "punish_window_s": 1.8
+          }
+        ],
+        "transition_invuln_s": 0.7,
+        "enrage_at": 0.25,
+        "enrage_speed_mult": 1.3,
+        "summon_interval_s": 12.0
+      },
+      "animations": {}
     }
   }
 }

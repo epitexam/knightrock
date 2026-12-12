@@ -701,6 +701,31 @@ class Enemy(Entity):
             AI.ENGAGEMENT_OFFSET_PX,
         )
 
+    def boss_state(self) -> BossMindState:
+        """The mind's state, rebuilt from the entity's own scalars."""
+        return BossMindState(
+            self.boss_phase, self.summon_timer, self.boss_enraged, self.boss_introduced
+        )
+
+    def boss_punish_window(self) -> float:
+        """How long the boss is open after an attack in this phase."""
+        mind = self.boss_mind
+        return 0.0 if mind is None else mind.punish_window(self.boss_state())
+
+    def boss_introduce(self) -> None:
+        """Play the entrance beat once: invulnerable pause and a flash."""
+        mind = self.boss_mind
+        if mind is None or self.boss_introduced:
+            return
+        state, intent = mind.introduce(self.boss_state())
+        self.boss_introduced = state.introduced
+        self.vitals.invincibility_timer = max(
+            self.vitals.invincibility_timer, intent.invulnerable_s
+        )
+        self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
+        if not self.is_dead:
+            self.state_machine.change_state(EnemyState.IDLE, force=True)
+
     def _tick_boss(self, delta_time: float) -> None:
         """Ask the boss mind for this tick's phase, heat and summon.
 
@@ -816,11 +841,8 @@ class Enemy(Entity):
     @property
     def boss_speed_mult(self) -> float:
         """How fast the current boss phase makes the fighter."""
-        boss = self.boss_config
-        if boss is None or not boss.phases:
-            return 1.0
-        speed = boss.phases[min(self.boss_phase, len(boss.phases) - 1)].speed_mult
-        return speed * boss.enrage_speed_mult if self.boss_enraged else speed
+        mind = self.boss_mind
+        return 1.0 if mind is None else mind.speed_mult(self.boss_state())
 
     def remember_move(self, name: str) -> None:
         """Keep the last two attacks thrown, for the anti-repeat rule."""
@@ -832,11 +854,11 @@ class Enemy(Entity):
         A boss is limited to its phase's set; an ordinary enemy has all of its
         own. An empty phase set means the whole type, never nothing.
         """
-        boss = self.boss_config
-        if boss is None or not boss.phases:
+        mind = self.boss_mind
+        if mind is None:
             return list(self.moves)
-        phase = boss.phases[min(self.boss_phase, len(boss.phases) - 1)]
-        chosen = [move for move in self.moves if not phase.moves or move.name in phase.moves]
+        allowed = mind.moves(self.boss_state())
+        chosen = [move for move in self.moves if not allowed or move.name in allowed]
         return chosen or list(self.moves)
 
     def interrupting_move(self, distance: float) -> str | None:

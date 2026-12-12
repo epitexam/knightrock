@@ -499,6 +499,8 @@ class CardLayer:
         ]
         if tactical is not None and tactical != float("inf"):
             line.append((f" @{tactical:.0f}", Colors.light_grey))
+        if getattr(sprite, "boss_config", None) is not None:
+            line.append((f" P{getattr(sprite, 'boss_phase', 0)}", Colors.gold))
         # The most pressing stimulus, with its channel: the "why" behind the
         # thought, per sense, without a second panel.
         stimulus = best_stimulus(getattr(perception, "stimuli", ()))

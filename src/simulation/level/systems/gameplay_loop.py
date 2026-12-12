@@ -46,7 +46,7 @@ from src.simulation.perception.system import NullPerceptionSystem, PerceptionSys
 from src.simulation.physics.entity_grid import EntityGrid
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
-from src.simulation.settings import AI, Crouch, Distraction, Physics, World
+from src.simulation.settings import Crouch, Distraction, Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.states.enemy_states import EnemyState
 
@@ -488,15 +488,11 @@ class GameplayLoop(CombatLoop):
                 isinstance(fighter, Enemy)
                 and fighter.boss_config is not None
                 and not fighter.is_dead
-                and not fighter.boss_introduced
                 and arena.colliderect(fighter.hitbox)
             ):
-                fighter.boss_introduced = True
-                fighter.vitals.invincibility_timer = max(
-                    fighter.vitals.invincibility_timer, AI.BOSS_INTRO_S
-                )
-                fighter.render_hints.flash_timer = max(fighter.render_hints.flash_timer, 0.3)
-                fighter.state_machine.change_state(EnemyState.IDLE, force=True)
+                # The mind decides the beat and is idempotent; the arena only
+                # says when it is allowed to start.
+                fighter.boss_introduce()
 
     def _throw_stone(self, player: Player, delta_time: float) -> None:
         """Turn a throw request into one stone, on cooldown.

@@ -154,6 +154,73 @@ def test_a_finished_attack_leaves_a_punish_window_the_idle_state_honours() -> No
     assert boss.boss_punish_timer == 0.0
 
 
+def test_a_second_boss_type_uses_the_same_layer() -> None:
+    """The layer must not branch on boss identity: another type just works."""
+    from src.simulation.data.provider import shipped_gameplay_data
+    from src.simulation.entities.enemies.factory import create_enemy
+
+    config = shipped_gameplay_data().enemies["seer"]
+    assert config.boss is not None
+    enemy = create_enemy(
+        "seer",
+        config=config,
+        pos=(0.0, 0.0),
+        groups=pygame.sprite.Group(),
+        collision_sprites=pygame.sprite.Group(),
+        player_reference=None,
+    )
+    assert enemy.boss_mind is not None
+    assert enemy.boss_mind.moves(enemy.boss_state()) == config.boss.phases[0].moves
+
+
+def test_the_mind_owns_the_punish_window_and_the_moveset() -> None:
+    from src.simulation.boss.mind import BossMind
+    from src.simulation.boss.state import BossMindState
+
+    config = BossConfig(
+        phases=(
+            BossPhase(1.0, moves=("claw_swipe",), punish_window_s=0.7, speed_mult=1.0),
+            BossPhase(0.5, moves=("claw_reach",), punish_window_s=1.4, speed_mult=1.2),
+        ),
+        enrage_at=0.4,
+        enrage_speed_mult=1.5,
+    )
+    mind = BossMind(config)
+    first = BossMindState(0)
+    assert mind.punish_window(first) == 0.7
+    assert mind.moves(first) == ("claw_swipe",)
+    assert mind.speed_mult(first) == 1.0
+
+    enraged = BossMindState(1, enraged=True)
+    assert mind.punish_window(enraged) == 1.4
+    assert mind.moves(enraged) == ("claw_reach",)
+    assert mind.speed_mult(enraged) == pytest.approx(1.2 * 1.5)
+
+
+def test_introducing_the_boss_is_idempotent() -> None:
+    from src.simulation.boss.mind import BossMind
+    from src.simulation.boss.state import BossMindState
+
+    mind = BossMind(BossConfig(phases=(BossPhase(1.0),), transition_invuln_s=0.75))
+    state, intent = mind.introduce(BossMindState())
+    assert state.introduced is True
+    assert intent.invulnerable_s == 0.75
+    again, second = mind.introduce(state)
+    assert again == state
+    assert second.invulnerable_s == 0.0
+
+
+def test_the_arena_intro_is_played_once() -> None:
+    boss = _boss()
+    boss.boss_introduce()
+    assert boss.boss_introduced is True
+    assert boss.vitals.invincibility_timer == pytest.approx(0.75)
+
+    boss.vitals.invincibility_timer = 0.0
+    boss.boss_introduce()
+    assert boss.vitals.invincibility_timer == 0.0
+
+
 def test_a_hurt_boss_enrages_and_speeds_up() -> None:
     boss = _boss()
     boss.boss_config = BossConfig(

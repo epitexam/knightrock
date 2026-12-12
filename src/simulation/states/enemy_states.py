@@ -1234,10 +1234,9 @@ class EnemyAttackState(State["Enemy"]):
         reward for reading the pattern, and it is data, not a lucky pause.
         """
         if not self.entity.combat.is_attacking:
-            boss = self.entity.boss_config
-            if boss is not None and boss.phases:
-                phase = boss.phases[min(self.entity.boss_phase, len(boss.phases) - 1)]
-                self.entity.boss_punish_timer = phase.punish_window_s
+            if self.entity.boss_config is not None:
+                # The mind owns the policy; the entity only holds the timer.
+                self.entity.boss_punish_timer = self.entity.boss_punish_window()
             return EnemyState.IDLE
         self._try_chain()
         return None
