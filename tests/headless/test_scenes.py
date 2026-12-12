@@ -492,6 +492,20 @@ def test_gameplay_death_limit_pushes_game_over(manager: SceneManager):
     assert isinstance(manager.current, GameOverScene)
 
 
+def test_the_gameplay_scene_flushes_the_combat_trace(manager: SceneManager, monkeypatch) -> None:
+    """The dump is buffered in the tick and written once per frame."""
+    from unittest.mock import Mock
+
+    scene = GameplayScene(manager.game, level=_make_level(manager.game))
+    manager.switch(scene)
+    flush = Mock()
+    monkeypatch.setattr(scene.level.gameplay_loop, "flush_combat_trace", flush)
+
+    scene.update(1 / 60)
+
+    flush.assert_called_once()
+
+
 def test_gameplay_completed_without_next_level_shows_victory(manager: SceneManager, monkeypatch):
     # The registry may hold more levels (debug discovers them); this is about
     # the last one, so "no next level" is pinned rather than left to the disk.

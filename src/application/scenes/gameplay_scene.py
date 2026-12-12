@@ -124,6 +124,9 @@ class GameplayScene(Scene):
                 return  # debug freeze: the frame still renders, the sim holds still
             self._step_pending = False
         self.level.update(delta_time)
+        # The debug trace is buffered during the tick and written once a frame:
+        # file I/O never runs inside the fixed tick.
+        self.level.gameplay_loop.flush_combat_trace()
 
         if self.level.exit_reached:
             self._advance_level()

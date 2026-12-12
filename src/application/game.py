@@ -194,9 +194,6 @@ class Game:
         """Apply new settings; the policy lives in :class:`SettingsCoordinator`."""
         self._settings_coordinator.apply(settings)
 
-    def _apply_panel_scale(self, settings: UserSettings) -> None:
-        self._settings_coordinator.apply_panel_scale(settings)
-
     def _invalidate_assets(self) -> None:
         self._settings_coordinator.invalidate_assets()
 

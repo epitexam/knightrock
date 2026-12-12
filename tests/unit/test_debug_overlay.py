@@ -837,6 +837,7 @@ def test_frozen_scene_holds_the_simulation(monkeypatch: pytest.MonkeyPatch) -> N
     calls = {"level": 0}
     game = game_shape()  # no input_manager: the scene must not need one
     level = SimpleNamespace(
+        gameplay_loop=SimpleNamespace(flush_combat_trace=lambda: None),
         update=lambda dt: calls.__setitem__("level", calls["level"] + 1),
         exit_reached=False,
         deaths=0,
@@ -863,6 +864,7 @@ def test_step_key_advances_one_tick_while_frozen(monkeypatch: pytest.MonkeyPatch
     calls = {"level": 0}
     game = game_shape()
     level = SimpleNamespace(
+        gameplay_loop=SimpleNamespace(flush_combat_trace=lambda: None),
         update=lambda dt: calls.__setitem__("level", calls["level"] + 1),
         exit_reached=False,
         deaths=0,

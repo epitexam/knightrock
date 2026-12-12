@@ -46,15 +46,6 @@ if TYPE_CHECKING:
 GAP = 8
 
 
-def _fit_line(text: str, font: pygame.font.Font, width: int) -> str:
-    """Ellipsize a single header line so it never runs outside the panel."""
-    if font.size(text)[0] <= width:
-        return text
-    while text and font.size(text + "…")[0] > width:
-        text = text[:-1]
-    return text.rstrip() + "…"
-
-
 def _wrap_lines(text: str, font: pygame.font.Font, width: int, limit: int = 2) -> list[str]:
     """Greedy word wrap, capped at ``limit`` lines with an ellipsis on the last."""
     words = text.split()

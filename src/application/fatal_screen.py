@@ -40,13 +40,9 @@ from src.shared.colors import Colors
 # The menu palette (src/presentation/ui/styles.py mirrors Colors). No alarm-red dialog:
 # this is the same dark panel, grey border and gold selection as the menus.
 BACKGROUND = Colors.dark_grey
-PANEL_BG = (20, 22, 26)
-TEXT_BG = (16, 18, 22)
 BORDER = Colors.panel_border
 TEXT = Colors.text_muted
 TITLE = Colors.text_title
-ACCENT = Colors.gold
-DARK_TEXT = Colors.black
 
 GRACE_SECONDS = 0.35
 ERROR_FILE = "knightrock-error.txt"
@@ -270,29 +266,6 @@ def _handle_event(
 def _copy_error(text: str) -> str:
     """Put the whole traceback on the clipboard and save it as a file."""
     return ErrorReport.from_text(text).copy(tempfile.gettempdir())
-
-
-def _button(
-    surface: pygame.Surface,
-    rect: pygame.Rect,
-    label: str,
-    font: pygame.font.Font,
-    *,
-    active: bool,
-) -> None:
-    """A menu-style row: gold bar behind the row a press would act on."""
-    if active:
-        surface.fill(ACCENT, rect)
-        color = DARK_TEXT
-    else:
-        surface.fill(PANEL_BG, rect)
-        color = TEXT
-    pygame.draw.rect(surface, BORDER, rect, width=1, border_radius=3)
-    glyph = font.render(label, False, color)
-    surface.blit(
-        glyph,
-        (rect.centerx - glyph.get_width() // 2, rect.centery - glyph.get_height() // 2),
-    )
 
 
 def _draw(
