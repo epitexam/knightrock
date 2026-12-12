@@ -397,3 +397,32 @@ def test_the_belief_state_round_trips_and_is_bounded() -> None:
 
     restored.load_state("not a tuple")
     assert restored.cells == {}
+
+
+def test_taking_hearing_leaves_interests() -> None:
+    from src.simulation.perception.signal import Modality, Signal, SignalBoard
+
+    board = SignalBoard()
+    board.emit(Signal(Modality.INTEREST, "corpse", 1.0, 2.0, 0.6))
+    board.emit(Signal(Modality.HEARING, "footstep", 3.0, 4.0, 0.5))
+
+    hearing = board.take(Modality.HEARING)
+    assert [signal.kind for signal in hearing] == ["footstep"]
+    assert [signal.kind for signal in board.signals] == ["corpse"]
+
+    interest = board.take(Modality.INTEREST)
+    assert [signal.kind for signal in interest] == ["corpse"]
+    assert board.signals == []
+
+
+def test_the_interest_cap_holds_on_a_shared_board() -> None:
+    from src.simulation.perception.interests import InterestBoard
+    from src.simulation.perception.signal import SignalBoard
+
+    shared = SignalBoard(limit=64)
+    board = InterestBoard(shared, limit=2)
+    for index in range(4):
+        board.emit("corpse", float(index * 10), 0.0, priority=index)
+
+    assert len(board.interests) == 2
+    assert {item.priority for item in board.interests} == {2, 3}

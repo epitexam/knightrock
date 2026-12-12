@@ -500,3 +500,15 @@ def test_a_chasing_enemy_shouts() -> None:
     state = EnemyChaseState(entity)
     state.enter()
     assert entity.render_hints.bark_key == "bark.alert"
+
+
+def test_the_alert_bark_wins_over_the_thought_bark() -> None:
+    from src.shared.render_hints import RenderHints
+
+    entity = _stub(phase=Phase.ALERT, visible=True)
+    entity.render_hints = RenderHints()
+    entity.render_hints.pop_bark("bark.flank", 1.0)
+
+    EnemyChaseState(entity).enter()
+
+    assert entity.render_hints.bark_key == "bark.alert"
