@@ -453,6 +453,49 @@ class PerceptionLayer:
         self._scaled_cache[key] = cached
         return cached
 
+    #: Phase colours for the combat tell: the band over a swinging fighter.
+    _ATTACK_PHASE_COLORS: dict[str, Color] = {
+        "startup": Colors.debug_lkp,
+        "active": Colors.debug_awareness,
+        "recovery": Colors.text_muted,
+    }
+
+    def draw_combat_tells(
+        self,
+        sprites: Iterable[pygame.sprite.Sprite],
+        camera: Camera,
+    ) -> None:
+        """Draw a short phase band over an attacking fighter.
+
+        Gold while it winds up, red while the hitbox is live, grey while it
+        recovers -- the three questions a player asks about an incoming blow.
+        A red fang under the band marks an unblockable one.
+        """
+        surface = self.renderer.surface
+        for sprite in sprites:
+            state = getattr(getattr(sprite, "combat", None), "state", None)
+            attack = getattr(state, "attack_name", None)
+            hitbox = getattr(sprite, "hitbox", None)
+            if attack is None or hitbox is None or not camera.is_visible(hitbox):
+                continue
+            sub = getattr(getattr(state, "sub_state", None), "value", "")
+            color = self._ATTACK_PHASE_COLORS.get(sub)
+            if color is None:
+                continue
+            screen = camera.apply(hitbox)
+            width = max(6, min(20, int(screen.width) // 2))
+            band = pygame.Rect(0, 0, width, 3)
+            band.midbottom = (screen.centerx, screen.top - 3)
+            pygame.draw.rect(surface, color, band)
+            phase = getattr(state, "current_phase_def", None)
+            if bool(getattr(getattr(phase, "hit", None), "unblockable", False)):
+                fang = [
+                    (band.centerx, band.top - 6),
+                    (band.left - 2, band.top),
+                    (band.right + 2, band.top),
+                ]
+                pygame.draw.polygon(surface, Colors.debug_awareness, fang)
+
     #: A sound ring lives this long, grows to this radius and thins as it goes.
     _RING_LIFE_S = 0.5
     _RING_MIN_RADIUS = 6.0

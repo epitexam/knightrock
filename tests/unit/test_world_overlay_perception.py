@@ -189,6 +189,45 @@ def test_the_cone_fan_has_no_angular_gap_larger_than_its_step() -> None:
     assert max(gaps) <= CONE_MAX_STEP_RAD + 1e-6
 
 
+def _attacking_enemy(*, unblockable: bool = False, sub: str = "startup") -> SimpleNamespace:
+    return overlay_entity(
+        combat=SimpleNamespace(
+            state=SimpleNamespace(
+                attack_name="claw_swipe",
+                sub_state=SimpleNamespace(value=sub),
+                current_phase_def=SimpleNamespace(hit=SimpleNamespace(unblockable=unblockable)),
+            )
+        )
+    )
+
+
+def test_an_attacking_enemy_gets_a_phase_band(world_ui: WorldUI, camera: Camera) -> None:
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_combat_tells([_attacking_enemy()], camera)
+    assert lit_pixels(world_ui.surface) > 0
+
+
+def test_an_unblockable_attack_gets_a_red_fang(world_ui: WorldUI, camera: Camera) -> None:
+    from src.shared.colors import Colors
+
+    enemy = _attacking_enemy(unblockable=True)
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_combat_tells([enemy], camera)
+    screen = camera.apply(enemy.hitbox)
+    red = Colors.debug_awareness
+    assert any(
+        world_ui.surface.get_at((x, y))[:3] == red
+        for x in range(int(screen.left), int(screen.right))
+        for y in range(int(screen.top) - 10, int(screen.top))
+    )
+
+
+def test_no_band_without_an_attack(world_ui: WorldUI, camera: Camera) -> None:
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_combat_tells([overlay_entity()], camera)
+    assert lit_pixels(world_ui.surface) == 0
+
+
 def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Camera) -> None:
     def lit(mark: str) -> int:
         enemy = overlay_entity(

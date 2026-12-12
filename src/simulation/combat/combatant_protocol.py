@@ -414,3 +414,7 @@ class Combatant(Protocol):
     def on_deflected(self, source_center_x: float) -> None:
         """This fighter's blow was stopped by a guard on the side of ``source_center_x``."""
         ...
+
+    def attack_track_target_x(self) -> float | None:
+        """Where a wind-up may re-aim, if anywhere (``None`` keeps it locked)."""
+        ...

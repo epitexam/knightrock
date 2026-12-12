@@ -160,6 +160,7 @@ class Enemy(Entity):
     behavior_flags: frozenset[str]
     stealth_takedown: bool
     think_weights: Mapping[str, float]
+    chains: tuple[tuple[str, ...], ...]
     boss_config: BossConfig | None
     boss_phase: int
     #: Whether the arena entrance beat has played for this boss. Snapshot: a
@@ -303,6 +304,7 @@ class Enemy(Entity):
         self.behavior_flags = config.behavior_flags
         self.stealth_takedown = config.stealth_takedown
         self.think_weights = dict(config.think_weights)
+        self.chains = tuple(tuple(chain) for chain in config.chains)
         self.boss_config = config.boss
         self.boss_phase = 0
         self.boss_introduced = False
@@ -857,6 +859,15 @@ class Enemy(Entity):
             # Nothing incoming: keep a guard up, but the height is a guess.
             self.guard = Height.HIGH if self.rng.random() < 0.5 else Height.LOW
             self.guard_timer = self.rng.uniform(GuardSettings.SWITCH_MIN, GuardSettings.SWITCH_MAX)
+
+    def attack_track_target_x(self) -> float | None:
+        """The player's centre, when it has crossed the body far enough to matter."""
+        player = self.player
+        if player is None:
+            return None
+        if abs(player.hitbox.centerx - self.hitbox.centerx) <= CombatSettings.TRACK_DEADBAND_PX:
+            return None
+        return player.hitbox.centerx
 
     def _incoming_phase(self) -> PhaseDefinition | None:
         """The player's current attack phase, if it is close and facing enough to read."""

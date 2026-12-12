@@ -145,6 +145,27 @@ def _read_think_weights(raw: JsonValue, where: str) -> dict[str, float]:
     return weights
 
 
+def _read_chains(
+    raw: JsonValue, where: str, attacks: dict[MoveId, AttackDefinition]
+) -> tuple[tuple[str, ...], ...]:
+    """Authored attack strings: at least two known moves each."""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise GameplayDataError(f"{where}: 'chains' must be a list")
+    chains: list[tuple[str, ...]] = []
+    for index, entry in enumerate(raw):
+        at = f"{where}[{index}]"
+        names = read_strings(entry, at)
+        if len(names) < 2:
+            raise GameplayDataError(f"{at}: a chain needs at least two moves")
+        for name in names:
+            if name not in attacks:
+                raise GameplayDataError(f"{at}: {name!r} is not one of this enemy's attacks")
+        chains.append(tuple(names))
+    return tuple(chains)
+
+
 def _read_behavior_flags(raw: JsonValue, where: str) -> frozenset[str]:
     """The optional behaviours a type turns on, each from the known set."""
     if raw is None:
@@ -340,6 +361,7 @@ def read_enemy_config(
                 raw.get("stealth_takedown", True), f"{where}.stealth_takedown"
             ),
             think_weights=_read_think_weights(raw.get("think_weights"), f"{where}.think_weights"),
+            chains=_read_chains(raw.get("chains"), f"{where}.chains", attacks),
             patrol_interval=read_number(
                 raw.get("patrol_interval", 2.0), f"{where}.patrol_interval"
             ),
@@ -464,6 +486,7 @@ def enemy_config_to_dict(config: EnemyConfig) -> dict[str, object]:
         "behavior_flags": sorted(config.behavior_flags),
         "stealth_takedown": config.stealth_takedown,
         **({"think_weights": dict(config.think_weights)} if config.think_weights else {}),
+        **({"chains": [list(chain) for chain in config.chains]} if config.chains else {}),
         **({"boss": boss_config_to_dict(config.boss)} if config.boss is not None else {}),
         "vision_range": config.vision_range,
         "vision_fov_deg": config.vision_fov_deg,

@@ -121,6 +121,10 @@ class Combat:
     #: (1 to 2) its shape and its reach are ``1 + GAIN * (m - 1)`` times the
     #: uncharged one's -- half again as long, held to the end.
     CHARGE_REACH_GAIN = 0.5
+    #: How far a target must cross the body before a wind-up re-aims at it.
+    #: Below this the swing keeps its direction: the point is to follow a
+    #: dash-through, not to home on every pixel.
+    TRACK_DEADBAND_PX = 16.0
 
     HURT_DURATION = 0.4
     PLAYER_HURT_DURATION = 0.12

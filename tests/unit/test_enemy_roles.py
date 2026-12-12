@@ -58,6 +58,7 @@ def _stub(
         boss_config=None,
         boss_phase=0,
         recent_moves=(),
+        chains=(),
         boss_punish_timer=0.0,
         boss_speed_mult=1.0,
         engagement_side=1.0,
@@ -475,6 +476,17 @@ def test_move_diagnostics_reports_range_reach_target_and_lunge() -> None:
     assert lunge >= 0.0
 
 
+def test_tracking_has_a_deadband() -> None:
+    enemy = _real_enemy()
+    # ``_player(x)`` puts the player's *centre* at x + its half width.
+    enemy.player = _player(enemy.hitbox.centerx - 20.0 + 4.0)
+    assert enemy.attack_track_target_x() is None  # too close to matter
+    enemy.player = _player(enemy.hitbox.centerx - 20.0 + 200.0)
+    assert enemy.attack_track_target_x() == enemy.player.hitbox.centerx
+    enemy.player = None
+    assert enemy.attack_track_target_x() is None
+
+
 def test_move_report_has_a_line_per_move() -> None:
     enemy = _real_enemy()
     report = enemy.move_report()
@@ -711,6 +723,37 @@ def test_hop_leaves_the_ground() -> None:
     state = _chase(entity)
     state.update(1 / 60)
     assert entity.velocity.y == -500.0
+
+
+def test_an_authored_chain_wins_over_the_generic_choice() -> None:
+    from src.simulation.combat.attack_state import AttackStateMachine
+    from src.simulation.entities.enemies.schema import EnemyMove
+    from src.simulation.states.enemy_states import EnemyAttackState
+
+    class _Chainable(AttackStateMachine):
+        def __init__(self) -> None:
+            super().__init__({})
+            self.attack_name = "claw_swipe"
+
+        def can_cancel_into(self, attack_name: object) -> bool:
+            return True
+
+    entity = _stub()
+    entity.combat = SimpleNamespace(
+        is_attacking=True, state=_Chainable(), start_attack=Mock(return_value=True)
+    )
+    entity.moves = (EnemyMove("claw_swipe", 60.0), EnemyMove("claw_reach", 80.0))
+    entity.chains = (("claw_swipe", "claw_reach"),)
+    entity.plan_chain = Mock()
+    entity.remember_move = Mock()
+    attack = EnemyAttackState(entity)
+    attack.chain_left = 2
+
+    attack.update(1 / 60)
+
+    entity.combat.start_attack.assert_called_once()
+    entity.plan_chain.assert_not_called()  # the authored string decided
+    entity.remember_move.assert_called_once_with("claw_reach")
 
 
 def test_regroup_walks_toward_the_nearest_ally() -> None:

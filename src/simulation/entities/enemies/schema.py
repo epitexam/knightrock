@@ -103,6 +103,10 @@ class EnemyConfig:
     #: Whether an unnoticed blow from behind is lethal. A big armored type can
     #: refuse it, which turns the takedown into a puzzle rather than a rule.
     stealth_takedown: bool = True
+    #: Authored attack strings, e.g. ``[("claw_swipe", "claw_reach")]``. The
+    #: attack state follows one when its frame data allows the link, before
+    #: falling back to the generic scored choice.
+    chains: tuple[tuple[str, ...], ...] = ()
     #: Multipliers on the decision layer's inputs, by input name: a rusher
     #: shrugs off the player's swing (low ``player_attacking``), a skirmisher
     #: respects it more. This is how each type thinks differently without code.

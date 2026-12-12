@@ -827,6 +827,15 @@ class Entity:
         """
         return False
 
+    def attack_track_target_x(self) -> float | None:
+        """Where a wind-up may re-aim, if anywhere.
+
+        ``None`` keeps the attack locked to the facing it started with -- the
+        player's case. An enemy returns the target's centre so a blow can follow
+        it across the body during startup, never once the hitbox is live.
+        """
+        return None
+
     def on_hit_confirmed(
         self, target: Combatant, combo_advanced: bool, result: DamageResult
     ) -> None:

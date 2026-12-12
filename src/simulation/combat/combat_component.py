@@ -535,7 +535,13 @@ class CombatComponent:
 
         self.combo.update(delta_time)
         self.charging.update(delta_time)
-        self.state.resolve_facing(self._entity.facing_right)
+        # Tracking is the entity's answer: an enemy re-aims during its wind-up
+        # at a target that crossed it; the player stays locked.
+        track_x = self._entity.attack_track_target_x()
+        facing = self._entity.facing_right
+        if track_x is not None:
+            facing = track_x >= self._entity.hitbox.centerx
+        self.state.resolve_facing(facing, allow_track=track_x is not None)
         self.state.update(delta_time)
         # An attack that has run out of frames without landing is a whiff: the
         # arming it took is spent here rather than left for the next hit to

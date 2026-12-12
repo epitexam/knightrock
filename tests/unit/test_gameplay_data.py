@@ -289,6 +289,55 @@ def _boss_enemy(boss: dict) -> dict:
     }
 
 
+def test_read_enemies_file_with_authored_chains(tmp_path: Path) -> None:
+    attack_sets = {"goblin": dict(GOBLIN_ATTACKS)}
+    doc = {
+        "version": 1,
+        "enemies": {
+            "goblin": {
+                "size": [36.0, 48.0],
+                "color": [60, 130, 60],
+                "health": 60.0,
+                "attacks": "goblin",
+                "chains": [["claw_swipe", "claw_reach"]],
+            }
+        },
+    }
+    path = _write(tmp_path / "enemies.json", doc)
+
+    config = read_enemies_file(path, attack_sets)["goblin"]
+
+    assert config.chains == (("claw_swipe", "claw_reach"),)
+    assert enemy_config_to_dict(config)["chains"] == [["claw_swipe", "claw_reach"]]
+
+
+@pytest.mark.parametrize(
+    ("chains", "message"),
+    [
+        ([["claw_swipe"]], "at least two"),
+        ([["claw_swipe", "no_such_move"]], "not one of this enemy's attacks"),
+    ],
+)
+def test_a_malformed_chain_is_refused(tmp_path: Path, chains: list, message: str) -> None:
+    attack_sets = {"goblin": dict(GOBLIN_ATTACKS)}
+    doc = {
+        "version": 1,
+        "enemies": {
+            "goblin": {
+                "size": [36.0, 48.0],
+                "color": [60, 130, 60],
+                "health": 60.0,
+                "attacks": "goblin",
+                "chains": chains,
+            }
+        },
+    }
+    path = _write(tmp_path / "enemies.json", doc)
+
+    with pytest.raises(GameplayDataError, match=message):
+        read_enemies_file(path, attack_sets)
+
+
 def test_read_enemies_file_with_a_boss_block(tmp_path: Path) -> None:
     attack_sets = {"goblin": dict(GOBLIN_ATTACKS)}
     doc = {

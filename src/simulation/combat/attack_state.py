@@ -150,22 +150,25 @@ class AttackStateMachine:
             return phase.startup_frames + self.frame_counter
         return self.frame_counter
 
-    def resolve_facing(self, entity_facing: bool) -> None:
-        """Lock the facing direction on the first frame of the attack.
+    def resolve_facing(self, entity_facing: bool, allow_track: bool = False) -> None:
+        """Lock the facing direction, with a bounded re-aim during the wind-up.
 
-        In a deterministic network model, facing is resolved from the
-        entity's state on the exact frame the attack begins, rather than
-        being passed as an input parameter.
-
-        Parameters
-        ----------
-        entity_facing : bool
-            The entity's current facing direction this frame.
+        Facing is resolved from the entity's state, never passed as a player
+        input. By default the lock is final on the first frame, which is what
+        the player's attacks do. ``allow_track`` lets a caller re-resolve it
+        while the attack is still in STARTUP -- an enemy following a target
+        that stepped across it -- and never once the hitbox is live.
         """
-        if self._locked_facing is None and self.attack_name is not None:
-            attack = self.current_attack_def
-            if attack and attack.lock_direction:
-                self._locked_facing = entity_facing
+        if self.attack_name is None:
+            return
+        attack = self.current_attack_def
+        if attack is None or not attack.lock_direction:
+            return
+        if self._locked_facing is not None and not (
+            allow_track and self.sub_state is PhaseState.STARTUP
+        ):
+            return
+        self._locked_facing = entity_facing
 
     def can_cancel_into(self, attack_name: MoveId) -> bool:
         """Check whether the current recovery allows cancelling into the given attack.

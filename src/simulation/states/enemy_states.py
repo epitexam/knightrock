@@ -1046,6 +1046,13 @@ class EnemyAttackState(State["Enemy"]):
         if not isinstance(state, AttackStateMachine):
             return  # a null combat has nothing to chain
         current = state.attack_name
+        # An authored string wins when the frame data allows its next link.
+        for chain in self.entity.chains:
+            if len(chain) >= 2 and chain[0] == current and state.can_cancel_into(move_id(chain[1])):
+                if combat.start_attack(move_id(chain[1])):
+                    self.entity.remember_move(chain[1])
+                    self.chain_left -= 1
+                return
         candidates = [
             move
             for move in self.entity.moves
