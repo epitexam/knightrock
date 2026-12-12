@@ -67,6 +67,7 @@ def _stub(
         boss_speed_mult=1.0,
         engagement_side=1.0,
         thought="",
+        render_hints=RenderHints(),
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
         platform_graph=None,

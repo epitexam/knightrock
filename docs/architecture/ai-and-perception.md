@@ -56,7 +56,9 @@ toward one shape, `Signal(modality, kind, x, y, intensity, priority, source_id,
 age)` in `src/simulation/perception/signal.py`. The `SignalBoard` ages them,
 bounds them and serializes as plain tuples. Hearing already speaks it: the
 `NoiseQueue` is an adapter that turns the producers' ergonomic `Noise` into a
-hearing signal. Interests and any future sense are meant to join it.
+hearing signal, and the blackboard's one `SignalBoard` carries both sounds and
+interests: the queue takes only its own channel, so draining hearing never
+steals a lingering corpse.
 
 Senses are registered, not hardcoded: `PerceptionSystem.senses` holds
 `SightSense` and `HearingSense` from `src/simulation/perception/senses.py`, each
@@ -92,9 +94,9 @@ literals in the systems.
 
 ## Roles and words
 
-Exclusive squad roles live in one `RoleCoordinator` (`ai/roles.py`), a snapshot
-port: one holder per role, released explicitly and purged against the living
-roster each tick. The rank-based split stays as the fallback when no coordinator
+Exclusive squad roles (`flank`, `blocker`, `ranged`) live in one
+`RoleCoordinator` (`ai/roles.py`), a snapshot port: one holder per role,
+released role by role and purged against the living roster each tick. The rank-based split stays as the fallback when no coordinator
 is wired.
 
 Barks are a text *key* on `RenderHints` (`bark.suspicious`), never a string: the

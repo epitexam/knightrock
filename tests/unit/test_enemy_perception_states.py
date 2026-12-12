@@ -81,6 +81,8 @@ def _stub(
         announce=Mock(),
         dismissed_timer=0.0,
         face_towards=Mock(),
+        face_player=Mock(),
+        plan_move=Mock(return_value="claw_swipe"),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
         turn_enabled=False,
@@ -488,3 +490,13 @@ def test_a_suspicious_enemy_shouts_its_doubt() -> None:
     state.enter()
     assert entity.render_hints.bark_key == "bark.suspicious"
     assert entity.render_hints.bark_timer > 0.0
+
+
+def test_a_chasing_enemy_shouts() -> None:
+    from src.shared.render_hints import RenderHints
+
+    entity = _stub(phase=Phase.ALERT, visible=True)
+    entity.render_hints = RenderHints()
+    state = EnemyChaseState(entity)
+    state.enter()
+    assert entity.render_hints.bark_key == "bark.alert"

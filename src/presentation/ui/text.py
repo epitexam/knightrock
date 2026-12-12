@@ -136,6 +136,7 @@ ENGLISH: dict[str, str] = {
     "controls.attack_2": "Punch / kick",
     "controls.shoot": "Shoot",
     "bark.suspicious": "Hm?",
+    "bark.alert": "There!",
     "bark.flank": "Round the side.",
     "bark.respect": "Not that.",
     "bark.punish": "Now!",

@@ -682,11 +682,11 @@ class Enemy(Entity):
         self.render_hints.ai_scores = ranked(inputs, THINKER_DECISIONS)[:3]
         # One flanker at a time: a second one would take the same side and the
         # squad would be no better spread than without the role.
-        if choice == "flank":
-            if not self._claim_role("flank"):
-                choice = "engage"
-        else:
-            self._release_role("flank")
+        wanted = self._wanted_role(choice)
+        if wanted is not None and not self._claim_role(wanted):
+            choice = "engage"
+            wanted = None
+        self._release_roles_except(wanted)
         if choice != self.thought:
             self.think_pending = choice
             self.think_reaction = AI.THINK_REACTION_S
@@ -709,11 +709,27 @@ class Enemy(Entity):
             return coordinator.claim(role, self.id)
         return not self._flank_taken()
 
+    def _wanted_role(self, choice: str) -> str | None:
+        """The exclusive role a thought asks for, if any."""
+        if choice == "flank":
+            return "flank"
+        if choice == "hold":
+            return "blocker"
+        if self.role == "artillery" and choice in ("engage", "press"):
+            return "ranged"
+        return None
+
     def _release_role(self, role: str) -> None:
-        """Give the role back when the thought leaves it."""
+        """Give one role back when the thought leaves it."""
         coordinator = self.role_coordinator
         if coordinator is not None:
-            coordinator.release(self.id)
+            coordinator.release_role(role, self.id)
+
+    def _release_roles_except(self, wanted: str | None) -> None:
+        """Drop every coordinated role the current thought does not use."""
+        for role in ("flank", "blocker", "ranged"):
+            if role != wanted:
+                self._release_role(role)
 
     def _flank_taken(self) -> bool:
         """Whether another engaged ally is already the flanker."""

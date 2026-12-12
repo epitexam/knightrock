@@ -9,6 +9,7 @@ import pygame
 import pytest
 from pygame.math import Vector2
 
+from src.shared.render_hints import RenderHints
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.enemies.schema import EnemyConfig
 from src.simulation.perception.awareness import Phase
@@ -255,6 +256,7 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         boss_speed_mult=1.0,
         engagement_side=1.0,
         thought="",
+        render_hints=RenderHints(),
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
         platform_graph=None,

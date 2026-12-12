@@ -499,8 +499,7 @@ class CardLayer:
         ]
         if tactical is not None and tactical != float("inf"):
             line.append((f" @{tactical:.0f}", Colors.light_grey))
-        if getattr(sprite, "boss_config", None) is not None:
-            line.append((f" P{getattr(sprite, 'boss_phase', 0)}", Colors.gold))
+        line.extend(CardLayer._boss_token(sprite))
         # The most pressing stimulus, with its channel: the "why" behind the
         # thought, per sense, without a second panel.
         stimulus = best_stimulus(getattr(perception, "stimuli", ()))
@@ -531,6 +530,17 @@ class CardLayer:
                 line.append((f" last {recent[-1]}", Colors.gold))
                 line.extend(CardLayer._reach_gap(sprite, recent[-1]))
         return line
+
+    @staticmethod
+    def _boss_token(sprite: pygame.sprite.Sprite) -> list[tuple[str, Color]]:
+        """Phase and action of a boss, or nothing for an ordinary enemy."""
+        if getattr(sprite, "boss_config", None) is None:
+            return []
+        tokens = [(f" P{getattr(sprite, 'boss_phase', 0)}", Colors.gold)]
+        action = getattr(sprite, "boss_action", "")
+        if action:
+            tokens.append((f" {action}", Colors.light_grey))
+        return tokens
 
     @staticmethod
     def _reach_gap(sprite: pygame.sprite.Sprite, name: str) -> list[tuple[str, Color]]:

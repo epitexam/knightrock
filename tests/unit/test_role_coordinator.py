@@ -38,3 +38,14 @@ def test_the_claims_round_trip():
     assert repr(restored.save_state()) == repr(saved)
     restored.load_state("bad")
     assert restored.holders == {}
+
+
+def test_releasing_one_role_leaves_the_others():
+    coordinator = RoleCoordinator()
+    coordinator.claim("flank", "a")
+    coordinator.claim("blocker", "a")
+    coordinator.release_role("flank", "a")
+    assert coordinator.holder("flank") is None
+    assert coordinator.holder("blocker") == "a"
+    coordinator.release_role("blocker", "b")  # not the holder: no effect
+    assert coordinator.holder("blocker") == "a"

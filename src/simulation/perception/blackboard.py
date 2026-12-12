@@ -15,18 +15,19 @@ from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.interests import InterestBoard
 from src.simulation.perception.signal import SignalBoard
+from src.simulation.settings import Perception as PerceptionSettings
 
 
 class WorldBlackboard:
     """The world-facing memory: signals, belief, interests and alert."""
 
     def __init__(self) -> None:
-        #: Sounds emitted this tick, heard the next.
-        self.signals = SignalBoard()
+        #: Every signal: sounds emitted this tick, interests left in the world.
+        self.signals = SignalBoard(limit=PerceptionSettings.SIGNAL_MAX)
         #: Where the player probably is, shared by every guard.
         self.belief = BeliefMap()
-        #: Noticed things each guard must see for itself.
-        self.interests = InterestBoard()
+        #: A view over the same signals, on the interest channel.
+        self.interests = InterestBoard(self.signals)
         #: The encounter's mood and its phase ladder.
         self.alert = AlertBoard()
 
@@ -35,15 +36,14 @@ class WorldBlackboard:
         return (
             self.signals.save_state(),
             self.belief.save_state(),
-            self.interests.save_state(),
             self.alert.save_state(),
         )
 
     def load_state(self, state: object) -> None:
         """Restore each board; an unknown shape restores them empty."""
-        if not isinstance(state, tuple) or len(state) != 4:
+        # Three boards; a four-tuple is the older shape with interests twice.
+        if not isinstance(state, tuple) or len(state) not in (3, 4):
             return
         self.signals.load_state(state[0])
         self.belief.load_state(state[1])
-        self.interests.load_state(state[2])
-        self.alert.load_state(state[3])
+        self.alert.load_state(state[2] if len(state) == 3 else state[3])

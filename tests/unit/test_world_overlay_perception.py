@@ -341,3 +341,18 @@ def test_a_checked_cell_is_drawn_grey(world_ui: WorldUI, camera: Camera) -> None
     center_x, center_y = belief.center_of((1, 1))
     rect = camera.apply(pygame.FRect(center_x - 32.0, center_y - 32.0, 64.0, 64.0))
     assert world_ui.surface.get_at((round(rect.left), round(rect.centery)))[:3] == Colors.grey
+
+
+def test_every_bark_key_has_words() -> None:
+    from src.presentation.ui.text import t
+
+    keys = (
+        "bark.alert",
+        "bark.suspicious",
+        "bark.flank",
+        "bark.respect",
+        "bark.punish",
+        "bark.hurt",
+    )
+    for key in keys:
+        assert t(key) != key, key

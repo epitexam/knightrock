@@ -167,10 +167,12 @@ def test_the_ai_row_shows_the_boss_phase(world_ui) -> None:
         perception=PerceptionState(),
         boss_config=BossConfig(phases=(BossPhase(1.0),)),
         boss_phase=1,
+        boss_action="defeated",
     )
     row = card_rows(world_ui._cards, sprite)
     ai = next(line for line in row if line.startswith("AI"))
     assert "P1" in ai
+    assert "defeated" in ai
 
 
 def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:

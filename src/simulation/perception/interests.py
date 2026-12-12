@@ -32,9 +32,14 @@ class WorldInterest(NamedTuple):
 class InterestBoard:
     """Bounded list of world interests, aged every tick."""
 
-    def __init__(self, limit: int = PerceptionSettings.INTEREST_MAX) -> None:
+    def __init__(
+        self,
+        board: SignalBoard | None = None,
+        limit: int = PerceptionSettings.INTEREST_MAX,
+    ) -> None:
         self.limit = limit
-        self._signals = SignalBoard(limit=limit)
+        # Share the blackboard's one board when given, or own a small one.
+        self._signals = board if board is not None else SignalBoard(limit=limit)
 
     def emit(
         self,

@@ -65,7 +65,7 @@ def _as_targets(value: Target | Iterable[Target] | None) -> tuple[Target, ...]:
     """
     if value is None:
         return ()
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, Iterable):
         return tuple(value)
     return (cast(Target, value),)
 
@@ -98,7 +98,7 @@ class NoiseQueue:
 
     def drain(self) -> tuple[Signal, ...]:
         """Take all pending sounds, leaving the queue empty."""
-        return self._board.drain()
+        return self._board.take(Modality.HEARING)
 
     def save_state(self) -> object:
         """Plain tuples, so a pending sound survives a rollback."""

@@ -93,6 +93,16 @@ class SignalBoard:
         """The live signals on one channel, in emission order."""
         return tuple(item for item in self.signals if item.modality is modality)
 
+    def take(self, modality: Modality) -> tuple[Signal, ...]:
+        """Remove and return the signals of one channel, leaving the others.
+
+        The noise queue drains hearing every tick while interests must stay on
+        the board for seconds; a plain drain would steal them.
+        """
+        taken = tuple(item for item in self.signals if item.modality is modality)
+        self.signals = [item for item in self.signals if item.modality is not modality]
+        return taken
+
     def drain(self) -> tuple[Signal, ...]:
         """Take every signal, leaving the board empty."""
         taken = tuple(self.signals)

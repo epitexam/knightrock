@@ -1185,6 +1185,8 @@ class Perception:
     #: this long and only the most pressing few are kept.
     INTEREST_LIFETIME_S = 8.0
     INTEREST_MAX = 16
+    #: One board now carries sounds and interests, so it holds more than either.
+    SIGNAL_MAX = 64
     INTEREST_STRENGTH = 0.6
     #: Stimulus kinds a guard will walk to. A footstep makes it turn and look;
     #: a corpse, a hurt ally or a team alert makes it go and check.

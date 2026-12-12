@@ -250,6 +250,7 @@ class EnemyChaseState(State["Enemy"]):
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         """Enter the state, face the player, pick up chase speed and choose the attack."""
         self.entity.face_player()
+        self.entity.render_hints.pop_bark("bark.alert", Bark.DURATION_S)
         # Aggression scales the approach speed only: the attack data, and so
         # the telegraph, is never a function of it.
         self.entity.speed = (

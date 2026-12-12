@@ -417,3 +417,9 @@ def test_an_empty_source_list_sees_nothing() -> None:
     perceiver = StubPerceiver()
     PerceptionSystem(config()).process(0.1, [perceiver], ())
     assert perceiver.perception.visible is False
+
+
+def test_a_generator_of_targets_is_accepted() -> None:
+    perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [perceiver], iter((StubTarget(150.0),)))
+    assert perceiver.perception.visible is True

@@ -28,6 +28,11 @@ class RoleCoordinator:
         self.holders[role] = entity_id
         return True
 
+    def release_role(self, role: str, entity_id: str) -> None:
+        """Drop one role, but only if this entity holds it."""
+        if self.holders.get(role) == entity_id:
+            del self.holders[role]
+
     def release(self, entity_id: str) -> None:
         """Drop every role this entity holds."""
         for role in [role for role, holder in self.holders.items() if holder == entity_id]:
