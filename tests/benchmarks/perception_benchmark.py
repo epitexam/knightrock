@@ -68,7 +68,9 @@ def main() -> None:
     for index in range(8):
         grid.add(Wall(160.0 + index * 70.0))
     guards = [Guard(hitbox=pygame.FRect(float(index * 60), 0.0, 20.0, 20.0)) for index in range(12)]
-    target = type("Target", (), {"hitbox": pygame.FRect(700.0, 0.0, 20.0, 20.0), "low_stance": False})()
+    target = type(
+        "Target", (), {"hitbox": pygame.FRect(700.0, 0.0, 20.0, 20.0), "low_stance": False}
+    )()
     system = PerceptionSystem(PerceptionConfig())
 
     def tick() -> None:

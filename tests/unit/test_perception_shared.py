@@ -178,7 +178,23 @@ def test_the_signal_board_drains_and_round_trips() -> None:
     saved = board.save_state()
     drained = board.drain()
     assert len(drained) == 1 and board.is_empty()
-    assert repr(saved) == repr(((Modality.SMELL.value, "trail", 1.5, 2.5, 0.7, 1, 42, 0.0),))
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    assert repr(saved) == repr(
+        (
+            (
+                Modality.SMELL.value,
+                "trail",
+                1.5,
+                2.5,
+                0.7,
+                1,
+                42,
+                0.0,
+                PerceptionSettings.STIMULUS_LIFETIME_S,
+            ),
+        )
+    )
     restored = SignalBoard()
     restored.load_state(saved)
     assert restored.signals == list(drained)

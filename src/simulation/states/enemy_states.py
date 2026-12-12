@@ -15,7 +15,7 @@ from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
 from src.simulation.physics.platform_graph import RouteStep, Step
 from src.simulation.physics.spatial_hash import collider_box
-from src.simulation.settings import AI, CombatBrain, EnemyJump
+from src.simulation.settings import AI, Bark, CombatBrain, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
 from src.simulation.states.reaction_states import (
@@ -787,6 +787,7 @@ class EnemySuspiciousState(State["Enemy"]):
         self.scan_timer = 0.0
         self.renewed = False
         self.target_x, self.target_y = self._source()
+        entity.render_hints.pop_bark("bark.suspicious", Bark.DURATION_S)
         entity.move_axis = 0.0
         entity.speed = entity.patrol_speed
 
@@ -1292,6 +1293,7 @@ class EnemyHurtState(HurtState["Enemy"]):
         honest about being one: it aims a search, it does not reveal a position.
         """
         super().enter(previous, **kwargs)
+        self.entity.render_hints.pop_bark("bark.hurt", Bark.DURATION_S)
         # A hurt ally is a sound the squad reacts to: not a shared position,
         # just a reason to look toward where the shout came from.
         self.entity.announce(1.0, "ally_hurt", priority=2)

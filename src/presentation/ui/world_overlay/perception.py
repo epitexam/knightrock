@@ -16,6 +16,7 @@ import pygame
 
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.panel_renderer import PanelRenderer
+from src.presentation.ui.text import t
 from src.presentation.ui.world_overlay.bars import health_bar_rect
 from src.presentation.ui.world_overlay.metrics import (
     CONE_RAY_COUNT,
@@ -366,6 +367,34 @@ class PerceptionLayer:
             else:
                 color, width = (Colors.debug_lkp if value > 0.5 else Colors.debug_cone), 1
             pygame.draw.rect(self.renderer.surface, color, rect, width)
+
+    def draw_barks(
+        self,
+        sprites: Iterable[pygame.sprite.Sprite],
+        camera: Camera,
+    ) -> None:
+        """Draw a short shout over a fighter, outlined so it reads anywhere."""
+        font = self.renderer.world_label_font
+        for sprite in sprites:
+            hints = getattr(sprite, "render_hints", None)
+            key = getattr(hints, "bark_key", "")
+            hitbox = getattr(sprite, "hitbox", None)
+            if (
+                not key
+                or getattr(hints, "bark_timer", 0.0) <= 0.0
+                or hitbox is None
+                or not camera.is_visible(hitbox)
+            ):
+                continue
+            text = t(key)
+            surface = self.renderer.render_text(text, font, Colors.off_white)
+            outline = self.renderer.render_text(text, font, Colors.debug_shape_outline)
+            screen = camera.apply(hitbox)
+            x = screen.centerx - surface.get_width() / 2.0
+            y = screen.top - 44.0
+            for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+                self.renderer.surface.blit(outline, (x + ox, y + oy))
+            self.renderer.surface.blit(surface, (x, y))
 
     def draw_marks(
         self,

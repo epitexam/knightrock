@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable
+from typing import cast
 
 import pygame
 
@@ -53,6 +54,20 @@ from src.simulation.perception.senses import (
 from src.simulation.perception.signal import Modality, Signal, SignalBoard
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import Perception as PerceptionSettings
+
+
+def _as_targets(value: Target | Iterable[Target] | None) -> tuple[Target, ...]:
+    """Normalize the one-or-many target argument.
+
+    A single target is the common case and stays accepted; a list or tuple is
+    the multi-source form. No runtime protocol check -- a Target is never a
+    list, so the shape is enough to tell them apart.
+    """
+    if value is None:
+        return ()
+    if isinstance(value, (list, tuple)):
+        return tuple(value)
+    return (cast(Target, value),)
 
 
 class NoiseQueue:
@@ -130,7 +145,7 @@ class PerceptionSystem:
         self,
         delta_time: float,
         perceivers: Iterable[Perceiver],
-        target: Target | None,
+        target: Target | Iterable[Target] | None,
         spatial_hash: SpatialHash | None = None,
         obstacles: Iterable[object] = (),
         on_screen: Callable[[float, float], bool] | None = None,
@@ -145,8 +160,9 @@ class PerceptionSystem:
         """
         if delta_time <= 0.0:
             return
+        targets = _as_targets(target)
         world = SenseWorld(
-            target=target,
+            targets=targets,
             spatial_hash=spatial_hash,
             obstacles=obstacles,
             noises=self._noise_queue.drain(),
@@ -161,7 +177,7 @@ class PerceptionSystem:
             # crowd silently lost their occlusion test and saw through walls.
             sight, noise = self._perceive(perceiver, world, self.config.max_raycasts_per_tick)
             if sight.visible:
-                self._update_belief(perceiver, sight, spatial_hash, obstacles, target)
+                self._update_belief(perceiver, sight, spatial_hash, obstacles, targets)
             perceiver.perception = self._with_readout(
                 perceiver,
                 sight,
@@ -281,7 +297,7 @@ class PerceptionSystem:
         sight: SightResult,
         spatial_hash: SpatialHash | None,
         obstacles: Iterable[object],
-        target: Target | None,
+        targets: tuple[Target, ...],
     ) -> None:
         """A guard that sees the target clears what it sees and re-seeds it.
 
@@ -294,7 +310,7 @@ class PerceptionSystem:
         eye = eye_point(perceiver.hitbox)
         facing = facing_of(perceiver.facing_right, perceiver.gaze_pitch)
         half = math.radians(perceiver.vision_fov_deg) / 2.0
-        skip: tuple[object, ...] = (perceiver,) if target is None else (perceiver, target)
+        skip: tuple[object, ...] = (perceiver, *targets)
         boxes = collect_boxes(
             pygame.FRect(
                 eye[0] - perceiver.vision_range,

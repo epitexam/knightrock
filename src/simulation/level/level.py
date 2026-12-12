@@ -23,6 +23,7 @@ from src.shared.contracts import (
 )
 from src.shared.events import EventBus, LevelStarted
 from src.simulation.ai.director import CombatDirector
+from src.simulation.ai.roles import RoleCoordinator
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.data.provider import GameplayData
 from src.simulation.entities.enemies.enemy import Enemy
@@ -290,6 +291,9 @@ class Level:
         # snapshot provider keeps the intensity honest across a rewind.
         self.combat_director = CombatDirector()
         self.register_snapshot_provider("combat_director", self.combat_director)
+        # Exclusive squad roles, shared by every enemy and snapshot as a level state.
+        self.role_coordinator = RoleCoordinator()
+        self.register_snapshot_provider("role_claims", self.role_coordinator)
         # A sound emitted this tick is heard on the next one; its queue is part
         # of the level state so a rewind replays exactly the same noises.
         # One port for the whole AI memory: pending sounds, belief, interests
@@ -389,6 +393,7 @@ class Level:
             fighter.belief_map = self.perception_system.belief_map
             fighter.alert_board = self.perception_system.alert_board
             fighter.attack_director = self.combat_director
+            fighter.role_coordinator = self.role_coordinator
             fighter.platform_graph = self.platform_graph
             fighter.hazard_sprites = self.groups.hazard_sprites
             fighter.hide_zones = self.hide_zones
@@ -567,6 +572,10 @@ class Level:
             # the press latched in the provider until the world moves again.
             self.input_manager.update()
         self.gameplay_loop.update(delta_time, self.groups, self.player, self, self.rollback)
+        # A dead holder must not keep its role: purge against the living.
+        self.role_coordinator.purge(
+            frozenset(fighter.id for fighter in self.groups.fighters if not fighter.is_dead)
+        )
         if Debug.is_enabled():
             self.renderer.update_metrics(self.gameplay_loop.contact_system.tick_metrics)
 

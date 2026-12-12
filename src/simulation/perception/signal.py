@@ -46,6 +46,8 @@ class Signal(NamedTuple):
     priority: int = 0
     source_id: int | None = None
     age: float = 0.0
+    #: How long it stays worth noticing; a corpse outlives a footstep.
+    lifetime: float = PerceptionSettings.STIMULUS_LIFETIME_S
 
 
 def outranks(
@@ -85,7 +87,7 @@ class SignalBoard:
         if delta_time <= 0.0 or not self.signals:
             return
         aged = [item._replace(age=item.age + delta_time) for item in self.signals]
-        self.signals = [item for item in aged if item.age <= PerceptionSettings.STIMULUS_LIFETIME_S]
+        self.signals = [item for item in aged if item.age <= item.lifetime]
 
     def of(self, modality: Modality) -> tuple[Signal, ...]:
         """The live signals on one channel, in emission order."""
@@ -113,6 +115,7 @@ class SignalBoard:
                 item.priority,
                 item.source_id,
                 item.age,
+                item.lifetime,
             )
             for item in self.signals
         )
@@ -123,16 +126,22 @@ class SignalBoard:
         if not isinstance(state, tuple):
             return
         for entry in state:
-            if isinstance(entry, tuple) and len(entry) == 8:
-                self.signals.append(
-                    Signal(
-                        Modality(entry[0]),
-                        str(entry[1]),
-                        float(entry[2]),
-                        float(entry[3]),
-                        float(entry[4]),
-                        int(entry[5]),
-                        None if entry[6] is None else int(entry[6]),
-                        float(entry[7]),
-                    )
+            # Eight fields is the shape before a per-signal lifetime existed.
+            if not isinstance(entry, tuple) or len(entry) not in (8, 9):
+                continue
+            lifetime = (
+                float(entry[8]) if len(entry) == 9 else PerceptionSettings.STIMULUS_LIFETIME_S
+            )
+            self.signals.append(
+                Signal(
+                    Modality(entry[0]),
+                    str(entry[1]),
+                    float(entry[2]),
+                    float(entry[3]),
+                    float(entry[4]),
+                    int(entry[5]),
+                    None if entry[6] is None else int(entry[6]),
+                    float(entry[7]),
+                    lifetime,
                 )
+            )

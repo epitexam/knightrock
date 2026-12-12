@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pygame
 import pytest
 
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState, Stimulus
 from src.simulation.settings import Turn
@@ -29,6 +30,7 @@ def _stub(
     search: float = 1.0,
 ) -> SimpleNamespace:
     return SimpleNamespace(
+        render_hints=RenderHints(),
         id="enemy",
         hitbox=pygame.FRect(100.0, 150.0, 40.0, 48.0),
         perception=PerceptionState(
@@ -475,3 +477,14 @@ def test_the_watcher_looks_either_side_of_its_exit() -> None:
 
     looked_at = entity.face_towards.call_args[0][0]
     assert abs(looked_at - 500.0) == pytest.approx(PerceptionSettings.SUSPICION_SCAN_RANGE_PX)
+
+
+def test_a_suspicious_enemy_shouts_its_doubt() -> None:
+    from src.shared.render_hints import RenderHints
+
+    entity = _stub()
+    entity.render_hints = RenderHints()
+    state = EnemySuspiciousState(entity)
+    state.enter()
+    assert entity.render_hints.bark_key == "bark.suspicious"
+    assert entity.render_hints.bark_timer > 0.0

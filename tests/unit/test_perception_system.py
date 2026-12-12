@@ -318,6 +318,14 @@ def test_a_rising_tier_pops_a_mark_and_a_falling_one_does_not() -> None:
     assert hints.perception_mark == ""
 
 
+def test_the_bark_timer_runs_out_and_clears_the_key() -> None:
+    hints = RenderHints()
+    hints.pop_bark("bark.flank", 0.1)
+    assert hints.bark_key == "bark.flank"
+    hints.tick(0.2)
+    assert hints.bark_key == ""
+
+
 def test_the_mark_timer_runs_out_and_clears_the_glyph() -> None:
     hints = RenderHints(perception_mark="!", perception_mark_timer=0.1)
     hints.tick(0.05)
@@ -395,3 +403,17 @@ def test_the_noise_queue_drains_and_restores_through_plain_state() -> None:
     assert len(queue.drain()) == 2
     queue.load_state("not a tuple")
     assert queue.drain() == ()
+
+
+def test_the_best_of_several_targets_is_seen() -> None:
+    perceiver = StubPerceiver()
+    near = StubTarget(150.0)
+    far = StubTarget(290.0)
+    PerceptionSystem(config()).process(0.1, [perceiver], (far, near))
+    assert perceiver.perception.visible is True
+
+
+def test_an_empty_source_list_sees_nothing() -> None:
+    perceiver = StubPerceiver()
+    PerceptionSystem(config()).process(0.1, [perceiver], ())
+    assert perceiver.perception.visible is False

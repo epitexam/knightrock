@@ -233,4 +233,5 @@ class WorldUI:
         self._perception.draw_marks(fighters, camera, screen_rects)
         self._perception.draw_sound_rings(fighters, camera)
         self._perception.draw_combat_tells(fighters, camera)
+        self._perception.draw_barks(fighters, camera)
         return _draw_health_bars(self.surface, fighters, camera, screen_rects)

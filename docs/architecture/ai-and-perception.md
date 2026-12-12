@@ -90,6 +90,35 @@ Every number is in `src/simulation/settings.py` (`Perception`, `Awareness`,
 `AI`, `Debug`) or in `data/gameplay/enemies.json`. There are no gameplay
 literals in the systems.
 
+## Roles and words
+
+Exclusive squad roles live in one `RoleCoordinator` (`ai/roles.py`), a snapshot
+port: one holder per role, released explicitly and purged against the living
+roster each tick. The rank-based split stays as the fallback when no coordinator
+is wired.
+
+Barks are a text *key* on `RenderHints` (`bark.suspicious`), never a string: the
+simulation decides when to speak, the interface owns the words and the language.
+
+Sight accepts one target or many (`PerceptionSystem.process`); the player is the
+only in-game source today, and the API is tested with two.
+
+## Closed decisions
+
+These were open questions, now answered on purpose. Reopen only with new
+evidence, not by taste.
+
+- **No temporal perception LOD.** `perception_benchmark.py` measures about
+  0.6 ms per tick for twelve guards; a staggered cadence would add snapshot
+  state for no measured gain.
+- **Belief resolution is a setting.** `BELIEF_CELL_SIZE_PX` (64 by default)
+  trades precision for a bounded map; it is tuning, not a defect.
+- **TMX maps are not versioned.** `assets/data` is git-ignored. Levels are
+  validated locally by `tools/check_levels.py`, and `data/levels_manifest.json`
+  records their sizes so CI can still enforce the framing contract.
+- **The seer has no animation.** It draws as its configured coloured surface
+  until art exists.
+
 ## Tests
 
 The contract is the suite: geometry properties (no angular hole, no missed

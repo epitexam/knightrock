@@ -2,23 +2,23 @@
 
 A corpse, a broken crate, a dropped weapon: events that leave a mark and fade.
 Guards do not share these in a map -- each one has to see the interest itself,
-which is what makes them worth walking over to. The board is bounded and
-serializes as a tuple of plain numbers, so it survives a rollback and stays
-visible to the dedup token.
+which is what makes them worth walking over to.
 
-This is Mark of the Ninja's *interest source*: the world object knows it is
-interesting, the guard only decides whether it can perceive it.
+The board is a view over a signal board: an interest is a signal on the
+interest channel with its own lifetime. One storage, one serialization, so the
+two boards the blackboard holds cannot drift apart.
 """
 
 from __future__ import annotations
 
 from typing import NamedTuple
 
+from src.simulation.perception.signal import Modality, Signal, SignalBoard
 from src.simulation.settings import Perception as PerceptionSettings
 
 
 class WorldInterest(NamedTuple):
-    """One noticeable thing, as plain values."""
+    """One noticeable thing, as plain values -- a view over a signal."""
 
     kind: str
     x: float
@@ -34,7 +34,7 @@ class InterestBoard:
 
     def __init__(self, limit: int = PerceptionSettings.INTEREST_MAX) -> None:
         self.limit = limit
-        self.interests: list[WorldInterest] = []
+        self._signals = SignalBoard(limit=limit)
 
     def emit(
         self,
@@ -46,34 +46,38 @@ class InterestBoard:
         lifetime: float = PerceptionSettings.INTEREST_LIFETIME_S,
     ) -> None:
         """Record an interest; the most pressing ones survive the bound."""
-        self.interests.append(WorldInterest(kind, x, y, priority, strength, 0.0, lifetime))
-        if len(self.interests) > self.limit:
-            self.interests.sort(key=lambda item: (-item.priority, item.age))
-            del self.interests[self.limit :]
+        self._signals.emit(
+            Signal(Modality.INTEREST, kind, x, y, strength, priority, None, 0.0, lifetime)
+        )
 
     def age(self, delta_time: float) -> None:
         """Grow every interest's age and drop the expired ones."""
-        if delta_time <= 0.0 or not self.interests:
-            return
-        aged = [item._replace(age=item.age + delta_time) for item in self.interests]
-        self.interests = [item for item in aged if item.age <= item.lifetime]
+        self._signals.age(delta_time)
+
+    @property
+    def interests(self) -> tuple[WorldInterest, ...]:
+        """The live interests, in emission order."""
+        return tuple(
+            WorldInterest(
+                signal.kind,
+                signal.x,
+                signal.y,
+                signal.priority,
+                signal.intensity,
+                signal.age,
+                signal.lifetime,
+            )
+            for signal in self._signals.signals
+        )
 
     def is_empty(self) -> bool:
         """Whether nothing is left to notice."""
-        return not self.interests
+        return self._signals.is_empty()
 
     def save_state(self) -> object:
-        """A tuple of tuples, so two equal boards have equal ``repr``."""
-        return tuple(
-            (item.kind, item.x, item.y, item.priority, item.strength, item.age, item.lifetime)
-            for item in self.interests
-        )
+        """The underlying signal board's plain state."""
+        return self._signals.save_state()
 
     def load_state(self, state: object) -> None:
         """Restore from :meth:`save_state`; an unknown shape empties the board."""
-        self.interests = []
-        if not isinstance(state, tuple):
-            return
-        for entry in state:
-            if isinstance(entry, tuple) and len(entry) == 7:
-                self.interests.append(WorldInterest(*entry))
+        self._signals.load_state(state)

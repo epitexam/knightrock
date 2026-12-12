@@ -1254,6 +1254,12 @@ class Crouch:
     NOISE_MULT = 0.6
 
 
+class Bark:
+    """A short line shouted over a fighter's head."""
+
+    DURATION_S = 1.0
+
+
 class Corpse:
     """A dead fighter's body before it is reaped."""
 

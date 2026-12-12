@@ -252,6 +252,18 @@ def test_no_band_without_an_attack(world_ui: WorldUI, camera: Camera) -> None:
     assert lit_pixels(world_ui.surface) == 0
 
 
+def test_a_bark_is_drawn_while_its_timer_runs(world_ui: WorldUI, camera: Camera) -> None:
+    speaker = overlay_entity(render_hints=RenderHints(bark_key="bark.flank", bark_timer=0.5))
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_barks([speaker], camera)
+    assert lit_pixels(world_ui.surface) > 0
+
+    silent = overlay_entity(render_hints=RenderHints(bark_key="bark.flank", bark_timer=0.0))
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_barks([silent], camera)
+    assert lit_pixels(world_ui.surface) == 0
+
+
 def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Camera) -> None:
     def lit(mark: str) -> int:
         enemy = overlay_entity(

@@ -50,7 +50,7 @@ class SenseOutput(NamedTuple):
 class SenseWorld:
     """The tick's inputs, shared by every sense of every perceiver."""
 
-    target: Target | None = None
+    targets: tuple[Target, ...] = ()
     spatial_hash: SpatialHash | None = None
     obstacles: Iterable[object] = ()
     noises: tuple[Signal, ...] = ()
@@ -132,17 +132,34 @@ class SightSense:
     def _sight(
         self, perceiver: Perceiver, world: SenseWorld, budget: int
     ) -> tuple[SightResult, int]:
-        """The best sample point this eye can see, or nothing.
+        """The best sample point over every target this eye can see."""
+        if perceiver.vision_range <= 0.0 or world.concealment >= 1.0:
+            return SightResult(), 0
+        best = SightResult()
+        blocked: SightResult | None = None
+        used = 0
+        for target in world.targets:
+            result, cost = self._sight_one(perceiver, target, world, budget - used)
+            used += cost
+            if result.visible and result.strength > best.strength:
+                best = result
+            elif result.blocked and blocked is None:
+                blocked = result
+        if best.visible:
+            return best, used
+        return (blocked if blocked is not None else best), used
+
+    def _sight_one(
+        self, perceiver: Perceiver, target: Target, world: SenseWorld, budget: int
+    ) -> tuple[SightResult, int]:
+        """The best sample point this eye can see of one target, or nothing.
 
         Range and angle reject a point before any occlusion test, and the
         strength carries two zones and a distance slope, so a sighting at the
         very edge of the cone is a slow suspicion rather than a full alert.
         Concealment dims what is found and hides it entirely when complete.
         """
-        target = world.target
         concealment = world.concealment
-        if target is None or perceiver.vision_range <= 0.0 or concealment >= 1.0:
-            return SightResult(), 0
         eye = eye_point(perceiver.hitbox)
         facing = facing_of(perceiver.facing_right, perceiver.gaze_pitch)
         half_angle = math.radians(perceiver.vision_fov_deg) / 2.0

@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pygame
 import pytest
 
+from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Turn
@@ -20,6 +21,7 @@ from src.simulation.states.enemy_states import (
 def _player(x: float) -> SimpleNamespace:
     """The fields a fighter really exposes, not just the one a test happens to read."""
     return SimpleNamespace(
+        render_hints=RenderHints(),
         hitbox=pygame.FRect(x, 150.0, 40.0, 48.0),
         facing_right=True,
         combat=SimpleNamespace(
@@ -930,6 +932,20 @@ def test_a_chain_prefers_a_move_that_interrupts() -> None:
     enemy.interrupting_move = Mock(return_value="b")
     pick = enemy.plan_chain([EnemyMove("a", 60.0), EnemyMove("b", 60.0)])
     assert pick == "b"
+
+
+def test_an_enemy_claims_the_flank_role_exclusively() -> None:
+    from src.simulation.ai.roles import RoleCoordinator
+
+    first, second = _real_enemy(), _real_enemy()
+    coordinator = RoleCoordinator()
+    first.role_coordinator = coordinator
+    second.role_coordinator = coordinator
+
+    assert first._claim_role("flank") is True  # noqa: SLF001
+    assert second._claim_role("flank") is False  # noqa: SLF001
+    first._release_role("flank")  # noqa: SLF001
+    assert second._claim_role("flank") is True  # noqa: SLF001
 
 
 def test_regroup_walks_toward_the_nearest_ally() -> None:

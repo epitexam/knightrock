@@ -7,6 +7,7 @@ import pygame
 import pytest
 
 from src.shared.render_hints import RenderHints
+from src.simulation.ai.roles import RoleCoordinator
 from src.simulation.combat.combat_component import NullCombatComponent
 from src.simulation.entities.player_config import PlayerConfig
 from src.simulation.entities.player_controllers import DashController
@@ -124,6 +125,7 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
         update=Mock(),
     )
     groups = SimpleNamespace(
+        fighters=(),
         moving_platforms=TrackingGroup(),
         hazard_sprites=TrackingGroup(),
         collision_sprites=TrackingGroup(),
@@ -136,6 +138,7 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
     )
 
     level = Level.__new__(Level)
+    level.role_coordinator = RoleCoordinator()
     level.input_manager = Mock()
     level.player = player  # type: ignore[assignment]
     level.groups = groups  # type: ignore[assignment]
@@ -220,6 +223,7 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
         update=Mock(),
     )
     groups = SimpleNamespace(
+        fighters=(),
         moving_platforms=TrackingGroup(),
         hazard_sprites=TrackingGroup(),
         collision_sprites=TrackingGroup(),
@@ -231,6 +235,7 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
         combat_table=None,
     )
     level = Level.__new__(Level)
+    level.role_coordinator = RoleCoordinator()
     level.input_manager = Mock()
     level.player = player  # type: ignore[assignment]
     level.groups = groups  # type: ignore[assignment]

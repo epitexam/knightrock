@@ -12,6 +12,7 @@ from pygame.sprite import Group
 from src.platform.assets import shared_library
 from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.positioning import choose_engagement_point
+from src.simulation.ai.roles import RoleCoordinator
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
@@ -45,7 +46,7 @@ from src.simulation.perception.model import PerceptionState, Stimulus, best_stim
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
-from src.simulation.settings import AI, GuardReaction, Locomotion, Simulation
+from src.simulation.settings import AI, Bark, GuardReaction, Locomotion, Simulation
 from src.simulation.settings import Animation as AnimationSettings
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
@@ -227,6 +228,8 @@ class Enemy(Entity):
     exit_points: tuple[tuple[float, float], ...] = ()
     #: What a boss phase calls to bring a reserve in; the level wires it.
     summon_reserve: Callable[[], None] | None = None
+    #: Exclusive squad roles, shared with the level when one is present.
+    role_coordinator: RoleCoordinator | None = None
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool
@@ -679,11 +682,38 @@ class Enemy(Entity):
         self.render_hints.ai_scores = ranked(inputs, THINKER_DECISIONS)[:3]
         # One flanker at a time: a second one would take the same side and the
         # squad would be no better spread than without the role.
-        if choice == "flank" and self._flank_taken():
-            choice = "engage"
+        if choice == "flank":
+            if not self._claim_role("flank"):
+                choice = "engage"
+        else:
+            self._release_role("flank")
         if choice != self.thought:
             self.think_pending = choice
             self.think_reaction = AI.THINK_REACTION_S
+            said = {
+                "flank": "bark.flank",
+                "respect": "bark.respect",
+                "punish": "bark.punish",
+            }.get(choice)
+            if said:
+                self.render_hints.pop_bark(said, Bark.DURATION_S)
+
+    def _claim_role(self, role: str) -> bool:
+        """Whether this enemy holds the role now.
+
+        With a coordinator the answer is exclusive and shared; without one (a
+        stub, a bare arena) the old rank-based fallback keeps the behaviour.
+        """
+        coordinator = self.role_coordinator
+        if coordinator is not None:
+            return coordinator.claim(role, self.id)
+        return not self._flank_taken()
+
+    def _release_role(self, role: str) -> None:
+        """Give the role back when the thought leaves it."""
+        coordinator = self.role_coordinator
+        if coordinator is not None:
+            coordinator.release(self.id)
 
     def _flank_taken(self) -> bool:
         """Whether another engaged ally is already the flanker."""

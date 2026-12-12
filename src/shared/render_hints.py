@@ -57,6 +57,15 @@ class RenderHints:
     perception_mark_timer: float = 0.0
 
     ai_scores: tuple[tuple[str, float], ...] = ()
+
+    bark_key: str = ""
+    """A text key to shout (``bark.suspicious``), and its remaining seconds.
+
+    A key, not a string: the simulation owns when to speak, the interface owns
+    what it says and in which language.
+    """
+
+    bark_timer: float = 0.0
     interrupt_move: str = ""
     """The move that could interrupt the player's live swing, if one could."""
     """The decision layer's top scores, best first, for the debug card."""
@@ -70,6 +79,11 @@ class RenderHints:
     Written by the tick that knows every guard's phase, read by the HUD. It is
     a hint, not a rule: nothing in the simulation branches on it.
     """
+
+    def pop_bark(self, key: str, duration: float) -> None:
+        """Shout a text key for a while, replacing whatever was said."""
+        self.bark_key = key
+        self.bark_timer = duration
 
     def pop_mark(self, mark: str, duration: float) -> None:
         """Show a mark now and let it retract after ``duration``.
@@ -88,6 +102,10 @@ class RenderHints:
             self.parry_flash_timer = max(0.0, self.parry_flash_timer - delta_time)
         if self.reaction_age > 0.0:
             self.reaction_age = max(0.0, self.reaction_age - delta_time)
+        if self.bark_timer > 0.0:
+            self.bark_timer = max(0.0, self.bark_timer - delta_time)
+            if self.bark_timer == 0.0:
+                self.bark_key = ""
         if self.perception_mark_timer > 0.0:
             self.perception_mark_timer = max(0.0, self.perception_mark_timer - delta_time)
             if self.perception_mark_timer == 0.0:
