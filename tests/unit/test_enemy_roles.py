@@ -331,6 +331,18 @@ def test_a_drop_onto_a_hazard_is_refused() -> None:
     assert entity.move_axis == 0.0  # it waits, it does not fall onto the spikes
 
 
+def test_a_waiting_attacker_does_not_step_off_a_ledge() -> None:
+    entity = _stub(player_x=130.0)
+    entity.is_player_in_range.return_value = True
+    entity.attack_slot_free.return_value = False
+    entity.is_at_ledge.return_value = True
+    state = _chase(entity)
+
+    state.update(1 / 60)
+
+    assert entity.move_axis == 0.0
+
+
 def test_respect_backs_off_and_throws_nothing() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "respect"

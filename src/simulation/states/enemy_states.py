@@ -198,8 +198,6 @@ class EnemyChaseState(State["Enemy"]):
         "leap_glide_timer",
         "planned_move",
         "support_timer",
-        "strafe_timer",
-        "strafe_active",
         "ledge_wait_timer",
     )
 
@@ -213,10 +211,6 @@ class EnemyChaseState(State["Enemy"]):
         self.jump_cooldown_timer = 0.0
         self.leap_glide_timer = 0.0
         self.support_timer = 0.0
-        # Waiting for an attack slot is still a performance: it steps back and
-        # forth instead of freezing, so the player reads a fighter sizing them up.
-        self.strafe_timer = 0.0
-        self.strafe_active = False
         self.ledge_wait_timer = 0.0
         # The attack this chase closes in for, chosen on entry.
         self.planned_move = ""
@@ -282,17 +276,19 @@ class EnemyChaseState(State["Enemy"]):
         what a person waiting their turn looks like.
         """
         entity = self.entity
-        if not entity.is_player_in_range(reach) or entity.attack_slot_free():
-            return False
-        self.strafe_timer -= delta_time
-        if self.strafe_timer <= 0.0:
-            self.strafe_timer = 0.4
-            self.strafe_active = not self.strafe_active
         player = entity.player
-        toward = (
-            1.0 if player is not None and player.hitbox.centerx > entity.hitbox.centerx else -1.0
-        )
-        entity.move_axis = -toward if self.strafe_active else 0.0
+        if player is None or not entity.is_player_in_range(reach) or entity.attack_slot_free():
+            return False
+        offset = player.hitbox.centerx - entity.hitbox.centerx
+        toward = 1.0 if offset > 0.0 else -1.0
+        if abs(offset) < AI.QUEUE_DISTANCE_PX:
+            # Give the front line room: back off to the queue ring. Stopping at
+            # a ledge is the point -- waiting must never walk off a cliff.
+            entity.move_axis = -toward
+            if entity.is_at_ledge():
+                entity.move_axis = 0.0
+        else:
+            entity.move_axis = 0.0
         entity.face_player()
         entity.apply_horizontal_movement(delta_time)
         return True
