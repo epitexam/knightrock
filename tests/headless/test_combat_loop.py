@@ -216,6 +216,23 @@ def test_a_punch_breaks_the_guard_it_meets() -> None:
     assert goblin.guard_broken_timer > 0.0
 
 
+def test_the_players_guard_stops_every_height() -> None:
+    """The player's guard is a privilege: any height, at a battery cost.
+
+    Enemies hold a high or a low guard and only one of them covers a given
+    blow; the player's raised guard covers everything. Pinned so a future
+    refactor cannot quietly hand the player the enemy's height rules.
+    """
+    _level, _pad, player = arena()
+    player.state_machine.change_state(PlayerState.GUARD, force=True)
+    assert player.is_guarding
+    player.facing_right = True
+    for height in (Height.LOW, Height.MID, Height.HIGH, Height.OVERHEAD):
+        player.battery.amount = Battery.MAX
+        assert player.guards_against(height, False, player.hitbox.centerx + 10.0) is True
+        assert player.battery.amount < Battery.MAX
+
+
 def test_the_raised_guard_stops_a_claw_and_costs_battery() -> None:
     level, pad, player = arena()
     goblin = foe(level, "goblin", PLAYER_X + 50.0, guards=False)

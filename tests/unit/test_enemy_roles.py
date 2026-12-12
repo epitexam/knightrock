@@ -475,6 +475,14 @@ def test_move_diagnostics_reports_range_reach_target_and_lunge() -> None:
     assert lunge >= 0.0
 
 
+def test_move_report_has_a_line_per_move() -> None:
+    enemy = _real_enemy()
+    report = enemy.move_report()
+    assert len(report) == len(enemy.moves)
+    assert any(line.startswith(enemy.moves[0].name) for line in report)
+    assert all("reachable=" in line for line in report)
+
+
 def test_a_high_guard_stops_everything_but_low() -> None:
     from src.simulation.combat.frame_data import Height
 
@@ -537,6 +545,34 @@ def test_a_mixed_player_is_harder_to_read(monkeypatch: pytest.MonkeyPatch) -> No
     for _ in range(30):
         enemy._tick_guard(1 / 60)  # noqa: SLF001
     assert enemy.guard is Height.HIGH  # an unfamiliar height is misread
+
+
+def test_the_dominant_height_is_anticipated(monkeypatch: pytest.MonkeyPatch) -> None:
+    import random
+
+    from src.simulation.combat.frame_data import Height
+    from src.simulation.settings import GuardReaction
+
+    monkeypatch.setattr(GuardReaction, "MISTAKE_CHANCE", 1.0)
+    enemy = _real_enemy()
+    enemy.rng = random.Random(3)
+    enemy.last_heights = ("high", "high", "high")
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 40.0, Height.HIGH)
+    for _ in range(30):
+        enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is Height.HIGH  # the dominant height, read correctly
+
+
+def test_the_combat_memory_survives_a_snapshot_round_trip() -> None:
+    enemy = _real_enemy()
+    enemy.last_heights = ("high", "low", "high")
+    enemy.blocked_moves = ("claw_swipe",)
+    snapshot = enemy.save_state()
+    enemy.last_heights = ()
+    enemy.blocked_moves = ()
+    enemy.load_state(snapshot)
+    assert enemy.last_heights == ("high", "low", "high")
+    assert enemy.blocked_moves == ("claw_swipe",)
 
 
 def test_a_blocked_move_loses_priority() -> None:

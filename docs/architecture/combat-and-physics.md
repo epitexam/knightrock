@@ -204,3 +204,26 @@ group exists — an entity adopts a name and is done.
   flicker the tier boundaries at the fastest moment.
 
 </details>
+
+<details>
+<summary><strong>Hit heights and who guards what</strong></summary>
+
+- **`Height` is a label with one mechanical special case.** `HitProperties.height`
+  is `LOW`, `MID`, `HIGH` or `OVERHEAD`, and guard resolution asks one question:
+  is the blow `LOW`? A `LOW` guard stops `LOW`; a `HIGH` guard stops everything
+  else, `OVERHEAD` included. This is the fighting-game convention (an overhead is
+  blocked high, a low is blocked low), not an oversight. Pinned by
+  `test_a_high_guard_stops_everything_but_low` and
+  `test_a_low_guard_stops_only_a_low_blow`.
+- **The enemy's guard is one height at a time**, switched by a reaction to the
+  player's incoming phase (with a reaction delay and a bounded mistake), falling
+  back to a random guess when nothing is coming.
+- **The player's guard is any height.** `Player.guards_against` ignores the
+  height entirely: the raised guard stops it all and spends battery. Pinned by
+  `test_the_players_guard_stops_every_height`.
+- **Only from the front.** Both sides check facing first; a blow from behind is
+  never guarded, and for an unaware enemy it is a takedown.
+- **Brace is the anti-spam.** After `Guard.BLOCK_AFTER_HITS` blockable hits at the
+  wrong height, the enemy braces: it raises the right guard and counters.
+
+</details>

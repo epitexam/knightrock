@@ -904,12 +904,15 @@ class Enemy(Entity):
         # shrinks with how often that height was seen. Mixing heights restores it.
         # The last entry is this very read; the ones before it are history.
         prior = self.last_heights[:-1]
-        repeats = prior.count(phase.hit.height.value)
-        mistake = (
-            GuardReaction.MISTAKE_CHANCE * (1.0 - repeats / len(prior))
-            if prior
-            else GuardReaction.MISTAKE_CHANCE
-        )
+        mistake = GuardReaction.MISTAKE_CHANCE
+        if prior:
+            # Anticipate the *dominant* height, not just an exact repeat: a
+            # player who mostly swings high is read well on a high swing, and
+            # an unfamiliar switch is the one that still fools the guard.
+            dominant = max(sorted(set(prior)), key=prior.count)
+            share = prior.count(dominant) / len(prior)
+            if phase.hit.height.value == dominant:
+                mistake *= 1.0 - share
         if self.rng.random() < mistake:
             low = not low
         self.guard = Height.LOW if low else Height.HIGH
@@ -1236,6 +1239,20 @@ class Enemy(Entity):
                 )
         target_half = self.player.hitbox.width / 2.0 if self.player is not None else 0.0
         return authored, reach, target_half, lunge
+
+    def move_report(self) -> tuple[str, ...]:
+        """One line per move: authored range against what can be reached.
+
+        A report, not a rule: it is meant to be read by a developer (or a debug
+        panel) to spot a move that whiffs at the distance the AI commits from.
+        """
+        lines: list[str] = []
+        for move in self.moves:
+            authored, reach, target_half, lunge = self.move_diagnostics(move.name)
+            lines.append(
+                f"{move.name}: range={authored:.0f} reachable={reach + target_half + lunge:.0f}"
+            )
+        return tuple(lines)
 
     def move_range(self, name: str | None) -> float:
         """How close the player must be for the move called ``name``."""

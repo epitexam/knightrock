@@ -145,6 +145,20 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
     assert "gap+10" in ai  # 60 authored vs 23 + 24 + 3 reachable
 
 
+def test_a_resting_enemy_shows_the_gap_of_its_last_move(world_ui) -> None:
+    from src.simulation.perception.model import PerceptionState
+
+    sprite = _entity(
+        perception=PerceptionState(),
+        recent_moves=("claw_swipe",),
+        move_diagnostics=lambda name: (60.0, 23.0, 24.0, 3.0),
+    )
+    row = card_rows(world_ui._cards, sprite)
+    ai = next(line for line in row if line.startswith("AI"))
+    assert "last claw_swipe" in ai
+    assert "gap+10" in ai
+
+
 def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:
     row = card_rows(world_ui._cards, _entity())
     assert not any(line.startswith("AI") for line in row), row

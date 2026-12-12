@@ -518,14 +518,27 @@ class CardLayer:
             sub_name = getattr(getattr(state, "sub_state", None), "value", "")
             if sub_name:
                 line.append((f":{sub_name[:3]}", Colors.light_grey))
-            # How much reach is missing at the engagement threshold: a positive
-            # gap means this move whiffs at the distance the AI commits from.
-            diagnostics = getattr(sprite, "move_diagnostics", None)
-            if diagnostics is not None:
-                authored, reach, target_half, lunge = diagnostics(attack)
-                slack = authored - (reach + target_half + lunge)
-                line.append((f" gap{slack:+.0f}", Colors.red if slack > 0.0 else Colors.text_ok))
+            line.extend(CardLayer._reach_gap(sprite, attack))
+        else:
+            # At rest, the last thrown move still tells the same story.
+            recent = getattr(sprite, "recent_moves", ())
+            if recent:
+                line.append((f" last {recent[-1]}", Colors.gold))
+                line.extend(CardLayer._reach_gap(sprite, recent[-1]))
         return line
+
+    @staticmethod
+    def _reach_gap(sprite: pygame.sprite.Sprite, name: str) -> list[tuple[str, Color]]:
+        """How much reach is missing at the engagement range, as a token.
+
+        Positive means the move can whiff at the distance the AI commits from.
+        """
+        diagnostics = getattr(sprite, "move_diagnostics", None)
+        if diagnostics is None:
+            return []
+        authored, reach, target_half, lunge = diagnostics(name)
+        slack = authored - (reach + target_half + lunge)
+        return [(f" gap{slack:+.0f}", Colors.red if slack > 0.0 else Colors.text_ok)]
 
     @staticmethod
     def projectile_line(sprite: pygame.sprite.Sprite) -> str:
