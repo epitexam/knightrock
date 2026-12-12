@@ -171,3 +171,11 @@ def test_a_ray_reports_the_distance_to_the_first_wall_or_the_full_reach() -> Non
     assert ray_hit_distance((0.0, 0.0), (1.0, 0.0), 200.0, [wall]) == 50.0
     assert ray_hit_distance((0.0, 0.0), (1.0, 0.0), 200.0, []) == 200.0
     assert ray_hit_distance((0.0, 0.0), (1.0, 0.0), 0.0, [wall]) == 0.0
+
+
+def test_a_ducking_target_is_sampled_lower() -> None:
+    box = pygame.FRect(0.0, 0.0, 40.0, 100.0)
+    standing = sample_points(box)
+    ducking = sample_points(box, low_stance=True)
+    assert ducking[0][1] > standing[0][1]
+    assert ducking[3] == standing[3]  # the feet do not move

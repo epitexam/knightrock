@@ -34,6 +34,7 @@ class Guard:
     render_hints: RenderHints = field(default_factory=RenderHints)
     facing_right: bool = True
     gaze_pitch: float = 0.0
+    low_stance: bool = False
     senses: frozenset[str] = frozenset({"sight", "hearing"})
     vision_range: float = 400.0
     vision_fov_deg: float = 110.0
@@ -67,7 +68,7 @@ def main() -> None:
     for index in range(8):
         grid.add(Wall(160.0 + index * 70.0))
     guards = [Guard(hitbox=pygame.FRect(float(index * 60), 0.0, 20.0, 20.0)) for index in range(12)]
-    target = type("Target", (), {"hitbox": pygame.FRect(700.0, 0.0, 20.0, 20.0)})()
+    target = type("Target", (), {"hitbox": pygame.FRect(700.0, 0.0, 20.0, 20.0), "low_stance": False})()
     system = PerceptionSystem(PerceptionConfig())
 
     def tick() -> None:

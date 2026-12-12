@@ -40,6 +40,8 @@ class StubPerceiver:
 
 
 class StubTarget:
+    low_stance = False
+
     def __init__(self, x: float, y: float = 0.0) -> None:
         self.hitbox = pygame.FRect(x, y, 20.0, 20.0)
 

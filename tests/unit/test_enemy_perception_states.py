@@ -54,7 +54,6 @@ def _stub(
         preferred_range=None,
         aggression=1.0,
         boss_config=None,
-        boss_interrupt=Mock(),
         boss_start_attack=Mock(),
         boss_start_recover=Mock(),
         boss_phase=0,

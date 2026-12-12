@@ -147,7 +147,7 @@ class SightSense:
         facing = facing_of(perceiver.facing_right, perceiver.gaze_pitch)
         half_angle = math.radians(perceiver.vision_fov_deg) / 2.0
         reach = self._reach(perceiver)
-        points = sample_points(target.hitbox)
+        points = sample_points(target.hitbox, target.low_stance)
         seen: list[tuple[float, float, float, float]] = []
         blocked = False
         blocker: tuple[float, float] | None = None

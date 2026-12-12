@@ -158,6 +158,21 @@ def test_a_finished_attack_leaves_a_punish_window_the_idle_state_honours() -> No
     assert boss.boss_action_timer == 1.25
 
 
+def test_a_reaction_holds_the_recover_opening() -> None:
+    from src.simulation.boss.mind import BossMind
+    from src.simulation.boss.state import BossAction, BossContext, BossMindState
+
+    mind = BossMind(BossConfig(phases=(BossPhase(1.0),)))
+    recover = BossMindState(action=BossAction.RECOVER.value, timer=0.5)
+    state, _ = mind.tick(recover, BossContext(1.0, busy=True), 0.5)
+    assert state.action == BossAction.ENGAGE.value
+    assert state.resume == BossAction.RECOVER.value
+
+    state, _ = mind.tick(state, BossContext(1.0, busy=False), 0.1)
+    assert state.action == BossAction.RECOVER.value
+    assert state.timer == pytest.approx(0.4)
+
+
 def test_the_intro_and_recovery_actions_run_out_into_engagement() -> None:
     from src.simulation.boss.mind import BossMind
     from src.simulation.boss.state import BossAction, BossContext, BossMindState
@@ -182,9 +197,6 @@ def test_the_intro_sets_the_action_and_an_interrupt_clears_it() -> None:
 
     boss.boss_start_recover()
     assert boss.boss_action == BossAction.RECOVER.value
-    boss.boss_interrupt()
-    assert boss.boss_action == BossAction.ENGAGE.value
-    assert boss.boss_action_timer == 0.0
 
 
 def test_a_second_boss_type_uses_the_same_layer() -> None:

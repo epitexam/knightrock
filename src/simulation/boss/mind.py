@@ -55,6 +55,25 @@ class BossMind:
             invulnerable_s=self.config.transition_invuln_s,
         )
 
+    @staticmethod
+    def _step_action(
+        action: str, resume: str, timer: float, busy: bool, delta_time: float
+    ) -> tuple[str, str, float]:
+        """Advance the current action, holding a recover opening through a reaction."""
+        if busy:
+            # A reaction is not a decision: keep the opening for later, and do
+            # not let it run down while the boss cannot use it.
+            if action == BossAction.RECOVER.value:
+                resume = BossAction.RECOVER.value
+            return BossAction.ENGAGE.value, resume, timer
+        if resume and action == BossAction.ENGAGE.value:
+            action, resume = resume, ""
+        if action in (BossAction.INTRO.value, BossAction.RECOVER.value):
+            timer = max(0.0, timer - delta_time)
+            if timer <= 0.0:
+                action = BossAction.ENGAGE.value
+        return action, resume, timer
+
     def tick(
         self, state: BossMindState, context: BossContext, delta_time: float
     ) -> tuple[BossMindState, BossIntent]:
@@ -90,16 +109,15 @@ class BossMind:
 
         # An action with a duration (the intro pause, the recover opening)
         # runs out into a plain engagement.
-        action = state.action
-        timer = state.timer
-        if action in (BossAction.INTRO.value, BossAction.RECOVER.value):
-            timer = max(0.0, timer - delta_time)
-            if timer <= 0.0:
-                action = BossAction.ENGAGE.value
+        action, resume, timer = self._step_action(
+            state.action, state.resume, state.timer, context.busy, delta_time
+        )
         if entered:
             action = BossAction.ENGAGE.value
             timer = 0.0
-        next_state = BossMindState(target, summon_timer, enraged, state.introduced, action, timer)
+        next_state = BossMindState(
+            target, summon_timer, enraged, state.introduced, action, timer, resume
+        )
         return next_state, BossIntent(
             speed_mult=self.speed_mult(next_state),
             invulnerable_s=boss.transition_invuln_s if entered else 0.0,

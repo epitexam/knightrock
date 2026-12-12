@@ -196,7 +196,9 @@ def eye_point(box: pygame.Rect | pygame.FRect) -> tuple[float, float]:
     return (box.centerx, box.top + box.height * 0.2)
 
 
-def sample_points(box: pygame.Rect | pygame.FRect) -> tuple[tuple[float, float], ...]:
+def sample_points(
+    box: pygame.Rect | pygame.FRect, low_stance: bool = False
+) -> tuple[tuple[float, float], ...]:
     """Points of a body a sight ray may aim at, most telling first.
 
     Five, not three: a narrow railing can block the torso, the head and the feet
@@ -205,12 +207,15 @@ def sample_points(box: pygame.Rect | pygame.FRect) -> tuple[tuple[float, float],
     chest, belly, head, feet -- then the centre as a last resort, and the share
     of visible points stands for how exposed the body is.
     """
+    # A ducking target is lower: the top two samples come down with it, so
+    # cover that a standing body clears still hides a crouched one.
+    lift = 0.0 if not low_stance else box.height * 0.20
     return (
-        (box.centerx, box.top + box.height * 0.40),
-        (box.centerx, box.top + box.height * 0.65),
-        (box.centerx, box.top + box.height * 0.20),
+        (box.centerx, box.top + box.height * 0.40 + lift),
+        (box.centerx, box.top + box.height * 0.65 + lift),
+        (box.centerx, box.top + box.height * 0.20 + lift),
         (box.centerx, box.top + box.height * 0.85),
-        (box.centerx, box.top + box.height * 0.50),
+        (box.centerx, box.top + box.height * 0.50 + lift),
     )
 
 

@@ -1296,7 +1296,6 @@ class EnemyHurtState(HurtState["Enemy"]):
         # just a reason to look toward where the shout came from.
         self.entity.announce(1.0, "ally_hurt", priority=2)
         perception = self.entity.perception
-        self.entity.boss_interrupt()
         perception.awareness = 1.0
         perception.phase = Phase.ALERT
         perception.caution_timer = PerceptionSettings.CAUTION_DURATION_S

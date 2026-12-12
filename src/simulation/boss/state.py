@@ -19,6 +19,7 @@ class BossAction(StrEnum):
     ENGAGE = "engage"
     ATTACK = "attack"
     RECOVER = "recover"
+    DEFEATED = "defeated"
 
 
 @dataclass(frozen=True)
@@ -32,12 +33,16 @@ class BossMindState:
     #: The current action and its timer (the recover opening, the intro pause).
     action: str = BossAction.ENGAGE.value
     timer: float = 0.0
+    #: An action worth resuming after a reaction (the recover opening only).
+    resume: str = ""
 
 
 class BossContext(NamedTuple):
     """What the mind reads from the fight this tick."""
 
     health_fraction: float
+    #: True while the body is in a reaction (hurt, stagger, dizzy, downed).
+    busy: bool = False
 
 
 @dataclass(frozen=True)

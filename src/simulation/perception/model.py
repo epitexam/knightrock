@@ -312,6 +312,11 @@ class Perceiver(Protocol):
 
 
 class Target(Protocol):
-    """A sight target: any fighter with a hitbox."""
+    """A sight target: any fighter with a hitbox and a posture."""
 
     hitbox: pygame.FRect
+
+    @property
+    def low_stance(self) -> bool:
+        """Ducking shrinks the effective profile the sight samples."""
+        ...

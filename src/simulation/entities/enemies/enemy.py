@@ -74,6 +74,18 @@ from src.simulation.states.ledge_state import LedgeState
 from src.simulation.states.state_machine import StateMachine
 
 #: The states an enemy is free in: it turns to face the player and holds its guard.
+#: States in which the boss mind must not spend its action: it is reacting.
+_REACTION_STATES = frozenset(
+    {
+        EnemyState.HURT,
+        EnemyState.KNOCKBACK,
+        EnemyState.STAGGER,
+        EnemyState.DIZZY,
+        EnemyState.DOWNED,
+        EnemyState.DOOMED,
+    }
+)
+
 _FREE_STATES = (
     EnemyState.IDLE,
     EnemyState.PATROL,
@@ -177,6 +189,7 @@ class Enemy(Entity):
     recent_moves: tuple[str, ...]
     boss_action: str
     boss_action_timer: float
+    boss_resume: str
     support_boost_timer: float
     perception: PerceptionState
     #: Up is positive, in radians. The perception's own aim, not the body's.
@@ -331,6 +344,7 @@ class Enemy(Entity):
         self.recent_moves = ()
         self.boss_action = BossAction.ENGAGE.value
         self.boss_action_timer = 0.0
+        self.boss_resume = ""
         #: Seconds left of a speed boost from a nearby support type.
         self.support_boost_timer = 0.0
         self.perception = PerceptionState()
@@ -712,6 +726,7 @@ class Enemy(Entity):
             self.boss_introduced,
             self.boss_action,
             self.boss_action_timer,
+            self.boss_resume,
         )
 
     def boss_start_attack(self) -> None:
@@ -726,18 +741,6 @@ class Enemy(Entity):
             return
         self.boss_action = BossAction.RECOVER.value
         self.boss_action_timer = mind.punish_window(self.boss_state())
-
-    def boss_interrupt(self) -> None:
-        """A hit or a stun ended whatever the boss was doing."""
-        if self.boss_config is None:
-            return
-        self.boss_action = BossAction.ENGAGE.value
-        self.boss_action_timer = 0.0
-
-    def boss_punish_window(self) -> float:
-        """How long the boss is open after an attack in this phase."""
-        mind = self.boss_mind
-        return 0.0 if mind is None else mind.punish_window(self.boss_state())
 
     def boss_introduce(self) -> None:
         """Play the entrance beat once: invulnerable pause and a flash."""
@@ -770,9 +773,11 @@ class Enemy(Entity):
             # when a test (or a reload) swaps it.
             mind = BossMind(boss)
             self.boss_mind = mind
+        busy = self.state_machine.current_state_name in _REACTION_STATES
         state, intent = mind.tick(
-            self.boss_state(), BossContext(self.health / self.max_health), delta_time
+            self.boss_state(), BossContext(self.health / self.max_health, busy), delta_time
         )
+        self.boss_resume = state.resume
         self.summon_timer = state.summon_timer
         self.boss_enraged = state.enraged
         self.boss_action = state.action
@@ -793,6 +798,13 @@ class Enemy(Entity):
             self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
         if intent.summon and self.summon_reserve is not None:
             self.summon_reserve()
+
+    def _handle_death(self) -> None:
+        """Mark a boss as defeated for whatever reads it after the tick stops."""
+        super()._handle_death()
+        if self.boss_config is not None:
+            self.boss_action = BossAction.DEFEATED.value
+            self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
 
     def receive_support(self, heal: float, boost_s: float) -> None:
         """Mend and urge on: what a nearby support type gives an ally."""
@@ -1229,6 +1241,7 @@ class Enemy(Entity):
             "recent_moves": self.recent_moves,
             "boss_action": self.boss_action,
             "boss_action_timer": self.boss_action_timer,
+            "boss_resume": self.boss_resume,
             "support_boost_timer": self.support_boost_timer,
         }
         return snapshot
@@ -1283,6 +1296,7 @@ class Enemy(Entity):
         )
         self.boss_action = str(extra.get("boss_action", BossAction.ENGAGE.value))
         self.boss_action_timer = float(extra.get("boss_action_timer", 0.0))
+        self.boss_resume = str(extra.get("boss_resume", ""))
         self.support_boost_timer = float(extra.get("support_boost_timer", 0.0))
 
     def _on_reset(self) -> None:
