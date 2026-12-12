@@ -556,9 +556,7 @@ class Player(Entity):
     def _faces_source(self, source_center_x: float | None) -> bool:
         if source_center_x is None:
             return True
-        if source_center_x >= self.hitbox.centerx:
-            return self.facing_right
-        return not self.facing_right
+        return self.faces(source_center_x)
 
     def receive_damage(
         self,

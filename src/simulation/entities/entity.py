@@ -827,6 +827,12 @@ class Entity:
         """
         return False
 
+    def faces(self, source_center_x: float) -> bool:
+        """Whether this fighter is turned toward a point on the x axis."""
+        if source_center_x >= self.hitbox.centerx:
+            return self.facing_right
+        return not self.facing_right
+
     def attack_track_target_x(self) -> float | None:
         """Where a wind-up may re-aim, if anywhere.
 

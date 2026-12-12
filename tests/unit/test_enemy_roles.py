@@ -476,6 +476,34 @@ def test_move_diagnostics_reports_range_reach_target_and_lunge() -> None:
     assert lunge >= 0.0
 
 
+def test_the_interrupting_move_is_chosen_against_a_slow_swing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import src.simulation.entities.enemies.enemy as enemy_module
+    from src.simulation.combat import matchup
+    from src.simulation.combat.attack_data import PLAYER_ATTACKS
+
+    enemy = _real_enemy()
+    slow = max(PLAYER_ATTACKS.values(), key=lambda attack: attack.phases[0].startup_frames)
+    player = _player(enemy.hitbox.centerx + 20.0)
+    player.combat.is_attacking = True
+    player.combat.state.current_attack_def = slow
+    enemy.player = player
+
+    # Give the player's swing a deliberately long wind-up: the point is the
+    # wiring (read the live definition, compare, pick), not today's numbers.
+    real = matchup.timing_of
+    monkeypatch.setattr(
+        enemy_module,
+        "timing_of",
+        lambda attack: matchup.MoveTiming(10.0, 1.0, 50.0) if attack is slow else real(attack),
+    )
+
+    chosen = enemy.interrupting_move(20.0)
+    assert chosen in {move.name for move in enemy.moves}
+    assert enemy.interrupting_move(1000.0) is None  # out of reach
+
+
 def test_tracking_has_a_deadband() -> None:
     enemy = _real_enemy()
     # ``_player(x)`` puts the player's *centre* at x + its half width.

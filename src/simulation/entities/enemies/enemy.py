@@ -26,6 +26,7 @@ from src.simulation.combat.frame_data import (
     move_id,
 )
 from src.simulation.combat.knockback import KnockbackConfig
+from src.simulation.combat.matchup import can_interrupt, timing_of
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
@@ -807,6 +808,32 @@ class Enemy(Entity):
         chosen = [move for move in self.moves if not phase.moves or move.name in phase.moves]
         return chosen or list(self.moves)
 
+    def interrupting_move(self, distance: float) -> str | None:
+        """The fastest move that beats the player's current swing, if any.
+
+        Reads the player's live attack definition -- public frame data -- and
+        summarizes both sides to startup/active/reach. None when nothing is
+        coming or nothing beats it; the caller then decides normally.
+        """
+        player = self.player
+        if player is None or not player.combat.is_attacking:
+            return None
+        swing = player.combat.state.current_attack_def
+        if swing is None:
+            return None
+        defender = timing_of(swing)
+        best: tuple[float, str] | None = None
+        for move in self.moves:
+            attack = self.config.attacks.get(MoveId(move.name))
+            if attack is None:
+                continue
+            attacker = timing_of(attack)
+            if not can_interrupt(attacker, defender, distance, player.hitbox.width / 2.0):
+                continue
+            if best is None or (attacker.startup, move.name) < best:
+                best = (attacker.startup, move.name)
+        return None if best is None else best[1]
+
     def _plan_scored_move(self, candidates: list[EnemyMove]) -> str | None:
         """Score by reach, fit and freshness -- no dice, so it can be learned.
 
@@ -822,6 +849,8 @@ class Enemy(Entity):
             if self.player is not None
             else 0.0
         )
+        # One matchup summary for the whole choice, not one per candidate.
+        interrupt = self.interrupting_move(distance)
         scored: list[tuple[float, str]] = []
         for move in candidates:
             if (
@@ -833,8 +862,12 @@ class Enemy(Entity):
             reach = 1.0 if distance <= move.range else 0.0
             repeats = self.recent_moves.count(move.name)
             blocked = self.blocked_moves.count(move.name)
+            beats_swing = 1.0 if move.name == interrupt else 0.0
             scored.append(
-                (reach * 2.0 + fit * move.weight - repeats * 0.5 - blocked * 0.75, move.name)
+                (
+                    reach * 2.0 + fit * move.weight - repeats * 0.5 - blocked * 0.75 + beats_swing,
+                    move.name,
+                )
             )
         if not scored:
             return candidates[0].name
@@ -1062,9 +1095,7 @@ class Enemy(Entity):
         self.state_machine.change_state(EnemyState.ATTACK, move=move)
 
     def _faces(self, source_center_x: float) -> bool:
-        if source_center_x >= self.hitbox.centerx:
-            return self.facing_right
-        return not self.facing_right
+        return self.faces(source_center_x)
 
     def save_state(self) -> EntitySnapshot:
         snapshot = super().save_state()

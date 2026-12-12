@@ -242,6 +242,10 @@ group exists — an entity adopts a name and is done.
   player's centre, and the lock may then be re-resolved **during STARTUP only**,
   never once the hitbox is live. The 16 px deadband in `Combat.TRACK_DEADBAND_PX`
   keeps it from homing on every pixel: it follows a dash-through, not a wiggle.
+- **Interrupts are summarized, not tabulated.** `combat/matchup.py` reduces an
+  attack to startup, active time and reach, and asks whether one blow can land
+  before another's swing resolves. The enemy uses it to prefer a move that
+  beats the player's live attack; it is an approximation, not a collision table.
 - **Authored chains walk link by link.** A chain in `enemies.json` is followed
   from whatever link the current attack is, as long as the frame data allows the
   next one; a chain may not repeat a move.
