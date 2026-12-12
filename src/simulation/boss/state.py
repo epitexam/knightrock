@@ -8,7 +8,17 @@ token sees them. A live dataclass on the entity would be skipped silently.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import NamedTuple
+
+
+class BossAction(StrEnum):
+    """What the boss is doing between two decisions."""
+
+    INTRO = "intro"
+    ENGAGE = "engage"
+    ATTACK = "attack"
+    RECOVER = "recover"
 
 
 @dataclass(frozen=True)
@@ -19,6 +29,9 @@ class BossMindState:
     summon_timer: float = 0.0
     enraged: bool = False
     introduced: bool = False
+    #: The current action and its timer (the recover opening, the intro pause).
+    action: str = BossAction.ENGAGE.value
+    timer: float = 0.0
 
 
 class BossContext(NamedTuple):

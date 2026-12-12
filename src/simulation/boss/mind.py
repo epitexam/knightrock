@@ -7,7 +7,7 @@ the rollback keeps working without a nested machine.
 
 from __future__ import annotations
 
-from src.simulation.boss.state import BossContext, BossIntent, BossMindState
+from src.simulation.boss.state import BossAction, BossContext, BossIntent, BossMindState
 from src.simulation.entities.enemies.schema import BossConfig, BossPhase
 
 
@@ -42,7 +42,14 @@ class BossMind:
         """
         if state.introduced:
             return state, BossIntent(speed_mult=self.speed_mult(state))
-        next_state = BossMindState(state.phase, state.summon_timer, state.enraged, introduced=True)
+        next_state = BossMindState(
+            state.phase,
+            state.summon_timer,
+            state.enraged,
+            introduced=True,
+            action=BossAction.INTRO.value,
+            timer=self.config.transition_invuln_s,
+        )
         return next_state, BossIntent(
             speed_mult=self.speed_mult(next_state),
             invulnerable_s=self.config.transition_invuln_s,
@@ -81,7 +88,18 @@ class BossMind:
             enraged = True
             enraged_now = True
 
-        next_state = BossMindState(target, summon_timer, enraged, state.introduced)
+        # An action with a duration (the intro pause, the recover opening)
+        # runs out into a plain engagement.
+        action = state.action
+        timer = state.timer
+        if action in (BossAction.INTRO.value, BossAction.RECOVER.value):
+            timer = max(0.0, timer - delta_time)
+            if timer <= 0.0:
+                action = BossAction.ENGAGE.value
+        if entered:
+            action = BossAction.ENGAGE.value
+            timer = 0.0
+        next_state = BossMindState(target, summon_timer, enraged, state.introduced, action, timer)
         return next_state, BossIntent(
             speed_mult=self.speed_mult(next_state),
             invulnerable_s=boss.transition_invuln_s if entered else 0.0,

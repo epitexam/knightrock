@@ -29,7 +29,7 @@ The FSM does not score; the thinker does not move anybody.
 | World interests | `src/simulation/perception/interests.py` | Corpses and other things worth noticing |
 | Sound pathing | `src/simulation/perception/sound_path.py` | Walkable flood between ear and noise |
 | Decision | `src/simulation/ai/thinker.py`, `positioning.py`, `director.py` | Scored options, engagement ring, combat pacing |
-| Boss mind | `src/simulation/boss/` | Phases from health, enrage, summons, policy for punish and moveset; the FSM executes |
+| Boss mind | `src/simulation/boss/` | Phases from health, enrage, summons, action machine (intro/engage/attack/recover) and policy for punish and moveset; the FSM executes |
 | Execution | `src/simulation/states/enemy_states.py` | The shared FSM: idle, patrol, suspicious, search, chase, attack, ambush, flee, reactions |
 | Per-type data | `data/gameplay/enemies.json` | Senses, role, preferred range, weights, boss phases |
 

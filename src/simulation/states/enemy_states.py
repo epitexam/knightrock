@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 import pygame
 
 from src.shared.state_names import StateName
+from src.simulation.boss.state import BossAction
 from src.simulation.combat.attack_state import AttackStateMachine
 from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.alerts import AlertPhase
@@ -139,14 +140,23 @@ class EnemyIdleState(State["Enemy"]):
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         """Enter the state and initialize the idle timer."""
         self.timer = self.entity.idle_duration
-        if self.entity.boss_config is not None and self.entity.boss_punish_timer > 0.0:
-            self.timer = self.entity.boss_punish_timer
-            self.entity.boss_punish_timer = 0.0
+        if self.entity.boss_config is not None and self.entity.boss_action in (
+            BossAction.INTRO.value,
+            BossAction.RECOVER.value,
+        ):
+            # The mind owns this pause: hold at least as long as it asks,
+            # without consuming its timer.
+            self.timer = max(self.timer, self.entity.boss_action_timer)
 
     def update(self, delta_time: float) -> str | None:
         """Update the state and transition to patrol or chase."""
         self.timer -= delta_time
         if self.timer <= 0:
+            if self.entity.boss_config is not None and self.entity.boss_action in (
+                BossAction.INTRO.value,
+                BossAction.RECOVER.value,
+            ):
+                return None  # the mind has not finished this action
             if _alerted(self.entity):
                 return EnemyState.CHASE
             if _may_suspect(self.entity):
@@ -1188,6 +1198,7 @@ class EnemyAttackState(State["Enemy"]):
         name = str(kwargs["move"]) if "move" in kwargs else self.entity.attack_name
         if name is not None and self.entity.combat.start_attack(move_id(name)):
             self.entity.remember_move(name)
+            self.entity.boss_start_attack()
 
     def _try_chain(self) -> None:
         """Follow a connecting attack with another the frame data allows.
@@ -1238,8 +1249,8 @@ class EnemyAttackState(State["Enemy"]):
         """
         if not self.entity.combat.is_attacking:
             if self.entity.boss_config is not None:
-                # The mind owns the policy; the entity only holds the timer.
-                self.entity.boss_punish_timer = self.entity.boss_punish_window()
+                # The mind owns the policy and the timer; the body reports.
+                self.entity.boss_start_recover()
             return EnemyState.IDLE
         self._try_chain()
         return None
@@ -1285,6 +1296,7 @@ class EnemyHurtState(HurtState["Enemy"]):
         # just a reason to look toward where the shout came from.
         self.entity.announce(1.0, "ally_hurt", priority=2)
         perception = self.entity.perception
+        self.entity.boss_interrupt()
         perception.awareness = 1.0
         perception.phase = Phase.ALERT
         perception.caution_timer = PerceptionSettings.CAUTION_DURATION_S

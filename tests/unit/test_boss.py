@@ -144,14 +144,47 @@ def test_only_the_last_two_moves_are_remembered() -> None:
 def test_a_finished_attack_leaves_a_punish_window_the_idle_state_honours() -> None:
     boss = _boss()
     boss.boss_phase = 1
+    from src.simulation.boss.state import BossAction
+
     attack = EnemyAttackState(boss)
     assert attack.update(1 / 60) == EnemyState.IDLE
-    assert boss.boss_punish_timer == 1.25
+    assert boss.boss_action == BossAction.RECOVER.value
+    assert boss.boss_action_timer == 1.25
 
     idle = EnemyIdleState(boss)
     idle.enter()
     assert idle.timer == 1.25
-    assert boss.boss_punish_timer == 0.0
+    # The mind owns the timer now: the idle state holds it, it does not eat it.
+    assert boss.boss_action_timer == 1.25
+
+
+def test_the_intro_and_recovery_actions_run_out_into_engagement() -> None:
+    from src.simulation.boss.mind import BossMind
+    from src.simulation.boss.state import BossAction, BossContext, BossMindState
+
+    mind = BossMind(BossConfig(phases=(BossPhase(1.0),), transition_invuln_s=1.0))
+    intro = BossMindState(action=BossAction.INTRO.value, timer=0.5)
+    state, _ = mind.tick(intro, BossContext(1.0), 0.6)
+    assert state.action == BossAction.ENGAGE.value
+
+    recover = BossMindState(action=BossAction.RECOVER.value, timer=0.5)
+    state, _ = mind.tick(recover, BossContext(1.0), 0.6)
+    assert state.action == BossAction.ENGAGE.value
+
+
+def test_the_intro_sets_the_action_and_an_interrupt_clears_it() -> None:
+    from src.simulation.boss.state import BossAction
+
+    boss = _boss()
+    boss.boss_introduce()
+    assert boss.boss_action == BossAction.INTRO.value
+    assert boss.boss_action_timer == pytest.approx(0.75)
+
+    boss.boss_start_recover()
+    assert boss.boss_action == BossAction.RECOVER.value
+    boss.boss_interrupt()
+    assert boss.boss_action == BossAction.ENGAGE.value
+    assert boss.boss_action_timer == 0.0
 
 
 def test_a_second_boss_type_uses_the_same_layer() -> None:
@@ -290,16 +323,19 @@ def test_the_boss_state_survives_a_snapshot_round_trip() -> None:
     boss.boss_phase = 1
     boss.boss_introduced = True
     boss.recent_moves = ("claw_swipe", "claw_reach")
-    boss.boss_punish_timer = 0.4
+    boss.boss_action = "recover"
+    boss.boss_action_timer = 0.4
     snapshot = boss.save_state()
 
     boss.boss_phase = 0
     boss.boss_introduced = False
     boss.recent_moves = ()
-    boss.boss_punish_timer = 0.0
+    boss.boss_action = "engage"
+    boss.boss_action_timer = 0.0
     boss.load_state(snapshot)
 
     assert boss.boss_phase == 1
     assert boss.boss_introduced is True
     assert boss.recent_moves == ("claw_swipe", "claw_reach")
-    assert boss.boss_punish_timer == 0.4
+    assert boss.boss_action == "recover"
+    assert boss.boss_action_timer == 0.4

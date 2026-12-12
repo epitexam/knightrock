@@ -16,7 +16,7 @@ from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.boss.mind import BossMind
-from src.simulation.boss.state import BossContext, BossMindState
+from src.simulation.boss.state import BossAction, BossContext, BossMindState
 from src.simulation.combat.attack_state import AttackStateMachine
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.combatant_protocol import Combatant, DamageResult
@@ -175,7 +175,8 @@ class Enemy(Entity):
     #: rewind into the entrance must not replay it twice.
     boss_introduced: bool
     recent_moves: tuple[str, ...]
-    boss_punish_timer: float
+    boss_action: str
+    boss_action_timer: float
     support_boost_timer: float
     perception: PerceptionState
     #: Up is positive, in radians. The perception's own aim, not the body's.
@@ -328,7 +329,8 @@ class Enemy(Entity):
         # Last two attacks, for the "never three in a row" rule. A tuple of
         # strings is plain data, so it snapshots with the rest of the enemy.
         self.recent_moves = ()
-        self.boss_punish_timer = 0.0
+        self.boss_action = BossAction.ENGAGE.value
+        self.boss_action_timer = 0.0
         #: Seconds left of a speed boost from a nearby support type.
         self.support_boost_timer = 0.0
         self.perception = PerceptionState()
@@ -704,8 +706,33 @@ class Enemy(Entity):
     def boss_state(self) -> BossMindState:
         """The mind's state, rebuilt from the entity's own scalars."""
         return BossMindState(
-            self.boss_phase, self.summon_timer, self.boss_enraged, self.boss_introduced
+            self.boss_phase,
+            self.summon_timer,
+            self.boss_enraged,
+            self.boss_introduced,
+            self.boss_action,
+            self.boss_action_timer,
         )
+
+    def boss_start_attack(self) -> None:
+        """The body began a swing: the mind is attacking."""
+        if self.boss_config is not None:
+            self.boss_action = BossAction.ATTACK.value
+
+    def boss_start_recover(self) -> None:
+        """The swing ended: open for the phase's punish window."""
+        mind = self.boss_mind
+        if mind is None:
+            return
+        self.boss_action = BossAction.RECOVER.value
+        self.boss_action_timer = mind.punish_window(self.boss_state())
+
+    def boss_interrupt(self) -> None:
+        """A hit or a stun ended whatever the boss was doing."""
+        if self.boss_config is None:
+            return
+        self.boss_action = BossAction.ENGAGE.value
+        self.boss_action_timer = 0.0
 
     def boss_punish_window(self) -> float:
         """How long the boss is open after an attack in this phase."""
@@ -719,6 +746,8 @@ class Enemy(Entity):
             return
         state, intent = mind.introduce(self.boss_state())
         self.boss_introduced = state.introduced
+        self.boss_action = state.action
+        self.boss_action_timer = state.timer
         self.vitals.invincibility_timer = max(
             self.vitals.invincibility_timer, intent.invulnerable_s
         )
@@ -742,23 +771,19 @@ class Enemy(Entity):
             mind = BossMind(boss)
             self.boss_mind = mind
         state, intent = mind.tick(
-            BossMindState(
-                self.boss_phase,
-                self.summon_timer,
-                self.boss_enraged,
-                self.boss_introduced,
-            ),
-            BossContext(self.health / self.max_health),
-            delta_time,
+            self.boss_state(), BossContext(self.health / self.max_health), delta_time
         )
         self.summon_timer = state.summon_timer
         self.boss_enraged = state.enraged
+        self.boss_action = state.action
+        self.boss_action_timer = state.timer
         if intent.entered_phase:
             self.boss_phase = state.phase
             self.vitals.invincibility_timer = max(
                 self.vitals.invincibility_timer, intent.invulnerable_s
             )
-            self.boss_punish_timer = 0.0
+            self.boss_action = BossAction.ENGAGE.value
+            self.boss_action_timer = 0.0
             # A white wash over the sprite is the phase announcement: the pause
             # is already there, and this is what makes it read as a change.
             self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
@@ -1202,7 +1227,8 @@ class Enemy(Entity):
             "boss_enraged": self.boss_enraged,
             "summon_timer": self.summon_timer,
             "recent_moves": self.recent_moves,
-            "boss_punish_timer": self.boss_punish_timer,
+            "boss_action": self.boss_action,
+            "boss_action_timer": self.boss_action_timer,
             "support_boost_timer": self.support_boost_timer,
         }
         return snapshot
@@ -1255,7 +1281,8 @@ class Enemy(Entity):
         self.recent_moves = (
             tuple(str(name) for name in raw_moves) if isinstance(raw_moves, tuple) else ()
         )
-        self.boss_punish_timer = float(extra.get("boss_punish_timer", 0.0))
+        self.boss_action = str(extra.get("boss_action", BossAction.ENGAGE.value))
+        self.boss_action_timer = float(extra.get("boss_action_timer", 0.0))
         self.support_boost_timer = float(extra.get("support_boost_timer", 0.0))
 
     def _on_reset(self) -> None:
@@ -1277,7 +1304,7 @@ class Enemy(Entity):
         self.boss_enraged = False
         self.summon_timer = 0.0
         self.recent_moves = ()
-        self.boss_punish_timer = 0.0
+        self.boss_action_timer = 0.0
         self.support_boost_timer = 0.0
 
     def _update_state_machine(self, delta_time: float) -> None:
