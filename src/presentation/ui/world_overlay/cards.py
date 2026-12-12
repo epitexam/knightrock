@@ -510,6 +510,14 @@ class CardLayer:
         hints = getattr(sprite, "render_hints", None)
         for action, score in getattr(hints, "ai_scores", ())[:2]:
             line.append((f" {action[:3]}{score:.2f}", Colors.grey))
+        # The move being played and its phase, when there is one.
+        state = getattr(getattr(sprite, "combat", None), "state", None)
+        attack = getattr(state, "attack_name", None)
+        if attack is not None:
+            line.append((f" {attack}", Colors.gold))
+            sub_name = getattr(getattr(state, "sub_state", None), "value", "")
+            if sub_name:
+                line.append((f":{sub_name[:3]}", Colors.light_grey))
         return line
 
     @staticmethod

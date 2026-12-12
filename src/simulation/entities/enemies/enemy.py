@@ -16,7 +16,7 @@ from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.combat.combat_component import CombatComponent
-from src.simulation.combat.combatant_protocol import DamageResult
+from src.simulation.combat.combatant_protocol import Combatant, DamageResult
 from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
 from src.simulation.combat.knockback import KnockbackConfig
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
@@ -172,6 +172,8 @@ class Enemy(Entity):
     think_commit: float
     #: Seconds left before a dismissed doubt may be raised again.
     dismissed_timer: float
+    #: How confident the type is: up on landed blows, down on blocked ones.
+    pressure: float
     #: Where the engagement ring says to stand; inf until the first think.
     tactical_x: float
     #: Where the team believes the player is; shared and owned by the level's
@@ -307,6 +309,7 @@ class Enemy(Entity):
         self.think_reaction = 0.0
         self.think_commit = 0.0
         self.dismissed_timer = 0.0
+        self.pressure = 0.5
         self.tactical_x = math.inf
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
@@ -557,6 +560,14 @@ class Enemy(Entity):
                 not player.facing_right and player.hitbox.centerx > self.hitbox.centerx
             )
             facing_away = 1.0 if away else 0.0
+        ally_engaged = any(
+            isinstance(other, Enemy)
+            and other is not self
+            and other.player is player
+            and other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK)
+            for other in self.roster
+        )
+        busy_with_ally = 1.0 if swinging and ally_engaged else 0.0
         inputs = {
             "visible": 1.0 if self.perception.visible else 0.0,
             "player_attacking": attacking,
@@ -569,6 +580,8 @@ class Enemy(Entity):
             "ally_pressure": min(1.0, allies / max(1, AI.MAX_ATTACKERS)),
             "health": max(0.0, min(1.0, health)),
             "danger": 1.0 - max(0.0, min(1.0, health)),
+            "pressure": self.pressure,
+            "player_busy_with_ally": busy_with_ally,
         }
         # The type's own bias: a rusher underweights the player's swing, a
         # skirmisher overweights it. Unknown keys are ignored, not an error,
@@ -817,6 +830,18 @@ class Enemy(Entity):
             self.guard = Height.HIGH if self.rng.random() < 0.5 else Height.LOW
             self.guard_timer = self.rng.uniform(GuardSettings.SWITCH_MIN, GuardSettings.SWITCH_MAX)
 
+    def on_hit_confirmed(
+        self, target: Combatant, combo_advanced: bool, result: DamageResult
+    ) -> None:
+        """A landed blow makes this enemy bolder."""
+        super().on_hit_confirmed(target, combo_advanced, result)
+        self.pressure = min(1.0, self.pressure + 0.15)
+
+    def on_deflected(self, source_center_x: float) -> None:
+        """A blocked or parried blow makes it more careful."""
+        super().on_deflected(source_center_x)
+        self.pressure = max(0.0, self.pressure - 0.2)
+
     def receive_damage(
         self,
         amount: float,
@@ -963,6 +988,7 @@ class Enemy(Entity):
             "think_reaction": self.think_reaction,
             "think_commit": self.think_commit,
             "dismissed_timer": self.dismissed_timer,
+            "pressure": self.pressure,
             "tactical_x": self.tactical_x,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
@@ -1005,6 +1031,7 @@ class Enemy(Entity):
         self.think_reaction = float(extra.get("think_reaction", 0.0))
         self.think_commit = float(extra.get("think_commit", 0.0))
         self.dismissed_timer = float(extra.get("dismissed_timer", 0.0))
+        self.pressure = float(extra.get("pressure", 0.5))
         self.tactical_x = float(extra.get("tactical_x", math.inf))
         self.boss_phase = int(extra.get("boss_phase", 0))
         self.boss_introduced = bool(extra.get("boss_introduced", False))
@@ -1026,6 +1053,7 @@ class Enemy(Entity):
         self.think_reaction = 0.0
         self.think_commit = 0.0
         self.dismissed_timer = 0.0
+        self.pressure = 0.5
         self.boss_phase = 0
         self.boss_introduced = False
         self.recent_moves = ()

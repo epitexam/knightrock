@@ -122,6 +122,15 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
         thought="flank",
         tactical_x=120.0,
         render_hints=RenderHints(ai_scores=(("flank", 0.8), ("engage", 0.5))),
+        combat=SimpleNamespace(
+            state=SimpleNamespace(
+                attack_name="claw_swipe",
+                sub_state=SimpleNamespace(value="startup"),
+                phase_index=0,
+                frame_counter=3,
+            ),
+            targets_hit=set(),
+        ),
     )
     row = card_rows(world_ui._cards, sprite)
     ai = next(line for line in row if line.startswith("AI"))
@@ -130,6 +139,8 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
     assert "0.62" in ai
     assert "@120" in ai
     assert "fla0.80" in ai  # the runners-up are the inspector
+    assert "claw_swipe" in ai
+    assert ":sta" in ai  # the move's phase
 
 
 def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:

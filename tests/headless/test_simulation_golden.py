@@ -264,7 +264,9 @@ def build_respawn_level() -> Level:
 # did not move; PHYSICS, which holds a fighting goblin, did.
 # Re-captured 2026-12-12 for the richer suspicion: the guard now re-aims, steps
 # toward the source and keeps its guard, which changes when the goblin engages.
-PHYSICS_DIGEST = "099cc52749f9785a11f8e1cb4973680f6bc65ea85217d026ac0d3934099de44d"
+# Re-captured 2026-12-12 for the combat inspector tranche: pressure rises on
+# landed blows and falls on blocked ones, feeding the engagement score.
+PHYSICS_DIGEST = "c03a51bc485ae566730ad12fb8cce7dc9e79cae55a9dc40ed5138c1aee1360a9"
 # Re-captured 2026-12-12 for the search rework: searchers now pick the
 # likeliest reachable belief cell, mark it checked and inspect hiding spots,
 # which changes what the goblin on the carried platform does.

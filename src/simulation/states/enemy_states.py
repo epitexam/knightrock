@@ -676,6 +676,22 @@ class EnemySuspiciousState(State["Enemy"]):
         "renewed",
     )
 
+    def __init__(self, entity: Enemy) -> None:
+        """Declare every snapshot field up front.
+
+        The rollback walker compares what exists: a field created only in
+        ``enter`` is absent from a snapshot taken before the first entry, and a
+        restore then leaves the scrambled value behind. Declaring them here
+        makes the state's shape constant.
+        """
+        super().__init__(entity)
+        self.timer = 0.0
+        self.target_x = 0.0
+        self.target_y = 0.0
+        self.approached_px = 0.0
+        self.scan_timer = 0.0
+        self.renewed = False
+
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         entity = self.entity
         self.timer = entity.suspicion_duration

@@ -49,6 +49,8 @@ def _combat_inputs(**overrides: float) -> dict[str, float]:
         "player_recovery": 0.0,
         "player_facing_away": 0.0,
         "ally_far": 0.0,
+        "pressure": 0.5,
+        "player_busy_with_ally": 0.0,
     }
     base.update(overrides)
     return base

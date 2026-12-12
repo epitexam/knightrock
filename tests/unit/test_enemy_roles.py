@@ -459,6 +459,18 @@ def test_the_gaze_survives_a_snapshot_round_trip() -> None:
     assert enemy.gaze_pitch == 0.25
 
 
+def test_pressure_rises_on_a_landed_blow_and_falls_on_a_block() -> None:
+    from src.simulation.combat.combatant_protocol import DamageResult
+
+    enemy = _real_enemy()
+    enemy.pressure = 0.5
+    enemy.on_hit_confirmed(SimpleNamespace(), False, DamageResult())
+    assert enemy.pressure > 0.5
+    enemy.on_deflected(0.0)
+    enemy.on_deflected(0.0)
+    assert enemy.pressure < 0.5
+
+
 def test_regroup_walks_toward_the_nearest_ally() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "regroup"

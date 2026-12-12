@@ -118,6 +118,10 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
             Consideration("health", weight=1.0),
             # A target looking elsewhere is a little easier to commit against.
             Consideration("player_facing_away", weight=0.5),
+            # A confident enemy commits; a shaken one hesitates.
+            Consideration("pressure", weight=0.5),
+            # Strike while it is busy with someone else.
+            Consideration("player_busy_with_ally", weight=0.5),
         ),
     ),
     Decision(
@@ -128,6 +132,7 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
             Consideration("not_in_reach", weight=1.0),
             # The best flank is on a player who is not looking your way.
             Consideration("player_facing_away", weight=2.0),
+            Consideration("player_busy_with_ally", weight=1.0),
         ),
     ),
     Decision(
