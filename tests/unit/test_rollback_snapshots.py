@@ -100,6 +100,24 @@ def test_state_machine_snapshot_restores_transient_attrs_without_enter() -> None
     assert machine.current_state.timer == pytest.approx(0.3)
 
 
+def test_a_restore_drops_fields_the_snapshot_never_captured() -> None:
+    """A state entered only after the capture must come back as it was: empty."""
+    entity = type("E", (), {})()
+    machine = StateMachine(entity)
+    machine.add_state("idle", _IdleWithTimer(entity))
+    spare = _IdleWithTimer(entity)
+    machine.add_state("spare", spare)
+    machine.set_initial_state("idle")
+    snapshot = machine.save_state()
+    assert snapshot.state_attrs.get("spare", {}) == {}
+
+    spare.timer = 0.9  # as if the replay had entered it
+
+    machine.load_state(snapshot)
+
+    assert not hasattr(spare, "timer")
+
+
 def test_null_state_machine_snapshot_is_neutral() -> None:
     machine = NullStateMachine()
     snapshot = machine.save_state()

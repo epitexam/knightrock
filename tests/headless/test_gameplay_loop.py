@@ -41,7 +41,8 @@ def test_remove_dead_entities_spares_the_player() -> None:
     player = PlayerStub()
     corpse = CorpseStub()
 
-    loop.remove_dead_entities([corpse, player], player)
+    loop.remove_dead_entities([corpse, player], player, delta_time=0.1)  # arms
+    loop.remove_dead_entities([corpse, player], player, delta_time=100.0)  # expires
 
     assert corpse.killed
     assert not player.killed
@@ -82,6 +83,8 @@ class CorpseStub:
     def __init__(self, *, is_dead: bool = True) -> None:
         self.is_dead = is_dead
         self.killed = False
+        self.corpse_timer = 0.0
+        self.hitbox = pygame.FRect(0, 0, 10, 10)
 
     def kill(self) -> None:
         self.killed = True

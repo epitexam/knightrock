@@ -44,6 +44,9 @@ class SeparationSystem:
             )
 
         for ent_a, ent_b in pairs:
+            # A corpse is scenery: it neither shoves nor is shoved.
+            if ent_a.is_dead or ent_b.is_dead:
+                continue
             # Skip separation if either entity is invincible (e.g., dashing) - allows phasing through
             if ent_a.is_invincible or ent_b.is_invincible:
                 continue

@@ -266,12 +266,15 @@ def build_respawn_level() -> Level:
 # toward the source and keeps its guard, which changes when the goblin engages.
 # Re-captured 2026-12-12 for the combat inspector tranche: pressure rises on
 # landed blows and falls on blocked ones, feeding the engagement score.
-PHYSICS_DIGEST = "c03a51bc485ae566730ad12fb8cce7dc9e79cae55a9dc40ed5138c1aee1360a9"
+# Re-captured 2026-12-12 for the lingering corpses: a dead enemy stays in the
+# world for a few seconds (visible, interesting to the squad) before it is
+# reaped, so every scenario with an enemy moves.
+PHYSICS_DIGEST = "6d20687d8aaf30965fa8266c27ea58d9f0e5ccecebb8d0b2d1f442132c6384b9"
 # Re-captured 2026-12-12 for the search rework: searchers now pick the
 # likeliest reachable belief cell, mark it checked and inspect hiding spots,
 # which changes what the goblin on the carried platform does.
-RIDE_DIGEST = "5298b426d9289413dadc4a8b8e28a82ed9d22b601ac75989a825829ed42324aa"
-RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
+RIDE_DIGEST = "b36946a1392a92e2ca994c0f43fb1f93ff39d1e6ce29acd753db5df153482d4f"
+RESPAWN_DIGEST = "ecdda9921a050ffb59cc508b060d146c6c7293ec08a1e448c6f3ecb7acc44999"
 
 
 def test_physics_ai_and_contact_damage_are_unchanged() -> None:

@@ -1,6 +1,6 @@
 """The boss mind's state and intents, as plain values.
 
-Kept as scalars and tuples on purpose: the entity carries them in
+Kept as scalars on purpose: the entity carries them in
 ``EntitySnapshot.extra``, where the rollback walker compares them and the dedup
 token sees them. A live dataclass on the entity would be skipped silently.
 """
@@ -8,20 +8,7 @@ token sees them. A live dataclass on the entity would be skipped silently.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import NamedTuple
-
-
-class BossAction(StrEnum):
-    """What the mind wants the body to do next."""
-
-    INTRO = "intro"
-    ENGAGE = "engage"
-    ATTACK = "attack"
-    SUMMON = "summon"
-    RECOVER = "recover"
-    ENRAGE = "enrage"
-    DEFEATED = "defeated"
 
 
 @dataclass(frozen=True)
@@ -32,18 +19,6 @@ class BossMindState:
     summon_timer: float = 0.0
     enraged: bool = False
     introduced: bool = False
-
-    def to_tuple(self) -> tuple[object, ...]:
-        """A flat record, the shape the snapshot stores."""
-        return (self.phase, self.summon_timer, self.enraged, self.introduced)
-
-    @classmethod
-    def from_tuple(cls, raw: object) -> BossMindState:
-        """Rebuild from :meth:`to_tuple`; a bad shape is the default mind."""
-        if not isinstance(raw, tuple) or len(raw) != 4:
-            return cls()
-        phase, summon_timer, enraged, introduced = raw
-        return cls(int(phase), float(summon_timer), bool(enraged), bool(introduced))
 
 
 class BossContext(NamedTuple):

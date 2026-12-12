@@ -231,7 +231,8 @@ def test_a_reaped_enemy_leaves_a_body_and_the_player_does_not() -> None:
     foe.die()
     group = Group(player.presentation, foe.presentation, alive.presentation)
 
-    loop.remove_dead_entities(group, player)
+    loop.remove_dead_entities(group, player, delta_time=0.1)  # arms the linger
+    loop.remove_dead_entities(group, player, delta_time=100.0)  # expires it
 
     feedback.before_removal.assert_called_once_with(foe)
     assert (
@@ -246,6 +247,8 @@ def test_the_loop_without_feedback_still_reaps() -> None:
     foe.die()
     group = Group(foe.presentation)
 
-    CombatLoop().remove_dead_entities(group, None)
+    loop = CombatLoop()
+    loop.remove_dead_entities(group, None, delta_time=0.1)
+    loop.remove_dead_entities(group, None, delta_time=100.0)
 
     assert foe.presentation not in group

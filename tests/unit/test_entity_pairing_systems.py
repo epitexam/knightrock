@@ -88,6 +88,18 @@ def test_contact_damage_skips_dead_entities():
     assert b.damage_taken == 0.0
 
 
+def test_separation_leaves_a_corpse_alone():
+    """A lingering body must not shove the living (or be shoved)."""
+    a, b = PairEntity(0, "enemy", speed=0.0), PairEntity(20, "enemy", speed=0.0)
+    a.is_dead = True
+    before = (a.hitbox.x, b.hitbox.x)
+
+    moved = SeparationSystem().process(pygame.sprite.Group(a, b))
+
+    assert (a.hitbox.x, b.hitbox.x) == before
+    assert moved == []
+
+
 def test_separation_pushes_overlapping_entities_apart():
     a, b = PairEntity(0, "player", speed=0.0), PairEntity(20, "enemy", speed=0.0)
 

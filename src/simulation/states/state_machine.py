@@ -242,9 +242,14 @@ class StateMachine:
             if snapshot.current_state_name is not None
             else None
         )
-        for name, attrs in snapshot.state_attrs.items():
-            state = self.states.get(name)
-            if state is None:
-                continue
-            for attr_name, value in attrs.items():
-                setattr(state, attr_name, value)
+        # Restore every declared field exactly: a field the snapshot does not
+        # carry did not exist at capture time, so it must not survive here.
+        # Skipping absent states let a state entered during the replay keep
+        # its leftover values, and the invariant walker caught it only by luck.
+        for name, state in self.states.items():
+            attrs = snapshot.state_attrs.get(name, {})
+            for attr_name in state.snapshot_fields:
+                if attr_name in attrs:
+                    setattr(state, attr_name, attrs[attr_name])
+                elif hasattr(state, attr_name):
+                    delattr(state, attr_name)

@@ -166,8 +166,10 @@ def test_rollback_resurrects_killed_enemy(build_level) -> None:
     assert level.rollback.latest_tick == 0
     assert enemy in level.groups.fighters
 
-    # Tick 1: kill the enemy; remove_dead_entities reaps it.
+    # Tick 1: kill the enemy; a near-expired linger lets the reaper take it
+    # in the same tick, which is what this test needs to rewind.
     enemy.health = 0.0
+    enemy.corpse_timer = 0.01
     level.update(1 / 60)
     assert enemy not in level.groups.fighters
     assert enemy.is_dead

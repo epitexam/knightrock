@@ -1254,6 +1254,13 @@ class Crouch:
     NOISE_MULT = 0.6
 
 
+class Corpse:
+    """A dead fighter's body before it is reaped."""
+
+    # How long it stays in the world, visible and interesting to other enemies.
+    LINGER_S = 6.0
+
+
 class Distraction:
     """The thrown stone: a noise with no damage."""
 

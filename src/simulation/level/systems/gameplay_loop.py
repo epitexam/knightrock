@@ -46,7 +46,7 @@ from src.simulation.perception.system import NullPerceptionSystem, PerceptionSys
 from src.simulation.physics.entity_grid import EntityGrid
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
-from src.simulation.settings import Crouch, Distraction, Physics, World
+from src.simulation.settings import Corpse, Crouch, Distraction, Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.states.enemy_states import EnemyState
 
@@ -245,19 +245,35 @@ class CombatLoop:
         self,
         entity_sprites: Iterable[Entity],
         player: Entity | None,
+        delta_time: float = 0.0,
     ) -> None:
+        """Reap the dead, after their body has lingered for a while.
+
+        A corpse is not removed the instant it dies: it stays in the world for
+        ``Corpse.LINGER_S``, visible, and leaves one interest at the moment of
+        death so the rest of the squad can come and look. Only then is it reaped.
+        """
         for sprite in tuple(entity_sprites):
             entity = getattr(sprite, "entity", sprite)
-            if entity.is_dead and entity is not player:
-                if self.reaper_feedback is not None:
-                    self.reaper_feedback.before_removal(entity)
+            if not entity.is_dead or entity is player:
+                continue
+            if entity.corpse_timer <= 0.0:
+                entity.corpse_timer = Corpse.LINGER_S
                 if self.interest_sink is not None:
-                    # A body is a thing to notice before it is gone: the corpse
-                    # interest outlives the entity that made it.
                     self.interest_sink.emit(
-                        "corpse", entity.hitbox.centerx, entity.hitbox.centery, priority=1
+                        "corpse",
+                        entity.hitbox.centerx,
+                        entity.hitbox.centery,
+                        priority=1,
+                        lifetime=Corpse.LINGER_S,
                     )
-                entity.kill()
+                continue
+            entity.corpse_timer = max(0.0, entity.corpse_timer - delta_time)
+            if entity.corpse_timer > 0.0:
+                continue
+            if self.reaper_feedback is not None:
+                self.reaper_feedback.before_removal(entity)
+            entity.kill()
 
 
 class GameplayLoop(CombatLoop):
@@ -409,7 +425,11 @@ class GameplayLoop(CombatLoop):
             concealment = self._concealment(player)
             self.perception_system.process(
                 world_delta,
-                tuple(fighter for fighter in fighters if isinstance(fighter, Enemy)),
+                tuple(
+                    fighter
+                    for fighter in fighters
+                    if isinstance(fighter, Enemy) and not fighter.is_dead
+                ),
                 player,
                 self.spatial_hash,
                 groups.collision_sprites,
@@ -451,7 +471,7 @@ class GameplayLoop(CombatLoop):
             )
             self.contact_damage_system.process(fighters, self.entity_grid)
             self.hazard_damage_system.process(fighters, groups.hazard_sprites, self.entity_grid)
-            self.remove_dead_entities(fighters, player)
+            self.remove_dead_entities(fighters, player, effective_delta)
 
             self.respawn_system.process(effective_delta, fighters)
             # An arena holds the exit shut until its boss is down. Derived

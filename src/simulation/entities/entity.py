@@ -264,6 +264,9 @@ class Entity:
         # ``vars()`` and a field that only exists on the class is invisible to
         # it until the first write.
         self.step_accum = 0.0
+        #: Seconds a dead body stays in the world before reaping. Zero means
+        #: "not yet started"; the reaper arms it on the first dead tick.
+        self.corpse_timer = 0.0
         #: Where the last damaging blow came from, on the x axis. The target
         #: knows this at the moment it is hit (``source_center_x``), and an
         #: alerted enemy should look at it rather than guess from its push.
@@ -1486,6 +1489,7 @@ class Entity:
             "stun_decay_delay": self.stun_decay_delay,
             "step_accum": self.step_accum,
             "last_hit_from_x": self.last_hit_from_x,
+            "corpse_timer": self.corpse_timer,
         }
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
@@ -1527,3 +1531,4 @@ class Entity:
         self.stun_decay_delay = float(extra.get("stun_decay_delay", 0.0))
         self.step_accum = float(extra.get("step_accum", 0.0))
         self.last_hit_from_x = float(extra.get("last_hit_from_x", 0.0))
+        self.corpse_timer = float(extra.get("corpse_timer", 0.0))

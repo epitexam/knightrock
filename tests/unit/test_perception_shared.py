@@ -73,7 +73,7 @@ def test_the_interest_board_round_trips_through_plain_state() -> None:
     assert restored.is_empty()
 
 
-def test_a_reaped_enemy_leaves_a_corpse_interest() -> None:
+def test_a_dying_enemy_leaves_a_corpse_interest() -> None:
     from src.simulation.level.systems.gameplay_loop import CombatLoop
     from src.simulation.perception.interests import InterestBoard
 
@@ -82,10 +82,11 @@ def test_a_reaped_enemy_leaves_a_corpse_interest() -> None:
     loop.interest_sink = board
     dead = SimpleNamespace(
         is_dead=True,
+        corpse_timer=0.0,
         hitbox=pygame.FRect(10.0, 10.0, 20.0, 20.0),
         kill=lambda: None,
     )
-    loop.remove_dead_entities([dead], player=None)
+    loop.remove_dead_entities([dead], player=None, delta_time=0.1)
     assert board.interests[0].kind == "corpse"
     assert (board.interests[0].x, board.interests[0].y) == (20.0, 20.0)
 
@@ -299,6 +300,27 @@ def test_one_radio_call_per_escalation() -> None:
     board.advance(100.0, any_alerted=False)  # down the ladder
     board.advance(0.1, any_alerted=True)  # a new escalation
     assert board.radio_calls == 1
+
+
+def test_a_corpse_lingers_then_is_reaped() -> None:
+    from src.simulation.level.systems.gameplay_loop import CombatLoop
+    from src.simulation.settings import Corpse
+
+    killed: list[bool] = []
+    dead = SimpleNamespace(
+        is_dead=True,
+        corpse_timer=0.0,
+        hitbox=pygame.FRect(0.0, 0.0, 20.0, 20.0),
+        kill=lambda: killed.append(True),
+    )
+    loop = CombatLoop()
+    loop.remove_dead_entities([dead], player=None, delta_time=0.1)
+    assert killed == []
+    assert dead.corpse_timer == Corpse.LINGER_S
+
+    for _ in range(int(Corpse.LINGER_S / 0.1) + 1):
+        loop.remove_dead_entities([dead], player=None, delta_time=0.1)
+    assert killed == [True]
 
 
 def test_the_belief_seeds_spreads_and_picks_its_likeliest_cell() -> None:

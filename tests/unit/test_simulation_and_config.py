@@ -116,6 +116,7 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
         update=Mock(),
     )
     dead_enemy = SimpleNamespace(
+        corpse_timer=0.0,
         is_dead=True,
         kill=Mock(),
         hitbox=pygame.FRect(200, 0, 48, 56),
@@ -202,6 +203,7 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
         combat=NullCombatComponent(),
     )
     dead_enemy = SimpleNamespace(
+        corpse_timer=0.0,
         is_dead=True,
         hitbox=pygame.FRect(200, 0, 48, 56),
         on_surface={"floor": False, "left": False, "right": False},
@@ -258,8 +260,9 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
     level.gameplay_loop.combat_system.process_attacks.assert_called_once()
     level.contact_damage_system.process.assert_called_once()  # type: ignore[attr-defined]
     level.hazard_damage_system.process.assert_called_once()  # type: ignore[attr-defined]
-    # The corpse was reaped, the living player was spared and the exit probe ran.
-    dead_enemy.kill.assert_called_once()
+    # The corpse starts its linger, the living player was spared and the exit probe ran.
+    dead_enemy.kill.assert_not_called()
+    assert dead_enemy.corpse_timer > 0.0
     player.die.assert_not_called()
     player.respawn.assert_not_called()
     exit_check.assert_called_once()

@@ -401,6 +401,9 @@ def test_read_enemies_file_with_a_boss_block(tmp_path: Path) -> None:
             "telegraph minimum",
         ),
         ({"phases": [{"health_threshold": 1.0}], "unknown_key": 1}, "unknown"),
+        ({"phases": [{"health_threshold": 1.0}], "enrage_at": 1.5}, "fraction in"),
+        ({"phases": [{"health_threshold": 1.0}], "enrage_speed_mult": 0.0}, "above 0"),
+        ({"phases": [{"health_threshold": 1.0}], "summon_interval_s": 0.0}, "above 0"),
     ],
 )
 def test_a_malformed_boss_block_is_refused(tmp_path: Path, boss: dict, message: str) -> None:

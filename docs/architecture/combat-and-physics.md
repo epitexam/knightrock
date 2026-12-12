@@ -263,3 +263,21 @@ player the enemy's fragility or the enemy the player's immunity; the two rules
 are genuinely different, so only the geometry is shared.
 
 </details>
+
+<details>
+<summary><strong>A dead body lingers, then is reaped</strong></summary>
+
+- **The corpse stays for `Corpse.LINGER_S`.** A dead fighter is not removed on
+  the tick it dies: the reaper arms a timer, and only when it expires is the
+  body killed. During that time it is still drawn, so the player sees what they
+  did and the squad sees a body.
+- **One interest, at death.** The corpse announces itself once, with a lifetime
+  equal to the linger, so other enemies come and look. It is keyed by position,
+  never by entity id (the id factory is not rewound).
+- **It is scenery, not a fighter.** Separation skips dead pairs, contact and
+  hit resolution already reject dead targets, and perception only steps the
+  living enemies.
+- **The timer is simulation state.** It travels in `EntitySnapshot.extra`, so a
+  rewind restores a body that had not been reaped yet.
+
+</details>
