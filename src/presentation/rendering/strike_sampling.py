@@ -235,9 +235,6 @@ class StrikeSampler:
         if fighter.faction == "player" or fighter.is_dead:
             return
         combat = fighter.combat
-        if combat is None:
-            return
-        combat = fighter.combat
         if isinstance(combat, NullCombatComponent):
             return
         state = combat.state

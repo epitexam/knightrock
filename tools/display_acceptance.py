@@ -257,7 +257,7 @@ def main() -> None:
         _snap_to(game, size)
         _report(game)
     print("\n--- snapping to half of what the window is now ---")
-    half = (max(MIN_WINDOW[0], game.presentation.window_size[0] // 2), MIN_WINDOW[1])  # type: ignore[union-attr]
+    half = (max(MIN_WINDOW[0], game.presentation.window_size[0] // 2), MIN_WINDOW[1])
     _snap_to(game, half)
     _report(game)
 

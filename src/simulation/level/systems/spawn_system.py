@@ -325,7 +325,7 @@ class SpawnSystem:
                 pos=(hitbox.centerx + offset_x, hitbox.top - 150.0),
                 groups=(self.groups.all_sprites,),
                 collision_sprites=self.groups.collision_sprites,
-                player_reference=player,  # type: ignore[arg-type]
+                player_reference=player,
                 spatial_hash=self.spatial_hash,
                 id_factory=self.id_factory,
             )

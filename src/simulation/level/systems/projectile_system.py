@@ -235,7 +235,7 @@ class ProjectileSystem:
             )
         else:
             target_list = fighters
-        outcome = self.contact_system.resolve((box,), target_list, entity_grid)  # type: ignore[arg-type]
+        outcome = self.contact_system.resolve((box,), target_list, entity_grid)
         self.guard_events.extend(outcome.guard_events)
         self.impact_events.extend(outcome.impact_events)
         if outcome.metrics.contacts and not config.pierce:

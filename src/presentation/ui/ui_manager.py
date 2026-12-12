@@ -6,7 +6,8 @@ import pygame
 
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.hud import HUD
-from src.presentation.ui.panel_renderer import PanelLayout, PanelRenderer, compact_panels
+from src.presentation.ui.panel_layout import PanelLayout
+from src.presentation.ui.panel_renderer import PanelRenderer, compact_panels
 from src.presentation.ui.player_ui import PlayerUI
 from src.presentation.ui.scene_snapshot import ScenePanelSnapshot
 from src.presentation.ui.styles import TEXT_CRIT, TEXT_MUTED, TEXT_OK, TEXT_WARN

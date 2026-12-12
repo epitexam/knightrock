@@ -1,4 +1,5 @@
-from src.presentation.ui.panel_renderer import PanelLayout, PanelRenderer
+from src.presentation.ui.panel_layout import PanelLayout
+from src.presentation.ui.panel_renderer import PanelRenderer
 from src.presentation.ui.styles import TEXT_CRIT, TEXT_OK, TEXT_WARN
 from src.simulation.combat.combat_component import CombatComponent, NullCombatComponent
 from src.simulation.entities.player import Player

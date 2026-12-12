@@ -7,7 +7,7 @@ the pixel-level work lives here. The public API is unchanged.
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, cast
 
 import pygame
 
@@ -16,6 +16,7 @@ from src.presentation.ui.menu_layout import MenuLayout
 from src.presentation.ui.menu_model import MenuModel
 from src.presentation.ui.pixel import line_step
 from src.presentation.ui.scale import FONT_CACHE_ENTRIES, checked_ui_scale
+from src.presentation.ui.shared_cache import PanelSurfaceCache
 from src.presentation.ui.styles import (
     GOLD,
     PANEL_BORDER,
@@ -24,7 +25,7 @@ from src.presentation.ui.styles import (
     TEXT_TITLE,
     TEXT_WARN,
 )
-from src.presentation.ui.text_cache import fit_prefix
+from src.presentation.ui.text_cache import TextCache, fit_prefix
 
 DESIGN_TITLE = 32
 DESCRIPTION_LINES = 2
@@ -33,6 +34,16 @@ DESIGN_SMALL = 12
 
 
 class MenuTextPainter:
+    # Shared with MenuLayoutPainter: both mixins touch these, and mypy compares
+    # their inferred types, so one explicit annotation keeps them in agreement.
+    _text_cache_key: tuple[tuple[str, ...], tuple[str, ...], int, Any, str, int] | None
+    _scroll_rail: pygame.Rect | None
+    _scroll_thumb: pygame.Rect | None
+    _item_rects: list[pygame.Rect]
+    _fonts: dict[tuple[int, int, int], tuple[pygame.font.Font, ...]]
+    _panel_surface: PanelSurfaceCache
+    _text_cache: TextCache
+
     @staticmethod
     def paint(surface: pygame.Surface, placed: MenuLayout) -> None:
         """Blit a layout. Every decision was made by :meth:`layout`."""
@@ -171,7 +182,7 @@ class MenuTextPainter:
                 # A drag through a hundred densities is not a thing to keep.
                 self._fonts.clear()
             self._fonts[key] = cached
-        return cached  # type: ignore[no-any-return,var-annotated]
+        return cached
 
     def _panel_for(self, width: int, height: int, unit: int = 1) -> pygame.Surface:
         """The panel, painted once per size: a pixel-art frame on the font's grid.
@@ -180,7 +191,7 @@ class MenuTextPainter:
         thick as a stroke of a letter: corners cut by one unit, a dark outline,
         and a light rim just inside it. Reused until the size changes.
         """
-        return self._panel_surface.get(width, height, unit)  # type: ignore[no-any-return,var-annotated]
+        return self._panel_surface.get(width, height, unit)
 
     @staticmethod
     def _valid_scale(scale: float) -> float:
@@ -197,4 +208,4 @@ class MenuTextPainter:
         # row (it was measured 244px off once).
         self._scroll_rail = None
         self._scroll_thumb = None
-        self._item_rects = []  # type: ignore[no-any-return,var-annotated]
+        self._item_rects = []

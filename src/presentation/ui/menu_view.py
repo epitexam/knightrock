@@ -25,7 +25,7 @@ DESCRIPTION_LINES = 2
 DESCRIPTION_MIN_WIDTH = 480
 
 
-class MenuView(MenuLayoutPainter, MenuTextPainter):  # type: ignore[misc,assignment]
+class MenuView(MenuLayoutPainter, MenuTextPainter):
     def __init__(self, scale: float = 1.0) -> None:
         self._metrics = Metrics.for_scale(scale)
         self._scale = self._metrics.scale
@@ -37,8 +37,8 @@ class MenuView(MenuLayoutPainter, MenuTextPainter):  # type: ignore[misc,assignm
         # the list fit and nothing scrolls. Kept rather than painted
         # blind so a caller can ask "is there more below" the same way
         # it asks for the row rects.
-        self._scroll_rail: pygame.Rect | None = None  # type: ignore[misc,assignment]
-        self._scroll_thumb: pygame.Rect | None = None  # type: ignore[misc,assignment]
+        self._scroll_rail: pygame.Rect | None = None
+        self._scroll_thumb: pygame.Rect | None = None
         # The description's width after being fitted, from the last draw.
         self._description_width = 0
         # The widest the panel has been for the rows it is showing, so it only
@@ -49,7 +49,7 @@ class MenuView(MenuLayoutPainter, MenuTextPainter):  # type: ignore[misc,assignm
         # Surface and triggers GC, which shows up as micro-freezes at 60fps.
         # Keyed by (font id, text, colour, width); invalidated on selection change.
         self._text_cache = TextCache(512)
-        self._text_cache_key = None  # type: ignore[misc,assignment]
+        self._text_cache_key = None
 
     @property
     def item_rects(self) -> Sequence[pygame.Rect]:

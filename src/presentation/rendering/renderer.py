@@ -610,7 +610,7 @@ class Renderer:
                 image,
                 screen_rect,
                 turn_offset_px(turning),
-                turn_skew_px(turning),  # type: ignore[arg-type]
+                turn_skew_px(turning),
             )
         blits.append((image, screen_rect))
         return True

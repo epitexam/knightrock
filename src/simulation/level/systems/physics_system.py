@@ -49,7 +49,7 @@ class PhysicsSystem:
                 else tuple(self.groups.entity_sprites)  # type: ignore[arg-type]
             )
         for entity in fighters:
-            apply_moving_platform(entity, self.groups.moving_platforms)  # type: ignore[arg-type]
+            apply_moving_platform(entity, self.groups.moving_platforms)
         # A copy: an update may remove its own entity from the group.
         for entity in fighters:
             entity.update(delta_time if entity is unslowed else world_delta)

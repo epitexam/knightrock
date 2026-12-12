@@ -259,7 +259,7 @@ class FeedbackSystem:
                 else tuple(self.groups.entity_sprites)  # type: ignore[arg-type]
             )
         for entity in fighters:
-            self._process_entity_fx(  # type: ignore[arg-type]
+            self._process_entity_fx(
                 entity,
                 delta_time,
                 sweating_ids,
