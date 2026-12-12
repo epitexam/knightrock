@@ -24,6 +24,7 @@ from src.presentation.ui.world_overlay.metrics import (
 )
 from src.shared.colors import Color, Colors
 from src.simulation.perception.awareness import Phase
+from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import BoxIndex, coffin_half_angle, ray_hit_distance
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Awareness as AwarenessSettings
@@ -183,6 +184,7 @@ class PerceptionLayer:
                 metrics.lkp_ring_width,
             )
             self._awareness(perception, hitbox, camera, metrics)
+        self.draw_search_debug(sprites, camera)
 
     def _cone(
         self,
@@ -321,6 +323,45 @@ class PerceptionLayer:
                 first, second = second, first
             limit = min(limit, second)
         return max(0.0, limit)
+
+    def draw_search_debug(self, sprites: Iterable[pygame.sprite.Sprite], camera: Camera) -> None:
+        """Draw the belief, what was already checked, and each searcher's target.
+
+        Read-only: the overlay asks the enemy's own belief map, it never runs
+        the search. Deduplicated by map identity, since the belief is shared.
+        """
+        seen: set[int] = set()
+        for sprite in sprites:
+            belief = getattr(sprite, "belief_map", None)
+            if belief is not None and id(belief) not in seen:
+                seen.add(id(belief))
+                self._draw_belief(belief, camera)
+            states = getattr(getattr(sprite, "state_machine", None), "states", {})
+            target_x = getattr(states.get("search"), "search_target_x", None)
+            hitbox = getattr(sprite, "hitbox", None)
+            if target_x is None or hitbox is None:
+                continue
+            band = camera.apply(pygame.FRect(target_x, hitbox.top, 1.0, hitbox.height))
+            pygame.draw.line(
+                self.renderer.surface,
+                Colors.debug_awareness,
+                (band.centerx, band.top - 8.0),
+                (band.centerx, band.bottom + 8.0),
+            )
+
+    def _draw_belief(self, belief: BeliefMap, camera: Camera) -> None:
+        """One outline per belief cell: gold for likely, grey for already checked."""
+        half = belief.cell_size / 2.0
+        for key, value in belief.cells.items():
+            x, y = belief.center_of(key)
+            rect = camera.apply(
+                pygame.FRect(x - half, y - half, belief.cell_size, belief.cell_size)
+            )
+            if key in belief.searched:
+                color = Colors.grey
+            else:
+                color = Colors.debug_lkp if value > 0.5 else Colors.debug_cone
+            pygame.draw.rect(self.renderer.surface, color, rect, 1)
 
     def draw_marks(
         self,

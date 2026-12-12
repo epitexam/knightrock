@@ -2,13 +2,14 @@
 
 import math
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pygame
 
 from src.shared.state_names import StateName
 from src.simulation.combat.attack_state import AttackStateMachine
 from src.simulation.combat.frame_data import move_id
+from src.simulation.perception.alerts import AlertPhase
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
 from src.simulation.physics.platform_graph import RouteStep, Step
@@ -806,16 +807,60 @@ class EnemySearchState(State["Enemy"]):
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         entity = self.entity
-        self.timer = entity.search_duration
+        phase = self._phase()
+        # A hunted player gets a long, aggressive search; once the zone falls to
+        # caution, the squad gives up sooner and goes back to patrolling.
+        factor = 1.5 if phase is AlertPhase.EVASION else 0.5 if phase is AlertPhase.CAUTION else 1.0
+        self.timer = entity.search_duration * factor
         self.direction = float(entity.patrol_direction)
         # Staggered start: the guards already searching have claimed the first
         # points around the remembered spot, so this one takes the next.
         self.point_index = _searchers(entity)
-        # Two searchers are enough. A third would converge on the same spot and
-        # leave the rest of the level unwatched; it stays on patrol instead.
-        self.stalled = self.point_index >= AI.MAX_SEARCHERS
         self.search_target_x = self._pick_point()
+        # Two searchers are enough. A third would converge on the same spot and
+        # leave the rest of the level unwatched; it stays on patrol instead --
+        # unless it is the one watching an exit, or the zone is in full evasion.
+        self.stalled = (
+            self.point_index >= AI.MAX_SEARCHERS
+            and phase is not AlertPhase.EVASION
+            and self._watcher_x() is None
+        )
         entity.speed = entity.patrol_speed
+
+    def _phase(self) -> AlertPhase | None:
+        """The encounter phase, when the level gave this enemy a board."""
+        board = self.entity.alert_board
+        return None if board is None else board.phase
+
+    def _ordered_searchers(self) -> list[Enemy]:
+        """Every searcher, including this one, by id: the squad's stable order."""
+        return sorted(
+            (
+                cast("Enemy", other)
+                for other in self.entity.roster
+                if other.state_machine.current_state_name == EnemyState.SEARCH
+            ),
+            key=lambda other: other.id,
+        )
+
+    def _watcher_x(self) -> float | None:
+        """The exit this searcher guards, if it is the squad's watcher.
+
+        The last ranked searcher watches an exit once the squad has two, so one
+        keeps sweeping while another holds the way out. Rank, not reservation,
+        as everywhere else: nothing shared to snapshot.
+        """
+        exits = self.entity.exit_points
+        ordered = self._ordered_searchers()
+        if not exits or len(ordered) < 2 or ordered[-1] is not self.entity:
+            return None
+        return min(exits, key=lambda point: abs(point[0] - self.entity.hitbox.centerx))[0]
+
+    def _stalled_now(self) -> bool:
+        """Whether this searcher should give up now (a hunt keeps everyone)."""
+        if self._phase() is AlertPhase.EVASION:
+            return False
+        return self.point_index >= AI.MAX_SEARCHERS
 
     def _pick_point(self) -> float | None:
         """The next place to check: likeliest belief, then a hiding spot.
@@ -824,6 +869,9 @@ class EnemySearchState(State["Enemy"]):
         for a cell it cannot get to. Every chosen cell is marked as searched in
         the shared belief, which is what turns a squad's orbit into a sweep.
         """
+        watched = self._watcher_x()
+        if watched is not None:
+            return watched
         belief = self.entity.belief_map
         if belief is not None:
             for key in belief.top_cells(8):
@@ -902,7 +950,7 @@ class EnemySearchState(State["Enemy"]):
         entity = self.entity
         if _alerted(entity):
             return EnemyState.CHASE
-        if self.stalled or self._anchor_x() is None:
+        if self.stalled or self._stalled_now() or self._anchor_x() is None:
             return EnemyState.PATROL
         self.timer -= delta_time
         if self.timer <= 0.0:

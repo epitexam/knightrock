@@ -392,6 +392,9 @@ class Level:
             fighter.platform_graph = self.platform_graph
             fighter.hazard_sprites = self.groups.hazard_sprites
             fighter.hide_zones = self.hide_zones
+            fighter.exit_points = tuple(
+                (sprite.rect.centerx, sprite.rect.centery) for sprite in self.groups.exit_sprites
+            )
 
     def _release_reserve(self) -> None:
         """Bring in one reserve guard, wired like a placed one."""

@@ -207,6 +207,8 @@ class Enemy(Entity):
     hazard_sprites: Iterable[pygame.sprite.Sprite] = ()
     #: Hiding places of the level: the first thing a search should check.
     hide_zones: tuple[pygame.FRect, ...] = ()
+    #: Level exits, wired by the level: where a watcher should stand.
+    exit_points: tuple[tuple[float, float], ...] = ()
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool

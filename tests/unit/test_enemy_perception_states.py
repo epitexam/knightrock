@@ -48,6 +48,7 @@ def _stub(
         suspicion_duration=suspicion,
         search_duration=search,
         belief_map=None,
+        alert_board=None,
         roster=(),
         role="rusher",
         preferred_range=None,
@@ -63,6 +64,7 @@ def _stub(
         zone_alert_mult=1.0,
         platform_graph=None,
         hide_zones=(),
+        exit_points=(),
         jump_range=Mock(return_value=200.0),
         jump_apex=Mock(return_value=100.0),
         hazard_sprites=(),
@@ -357,3 +359,49 @@ def test_chase_gives_way_to_a_search_when_sight_is_lost() -> None:
     state = EnemyChaseState(entity)
     state.enter()
     assert state.update(1 / 60) == EnemyState.SEARCH
+
+
+def test_the_last_searcher_watches_an_exit() -> None:
+    entity = _stub(search=5.0)
+    mate = _stub(search=5.0)
+    entity.id = "b"  # the last ranked searcher is the watcher
+    mate.id = "a"
+    entity.state_machine.current_state_name = EnemyState.SEARCH
+    mate.state_machine.current_state_name = EnemyState.SEARCH
+    entity.roster = (entity, mate)
+    mate.roster = (entity, mate)
+    entity.exit_points = ((500.0, 0.0),)
+    state = EnemySearchState(entity)
+    state.enter()
+    assert state.search_target_x == 500.0
+    assert state.stalled is False
+
+    alone = _stub(search=5.0)
+    alone.state_machine.current_state_name = EnemyState.SEARCH
+    alone.roster = (alone,)
+    alone.exit_points = ((500.0, 0.0),)
+    solo = EnemySearchState(alone)
+    solo.enter()
+    assert solo.search_target_x != 500.0  # a lone searcher sweeps instead
+
+
+def test_the_search_follows_the_alert_phase() -> None:
+    from src.simulation.perception.alerts import AlertBoard, AlertPhase
+
+    entity = _stub(search=10.0)
+    board = AlertBoard()
+    board.phase = AlertPhase.EVASION
+    entity.alert_board = board
+    hunted = EnemySearchState(entity)
+    hunted.enter()
+    assert hunted.timer == 15.0
+
+    board.phase = AlertPhase.CAUTION
+    cautious = EnemySearchState(entity)
+    cautious.enter()
+    assert cautious.timer == 5.0
+
+    entity.alert_board = None
+    plain = EnemySearchState(entity)
+    plain.enter()
+    assert plain.timer == 10.0

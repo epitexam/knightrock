@@ -270,6 +270,31 @@ def test_a_multi_mark_fans_wider_than_a_single_one(world_ui: WorldUI, camera: Ca
     assert lit("!!!") > lit("!")
 
 
+def test_search_debug_draws_the_belief_and_the_target(world_ui: WorldUI, camera: Camera) -> None:
+    from src.simulation.perception.belief_map import BeliefMap
+
+    belief = BeliefMap(cell_size=64.0)
+    belief.seed(120.0, 120.0)
+    enemy = overlay_entity(
+        belief_map=belief,
+        state_machine=SimpleNamespace(
+            current_state_name="search",
+            states={"search": SimpleNamespace(search_target_x=120.0)},
+        ),
+    )
+    world_ui.layers["perception"] = True
+    world_ui.surface.fill((0, 0, 0))
+    world_ui.draw_debug_overlays([enemy], camera)
+    assert lit_pixels(world_ui.surface) > 0
+
+
+def test_search_debug_is_empty_without_belief_or_target(world_ui: WorldUI, camera: Camera) -> None:
+    world_ui.layers["perception"] = True
+    world_ui.surface.fill((0, 0, 0))
+    world_ui.draw_debug_overlays([overlay_entity()], camera)
+    assert lit_pixels(world_ui.surface) == 0
+
+
 def test_perception_layer_off_draws_nothing(world_ui: WorldUI, camera: Camera) -> None:
     world_ui.draw_debug_overlays([_enemy()], camera)
     assert lit_pixels(world_ui.surface) == 0
