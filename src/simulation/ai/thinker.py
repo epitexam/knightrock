@@ -152,6 +152,14 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
         ),
     ),
     Decision(
+        "hop",
+        (
+            Consideration("visible", veto=True),
+            Consideration("incoming_low", weight=3.0),
+            Consideration("in_reach", weight=1.0),
+        ),
+    ),
+    Decision(
         "respect",
         (
             Consideration("visible", veto=True),

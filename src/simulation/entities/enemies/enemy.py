@@ -17,7 +17,13 @@ from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.combatant_protocol import Combatant, DamageResult
-from src.simulation.combat.frame_data import Height, MoveId, PhaseState, move_id
+from src.simulation.combat.frame_data import (
+    Height,
+    MoveId,
+    PhaseDefinition,
+    PhaseState,
+    move_id,
+)
 from src.simulation.combat.knockback import KnockbackConfig
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
@@ -30,7 +36,7 @@ from src.simulation.perception.model import PerceptionState, Stimulus, best_stim
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
-from src.simulation.settings import AI, Locomotion
+from src.simulation.settings import AI, GuardReaction, Locomotion
 from src.simulation.settings import Animation as AnimationSettings
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
@@ -358,6 +364,11 @@ class Enemy(Entity):
         self.guard: Height | None = None
         self.guard_timer = 0.0
         self.guard_broken_timer = 0.0
+        #: Reading of the player's incoming swing: which attack was read and
+        #: how much reaction time is left before the guard answers.
+        self.guard_read = ""
+        self.guard_reaction_timer = 0.0
+        self.guard_answered = False
         # Blockable blows taken in a row, and how long the count still holds.
         self.hit_streak = 0
         self.streak_timer = 0.0
@@ -582,6 +593,10 @@ class Enemy(Entity):
             "danger": 1.0 - max(0.0, min(1.0, health)),
             "pressure": self.pressure,
             "player_busy_with_ally": busy_with_ally,
+            "incoming_low": 1.0
+            if (incoming := self._incoming_phase()) is not None
+            and incoming.hit.height is Height.LOW
+            else 0.0,
         }
         # The type's own bias: a rusher underweights the player's swing, a
         # skirmisher overweights it. Unknown keys are ignored, not an error,
@@ -825,10 +840,61 @@ class Enemy(Entity):
         if self.state_machine.current_state_name not in _FREE_STATES:
             self.guard = None
             return
+        if self._read_incoming_attack(delta_time):
+            return
         self.guard_timer -= delta_time
         if self.guard is None or self.guard_timer <= 0.0:
+            # Nothing incoming: keep a guard up, but the height is a guess.
             self.guard = Height.HIGH if self.rng.random() < 0.5 else Height.LOW
             self.guard_timer = self.rng.uniform(GuardSettings.SWITCH_MIN, GuardSettings.SWITCH_MAX)
+
+    def _incoming_phase(self) -> PhaseDefinition | None:
+        """The player's current attack phase, if it is close and facing enough to read."""
+        player = self.player
+        if player is None or not player.combat.is_attacking:
+            return None
+        phase = player.combat.state.current_phase_def
+        if phase is None:
+            return None
+        if abs(player.hitbox.centerx - self.hitbox.centerx) > GuardReaction.READ_RANGE_PX:
+            return None
+        if not self._faces(player.hitbox.centerx):
+            return None
+        return phase
+
+    def _read_incoming_attack(self, delta_time: float) -> bool:
+        """Raise the guard against a swing the player has already started.
+
+        Reads the player's current phase -- its height is public frame data --
+        after a reaction delay, and sometimes gets it wrong on purpose. Returns
+        whether an incoming attack is being handled, so the random switch below
+        only runs when nothing is coming.
+        """
+        player = self.player
+        phase = self._incoming_phase()
+        if player is None or phase is None:
+            self.guard_read = ""
+            self.guard_reaction_timer = 0.0
+            self.guard_answered = False
+            return False
+        key = f"{player.combat.state.attack_name}:{player.combat.state.phase_index}"
+        if key != self.guard_read:
+            self.guard_read = key
+            self.guard_reaction_timer = GuardReaction.REACTION_S
+            self.guard_answered = False
+            return True
+        if self.guard_answered:
+            return True  # one read, one answer: no re-rolling every tick
+        self.guard_reaction_timer = max(0.0, self.guard_reaction_timer - delta_time)
+        if self.guard_reaction_timer > 0.0:
+            return True
+        low = phase.hit.height is Height.LOW
+        if self.rng.random() < GuardReaction.MISTAKE_CHANCE:
+            low = not low
+        self.guard = Height.LOW if low else Height.HIGH
+        self.guard_timer = GuardSettings.SWITCH_MAX
+        self.guard_answered = True
+        return True
 
     def on_hit_confirmed(
         self, target: Combatant, combo_advanced: bool, result: DamageResult
@@ -966,6 +1032,9 @@ class Enemy(Entity):
             "guard": None if self.guard is None else self.guard.value,
             "guard_timer": self.guard_timer,
             "guard_broken_timer": self.guard_broken_timer,
+            "guard_read": self.guard_read,
+            "guard_reaction_timer": self.guard_reaction_timer,
+            "guard_answered": self.guard_answered,
             "hit_streak": self.hit_streak,
             "streak_timer": self.streak_timer,
             "counter_timer": self.counter_timer,
@@ -1007,6 +1076,9 @@ class Enemy(Entity):
         self.guard = None if guard is None else Height(guard)
         self.guard_timer = float(extra.get("guard_timer", 0.0))
         self.guard_broken_timer = float(extra.get("guard_broken_timer", 0.0))
+        self.guard_read = str(extra.get("guard_read", ""))
+        self.guard_reaction_timer = float(extra.get("guard_reaction_timer", 0.0))
+        self.guard_answered = bool(extra.get("guard_answered", False))
         self.hit_streak = int(extra.get("hit_streak", 0))
         self.streak_timer = float(extra.get("streak_timer", 0.0))
         self.counter_timer = float(extra.get("counter_timer", 0.0))
@@ -1084,6 +1156,10 @@ class Enemy(Entity):
         return pygame.math.Vector2(self.hitbox.center).distance_to(
             pygame.math.Vector2(self.player.hitbox.center)
         ) < (self.attack_range if reach is None else reach)
+
+    def plan_chain(self, candidates: Sequence[EnemyMove]) -> str | None:
+        """Pick the next link among moves the frame data already allows."""
+        return self._plan_scored_move(list(candidates))
 
     def plan_move(self) -> str | None:
         """Pick the next attack to close in for, by scoring it against the fight.

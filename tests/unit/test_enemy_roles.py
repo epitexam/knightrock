@@ -22,7 +22,12 @@ def _player(x: float) -> SimpleNamespace:
     return SimpleNamespace(
         hitbox=pygame.FRect(x, 150.0, 40.0, 48.0),
         facing_right=True,
-        combat=SimpleNamespace(is_attacking=False, state=SimpleNamespace(sub_state=None)),
+        combat=SimpleNamespace(
+            is_attacking=False,
+            state=SimpleNamespace(
+                sub_state=None, attack_name=None, phase_index=0, current_phase_def=None
+            ),
+        ),
         faction="player",
         is_dead=False,
         health=10.0,
@@ -469,6 +474,125 @@ def test_pressure_rises_on_a_landed_blow_and_falls_on_a_block() -> None:
     enemy.on_deflected(0.0)
     enemy.on_deflected(0.0)
     assert enemy.pressure < 0.5
+
+
+def _threatening_player(x: float, height: object, *, phase_index: int = 0) -> SimpleNamespace:
+    return SimpleNamespace(
+        hitbox=pygame.FRect(x, 150.0, 40.0, 48.0),
+        facing_right=True,
+        faction="player",
+        is_dead=False,
+        health=10.0,
+        max_health=10.0,
+        combat=SimpleNamespace(
+            is_attacking=True,
+            state=SimpleNamespace(
+                attack_name="slash_high",
+                phase_index=phase_index,
+                sub_state=SimpleNamespace(value="startup"),
+                current_phase_def=SimpleNamespace(hit=SimpleNamespace(height=height)),
+            ),
+        ),
+    )
+
+
+def test_the_guard_reads_an_incoming_low_and_raises_low(monkeypatch) -> None:
+    from src.simulation.combat.frame_data import Height
+    from src.simulation.settings import GuardReaction
+
+    monkeypatch.setattr(GuardReaction, "MISTAKE_CHANCE", 0.0)
+
+    enemy = _real_enemy()
+    enemy.guard = Height.HIGH
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 40.0, Height.LOW)
+    for _ in range(30):  # past the reaction delay
+        enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is Height.LOW
+
+
+def test_the_guard_reads_an_incoming_high_and_raises_high(monkeypatch) -> None:
+    from src.simulation.combat.frame_data import Height
+    from src.simulation.settings import GuardReaction
+
+    monkeypatch.setattr(GuardReaction, "MISTAKE_CHANCE", 0.0)
+
+    enemy = _real_enemy()
+    enemy.guard = Height.LOW
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 40.0, Height.HIGH)
+    for _ in range(30):
+        enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is Height.HIGH
+
+
+def test_a_mistaken_read_is_possible(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.simulation.combat.frame_data import Height
+    from src.simulation.settings import GuardReaction
+
+    monkeypatch.setattr(GuardReaction, "MISTAKE_CHANCE", 1.0)
+    enemy = _real_enemy()
+    enemy.guard = Height.HIGH
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 40.0, Height.LOW)
+    for _ in range(30):
+        enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is Height.HIGH  # read the low, got it wrong
+
+
+def test_an_attack_out_of_read_range_is_not_read() -> None:
+    from src.simulation.combat.frame_data import Height
+
+    enemy = _real_enemy()
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 500.0, Height.LOW)
+    enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard_read == ""
+
+
+def test_a_connecting_attack_chains_into_another() -> None:
+    from src.simulation.combat.attack_state import AttackStateMachine
+    from src.simulation.entities.enemies.schema import EnemyMove
+    from src.simulation.states.enemy_states import EnemyAttackState
+
+    class _Chainable(AttackStateMachine):
+        def __init__(self) -> None:
+            super().__init__({})
+            self.attack_name = "claw_swipe"
+
+        def can_cancel_into(self, attack_name: object) -> bool:
+            return True
+
+    entity = _stub()
+    entity.combat = SimpleNamespace(
+        is_attacking=True, state=_Chainable(), start_attack=Mock(return_value=True)
+    )
+    entity.moves = (EnemyMove("claw_swipe", 60.0), EnemyMove("claw_reach", 80.0))
+    entity.plan_chain = Mock(return_value="claw_reach")
+    entity.remember_move = Mock()
+    attack = EnemyAttackState(entity)
+    attack.chain_left = 2
+
+    attack.update(1 / 60)
+
+    entity.combat.start_attack.assert_called_once()
+    assert attack.chain_left == 1
+    entity.remember_move.assert_called_once_with("claw_reach")
+
+
+def test_a_low_incoming_attack_makes_it_hop() -> None:
+    from src.simulation.ai.thinker import DEFAULT_DECISIONS, choose
+
+    inputs = {"visible": 1.0, "incoming_low": 1.0, "in_reach": 1.0}
+    assert choose(inputs, DEFAULT_DECISIONS, "", 0.0) == "hop"
+
+
+def test_hop_leaves_the_ground() -> None:
+    entity = _stub(player_x=130.0)
+    entity.thought = "hop"
+    entity.can_jump = True
+    entity.jump_height = 500.0
+    entity.on_surface = {"floor": True, "left": False, "right": False}
+    entity.velocity = pygame.math.Vector2()
+    state = _chase(entity)
+    state.update(1 / 60)
+    assert entity.velocity.y == -500.0
 
 
 def test_regroup_walks_toward_the_nearest_ally() -> None:

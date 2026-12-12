@@ -7,12 +7,13 @@ from typing import TYPE_CHECKING
 import pygame
 
 from src.shared.state_names import StateName
+from src.simulation.combat.attack_state import AttackStateMachine
 from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
 from src.simulation.physics.platform_graph import RouteStep, Step
 from src.simulation.physics.spatial_hash import collider_box
-from src.simulation.settings import AI, EnemyJump
+from src.simulation.settings import AI, CombatBrain, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
 from src.simulation.states.reaction_states import (
@@ -316,12 +317,7 @@ class EnemyChaseState(State["Enemy"]):
         player_x = player.hitbox.centerx
         offset = player_x - entity.hitbox.centerx
         toward = 1.0 if offset > 0.0 else -1.0
-        if entity.thought == "respect":
-            # Give the swing room, still watching it.
-            entity.move_axis = -toward
-            entity.facing_right = toward > 0.0
-            return True
-        if entity.thought == "regroup" and self._steer_to_ally():
+        if self._special_steer(toward):
             return True
         band = entity.preferred_range
         backing = (
@@ -438,6 +434,25 @@ class EnemyChaseState(State["Enemy"]):
         if heading == 0.0:
             heading = 1.0 if self.entity.facing_right else -1.0
         return offset * heading >= 0.0
+
+    def _special_steer(self, toward: float) -> bool:
+        """Thought-driven steering -- hop, respect, regroup -- or False.
+
+        Kept out of ``_steer`` so the ordinary approach stays one readable
+        branch chain and the complexity stays under the limit.
+        """
+        entity = self.entity
+        if entity.thought == "hop" and entity.can_jump and entity.on_surface.get("floor", False):
+            # A low sweep is answered by leaving the ground.
+            entity.velocity.y = -entity.jump_height
+            entity.move_axis = 0.0
+            return True
+        if entity.thought == "respect":
+            # Give the swing room, still watching it.
+            entity.move_axis = -toward
+            entity.facing_right = toward > 0.0
+            return True
+        return entity.thought == "regroup" and self._steer_to_ally()
 
     def _steer_to_ally(self) -> bool:
         """Walk toward the nearest ally; False when there is none."""
@@ -997,21 +1012,51 @@ class EnemyFleeState(State["Enemy"]):
 
 
 class EnemyAttackState(State["Enemy"]):
-    """Attack state: the enemy performs its attack."""
+    """Attack state: the enemy performs its attack, and chains what connects."""
+
+    snapshot_fields = ("chain_left",)
 
     def __init__(self, entity: Enemy, tags: list[str] | None = None):
         """Initialize the EnemyAttackState instance."""
         super().__init__(entity, tags or ["attack", "busy"])
+        self.chain_left = 0
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         """Enter the state, face the player, and start the chosen attack.
 
         ``move`` is the chase's choice; without one, the type's ``attack_name``.
         """
+        self.chain_left = CombatBrain.MAX_CHAIN
         self.entity.face_player()
         name = str(kwargs["move"]) if "move" in kwargs else self.entity.attack_name
         if name is not None and self.entity.combat.start_attack(move_id(name)):
             self.entity.remember_move(name)
+
+    def _try_chain(self) -> None:
+        """Follow a connecting attack with another the frame data allows.
+
+        The combat layer already knows when a link is open (recovery, or active
+        after a hit); the AI only has to ask. Bounded by ``chain_left`` so a
+        forgiving cancel window cannot become an infinite string.
+        """
+        if self.chain_left <= 0:
+            return
+        combat = self.entity.combat
+        state = combat.state
+        if not isinstance(state, AttackStateMachine):
+            return  # a null combat has nothing to chain
+        current = state.attack_name
+        candidates = [
+            move
+            for move in self.entity.moves
+            if move.name != current and state.can_cancel_into(move_id(move.name))
+        ]
+        if not candidates:
+            return
+        name = self.entity.plan_chain(candidates)
+        if name is not None and combat.start_attack(move_id(name)):
+            self.entity.remember_move(name)
+            self.chain_left -= 1
 
     def update(self, delta_time: float) -> str | None:
         """Update the state and return to idle when the attack finishes.
@@ -1025,6 +1070,7 @@ class EnemyAttackState(State["Enemy"]):
                 phase = boss.phases[min(self.entity.boss_phase, len(boss.phases) - 1)]
                 self.entity.boss_punish_timer = phase.punish_window_s
             return EnemyState.IDLE
+        self._try_chain()
         return None
 
 

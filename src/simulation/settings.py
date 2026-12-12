@@ -1235,6 +1235,26 @@ class Perception:
     BELIEF_MAX_CELLS = 512
 
 
+class GuardReaction:
+    """How an enemy reads an incoming attack before choosing its guard."""
+
+    #: Only an attack this close is read at all.
+    READ_RANGE_PX = 180.0
+    #: Delay between noticing the swing and raising the guard. A guard that
+    #: reacts on frame one is not reacting, it is cheating.
+    REACTION_S = 0.25
+    #: Chance of reading the wrong height. The random guard stays as the
+    #: mistake, never as the decision.
+    MISTAKE_CHANCE = 0.25
+
+
+class CombatBrain:
+    """Combos and defensive choices on the enemy side."""
+
+    #: Extra links a chained attack may add after the first one.
+    MAX_CHAIN = 2
+
+
 class Awareness:
     """How certainty rises and falls while something is (or was) perceived."""
 
