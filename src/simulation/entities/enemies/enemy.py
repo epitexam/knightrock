@@ -36,7 +36,16 @@ from src.simulation.combat.matchup import (
     timing_of,
 )
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
-from src.simulation.entities.entity import Entity, EntitySnapshot
+from src.simulation.entities.entity import (
+    Entity,
+    EntitySnapshot,
+    read_as,
+    read_bool,
+    read_float,
+    read_int,
+    read_optional_str,
+    read_str,
+)
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.awareness import Phase
@@ -1295,55 +1304,53 @@ class Enemy(Entity):
     def load_state(self, snapshot: EntitySnapshot) -> None:
         super().load_state(snapshot)
         extra = snapshot.extra
-        guard = extra.get("guard")
+        guard = read_optional_str(extra, "guard")
         self.guard = None if guard is None else Height(guard)
-        self.guard_timer = float(extra.get("guard_timer", 0.0))
-        self.guard_broken_timer = float(extra.get("guard_broken_timer", 0.0))
-        self.guard_read = str(extra.get("guard_read", ""))
-        self.guard_reaction_timer = float(extra.get("guard_reaction_timer", 0.0))
-        self.guard_answered = bool(extra.get("guard_answered", False))
-        self.hit_streak = int(extra.get("hit_streak", 0))
-        self.streak_timer = float(extra.get("streak_timer", 0.0))
-        self.counter_timer = float(extra.get("counter_timer", 0.0))
-        self.countering = bool(extra.get("countering", False))
+        self.guard_timer = read_float(extra, "guard_timer", 0.0)
+        self.guard_broken_timer = read_float(extra, "guard_broken_timer", 0.0)
+        self.guard_read = read_str(extra, "guard_read", "")
+        self.guard_reaction_timer = read_float(extra, "guard_reaction_timer", 0.0)
+        self.guard_answered = read_bool(extra, "guard_answered", False)
+        self.hit_streak = read_int(extra, "hit_streak", 0)
+        self.streak_timer = read_float(extra, "streak_timer", 0.0)
+        self.counter_timer = read_float(extra, "counter_timer", 0.0)
+        self.countering = read_bool(extra, "countering", False)
         self.perception = PerceptionState(
-            visible=bool(extra.get("perception_visible", False)),
-            awareness=float(extra.get("perception_awareness", 0.0)),
-            phase=Phase(str(extra.get("perception_phase", Phase.UNAWARE.value))),
-            last_known_x=float(extra.get("perception_last_known_x", 0.0)),
-            last_known_y=float(extra.get("perception_last_known_y", 0.0)),
-            has_last_known=bool(extra.get("perception_has_last_known", False)),
-            since_seen=float(extra.get("perception_since_seen", -1.0)),
-            last_known_dir=float(extra.get("perception_last_known_dir", 0.0)),
+            visible=read_bool(extra, "perception_visible", False),
+            awareness=read_float(extra, "perception_awareness", 0.0),
+            phase=Phase(read_str(extra, "perception_phase", Phase.UNAWARE.value)),
+            last_known_x=read_float(extra, "perception_last_known_x", 0.0),
+            last_known_y=read_float(extra, "perception_last_known_y", 0.0),
+            has_last_known=read_bool(extra, "perception_has_last_known", False),
+            since_seen=read_float(extra, "perception_since_seen", -1.0),
+            last_known_dir=read_float(extra, "perception_last_known_dir", 0.0),
             stimuli=_restore_stimuli(extra.get("perception_stimuli", ())),
-            caution_timer=float(extra.get("perception_caution_timer", 0.0)),
-            memory_confidence=float(extra.get("perception_memory_confidence", 0.0)),
+            caution_timer=read_float(extra, "perception_caution_timer", 0.0),
+            memory_confidence=read_float(extra, "perception_memory_confidence", 0.0),
         )
-        self.gaze_pitch = float(extra.get("gaze_pitch", 0.0))
-        self.thought = str(extra.get("thought", ""))
-        self.think_timer = float(extra.get("think_timer", 0.0))
-        self.think_pending = str(extra.get("think_pending", ""))
-        self.think_reaction = float(extra.get("think_reaction", 0.0))
-        self.think_commit = float(extra.get("think_commit", 0.0))
-        self.dismissed_timer = float(extra.get("dismissed_timer", 0.0))
-        self.pressure = float(extra.get("pressure", 0.5))
+        self.gaze_pitch = read_float(extra, "gaze_pitch", 0.0)
+        self.thought = read_str(extra, "thought", "")
+        self.think_timer = read_float(extra, "think_timer", 0.0)
+        self.think_pending = read_str(extra, "think_pending", "")
+        self.think_reaction = read_float(extra, "think_reaction", 0.0)
+        self.think_commit = read_float(extra, "think_commit", 0.0)
+        self.dismissed_timer = read_float(extra, "dismissed_timer", 0.0)
+        self.pressure = read_float(extra, "pressure", 0.5)
         heights = extra.get("last_heights", ())
         self.last_heights = tuple(str(h) for h in heights) if isinstance(heights, tuple) else ()
         blocked = extra.get("blocked_moves", ())
         self.blocked_moves = tuple(str(m) for m in blocked) if isinstance(blocked, tuple) else ()
-        self.tactical_x = float(extra.get("tactical_x", math.inf))
-        self.boss_phase = int(extra.get("boss_phase", 0))
-        self.boss_introduced = bool(extra.get("boss_introduced", False))
-        self.boss_enraged = bool(extra.get("boss_enraged", False))
-        self.summon_timer = float(extra.get("summon_timer", 0.0))
-        raw_moves = extra.get("recent_moves", ())
-        self.recent_moves = (
-            tuple(str(name) for name in raw_moves) if isinstance(raw_moves, tuple) else ()
-        )
-        self.boss_action = str(extra.get("boss_action", BossAction.ENGAGE.value))
-        self.boss_action_timer = float(extra.get("boss_action_timer", 0.0))
-        self.boss_resume = str(extra.get("boss_resume", ""))
-        self.support_boost_timer = float(extra.get("support_boost_timer", 0.0))
+        self.tactical_x = read_float(extra, "tactical_x", math.inf)
+        self.boss_phase = read_int(extra, "boss_phase", 0)
+        self.boss_introduced = read_bool(extra, "boss_introduced", False)
+        self.boss_enraged = read_bool(extra, "boss_enraged", False)
+        self.summon_timer = read_float(extra, "summon_timer", 0.0)
+        raw_moves = read_as(extra, "recent_moves", tuple) if "recent_moves" in extra else ()
+        self.recent_moves = tuple(str(name) for name in raw_moves)
+        self.boss_action = read_str(extra, "boss_action", BossAction.ENGAGE.value)
+        self.boss_action_timer = read_float(extra, "boss_action_timer", 0.0)
+        self.boss_resume = read_str(extra, "boss_resume", "")
+        self.support_boost_timer = read_float(extra, "support_boost_timer", 0.0)
 
     def _on_reset(self) -> None:
         """Forget everything a previous life perceived."""

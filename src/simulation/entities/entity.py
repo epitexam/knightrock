@@ -3,7 +3,7 @@
 import random
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 import pygame
 
@@ -77,6 +77,12 @@ from src.simulation.states.turn_state import FACING_LOCKED
 __all__ = ["Entity"]
 
 
+#: One value a snapshot may carry. ``object``, not ``Any``: callers must
+#: narrow it with the readers below instead of letting it leak into the simulation.
+SnapshotValue = object
+Snapshot = dict[str, SnapshotValue]
+
+
 @dataclass
 class EntitySnapshot:
     """Serializable capture of an entity's full simulation state.
@@ -102,7 +108,57 @@ class EntitySnapshot:
     combat: CombatSnapshot
     state_machine: StateMachineSnapshot
     groups: list[pygame.sprite.AbstractGroup] = field(default_factory=list)
-    extra: dict[str, Any] = field(default_factory=dict)
+    extra: Snapshot = field(default_factory=dict)
+
+
+def read_float(extra: Mapping[str, SnapshotValue], key: str, default: float = 0.0) -> float:
+    """A float from a snapshot, or ``default`` when it is absent or mistyped."""
+    value = extra.get(key, default)
+    return float(value) if isinstance(value, (int, float)) else default
+
+
+def read_int(extra: Mapping[str, SnapshotValue], key: str, default: int = 0) -> int:
+    """An int from a snapshot, or ``default``."""
+    value = extra.get(key, default)
+    return int(value) if isinstance(value, int) else default
+
+
+def read_bool(extra: Mapping[str, SnapshotValue], key: str, default: bool = False) -> bool:
+    """A bool from a snapshot, or ``default``."""
+    value = extra.get(key, default)
+    return value if isinstance(value, bool) else default
+
+
+def read_str(extra: Mapping[str, SnapshotValue], key: str, default: str = "") -> str:
+    """A string from a snapshot, or ``default``."""
+    value = extra.get(key, default)
+    return value if isinstance(value, str) else default
+
+
+def read_optional_str(extra: Mapping[str, SnapshotValue], key: str) -> str | None:
+    """A string that may legitimately be absent."""
+    value = extra.get(key)
+    return value if isinstance(value, str) else None
+
+
+def read_optional_float(extra: Mapping[str, SnapshotValue], key: str) -> float | None:
+    """A number that may legitimately be absent."""
+    value = extra.get(key)
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def read_as[T](extra: Mapping[str, SnapshotValue], key: str, expected: type[T]) -> T:
+    """A structured payload (a controller snapshot, a tuple), shape-checked.
+
+    Raises rather than guessing: a snapshot that does not hold what its key
+    promises is a bug, not a value to coerce.
+    """
+    value = extra[key]
+    if not isinstance(value, expected):
+        raise TypeError(
+            f"snapshot field {key!r} is {type(value).__name__}, expected {expected.__name__}"
+        )
+    return value
 
 
 def step_loudness(speed: float, crouching: bool) -> float:
@@ -1472,7 +1528,7 @@ class Entity:
         snap.extra = self.state_extras()
         return snap
 
-    def state_extras(self) -> dict[str, Any]:
+    def state_extras(self) -> Snapshot:
         """The entity-specific scalar state captured in ``EntitySnapshot.extra``.
 
         Kept separate from :meth:`save_state` so the rollback pre-filter can
@@ -1521,14 +1577,14 @@ class Entity:
         self.combat.verify_geometry_checksum(snapshot.combat.geometry_checksum)
         self.state_machine.load_state(snapshot.state_machine)
         extra = snapshot.extra or {}
-        self.gravity_scale = float(extra.get("gravity_scale", 1.0))
-        self.juggle_timer = float(extra.get("juggle_timer", 0.0))
-        self.otg_timer = float(extra.get("otg_timer", 0.0))
-        self.parries_given = int(extra.get("parries_given", 0))
-        self.stun = float(extra.get("stun", 0.0))
-        self.stun_max = float(extra["stun_max"]) if extra.get("stun_max") is not None else None
-        self.stun_duration = float(extra.get("stun_duration", 0.0))
-        self.stun_decay_delay = float(extra.get("stun_decay_delay", 0.0))
-        self.step_accum = float(extra.get("step_accum", 0.0))
-        self.last_hit_from_x = float(extra.get("last_hit_from_x", 0.0))
-        self.corpse_timer = float(extra.get("corpse_timer", 0.0))
+        self.gravity_scale = read_float(extra, "gravity_scale", 1.0)
+        self.juggle_timer = read_float(extra, "juggle_timer")
+        self.otg_timer = read_float(extra, "otg_timer")
+        self.parries_given = read_int(extra, "parries_given")
+        self.stun = read_float(extra, "stun")
+        self.stun_max = read_optional_float(extra, "stun_max")
+        self.stun_duration = read_float(extra, "stun_duration")
+        self.stun_decay_delay = read_float(extra, "stun_decay_delay")
+        self.step_accum = read_float(extra, "step_accum")
+        self.last_hit_from_x = read_float(extra, "last_hit_from_x")
+        self.corpse_timer = read_float(extra, "corpse_timer")

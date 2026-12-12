@@ -1,7 +1,7 @@
 """The player: movement, dodge, guard, the blade and the body, and what they earn."""
 
 from collections.abc import Iterable, Sequence
-from typing import Any
+from typing import Any, cast
 
 import pygame
 from pygame.sprite import Group
@@ -16,21 +16,38 @@ from src.simulation.combat.frame_data import Height, MoveId, Stance
 from src.simulation.combat.knockback import KnockbackConfig
 from src.simulation.combat.refusal import Refusal
 from src.simulation.entities.attack_moves import DEATH_BLOW, SHOTS, SLASHES, THROW
-from src.simulation.entities.entity import Entity, EntitySnapshot
+from src.simulation.entities.entity import (
+    Entity,
+    EntitySnapshot,
+    Snapshot,
+    read_as,
+    read_bool,
+    read_float,
+    read_int,
+    read_optional_str,
+)
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player_animation import PLAYER_ANIMATIONS
 from src.simulation.entities.player_config import PlayerConfig
-from src.simulation.entities.player_controllers import DashController, JumpController
+from src.simulation.entities.player_controllers import (
+    DashController,
+    DashSnapshot,
+    JumpController,
+    JumpSnapshot,
+)
 from src.simulation.entities.player_input import PlayerInputHandler
 from src.simulation.entities.player_kit import (
     Battery,
     Direction,
     FuryGauge,
+    FurySnapshot,
     Power,
     PromptController,
     PromptKind,
     PromptOutcome,
+    PromptSnapshot,
     SlotMachine,
+    SlotSnapshot,
 )
 from src.simulation.physics import resolve_jump
 from src.simulation.physics.spatial_hash import SpatialHash
@@ -677,7 +694,7 @@ class Player(Entity):
         snapshot.extra = self.state_extras()
         return snapshot
 
-    def state_extras(self) -> dict[str, Any]:
+    def state_extras(self) -> Snapshot:
         """Player-owned scalar state, shared by snapshots and the rollback marker."""
         extra = super().state_extras()
         handler = self.input_handler
@@ -713,31 +730,37 @@ class Player(Entity):
     def load_state(self, snapshot: EntitySnapshot) -> None:
         super().load_state(snapshot)
         extra = snapshot.extra
-        self.jump.load_state(extra["jump"])
-        self.dash.load_state(extra["dash"])
-        self.battery.amount = extra["battery"]
-        self.fury.load_state(extra["fury"])
-        self.slot.load_state(extra["slot"])
-        self.prompt.load_state(extra["prompt"])
-        self.rush_timer = extra["rush_timer"]
-        self.dodge_window = extra["dodge_window"]
-        ghost = extra["dodge_ghost"]
-        self.dodge_ghost = None if ghost is None else pygame.FRect(ghost)
+        self.jump.load_state(read_as(extra, "jump", JumpSnapshot))
+        self.dash.load_state(read_as(extra, "dash", DashSnapshot))
+        self.battery.amount = read_float(extra, "battery")
+        self.fury.load_state(read_as(extra, "fury", FurySnapshot))
+        self.slot.load_state(read_as(extra, "slot", SlotSnapshot))
+        self.prompt.load_state(read_as(extra, "prompt", PromptSnapshot))
+        self.rush_timer = read_float(extra, "rush_timer")
+        self.dodge_window = read_float(extra, "dodge_window")
+        ghost = extra.get("dodge_ghost")
+        self.dodge_ghost = (
+            pygame.FRect(*cast("tuple[float, float, float, float]", ghost))
+            if isinstance(ghost, tuple) and len(ghost) == 4
+            else None
+        )
         self._sync_speeds()
         handler = self.input_handler
-        buffered = extra["buffered_action"]
+        buffered = read_optional_str(extra, "buffered_action")
         handler.buffered_action = None if buffered is None else InputAction(buffered)
-        handler.buffered_low = extra["buffered_low"]
-        handler.buffer_timer = extra["buffer_timer"]
-        handler.held_for = {InputAction(name): held for name, held in extra["held_for"].items()}
-        button = extra["charge_button"]
+        handler.buffered_low = read_bool(extra, "buffered_low")
+        handler.buffer_timer = read_float(extra, "buffer_timer")
+        handler.held_for = {
+            InputAction(name): held for name, held in read_as(extra, "held_for", dict).items()
+        }
+        button = read_optional_str(extra, "charge_button")
         handler.charge_button = None if button is None else InputAction(button)
-        handler.last_axis = extra["last_axis"]
-        handler.last_down = extra["last_down"]
-        self.left_held = extra["left_held"]
-        self.right_held = extra["right_held"]
-        self.down_held = extra["down_held"]
-        self.guard_held = extra["guard_held"]
-        self.fast_fall = extra["fast_fall"]
-        self.throw_requested = bool(extra.get("throw_requested", False))
-        self.throw_cooldown = float(extra.get("throw_cooldown", 0.0))
+        handler.last_axis = read_int(extra, "last_axis")
+        handler.last_down = read_bool(extra, "last_down")
+        self.left_held = read_bool(extra, "left_held")
+        self.right_held = read_bool(extra, "right_held")
+        self.down_held = read_bool(extra, "down_held")
+        self.guard_held = read_bool(extra, "guard_held")
+        self.fast_fall = read_bool(extra, "fast_fall")
+        self.throw_requested = read_bool(extra, "throw_requested")
+        self.throw_cooldown = read_float(extra, "throw_cooldown")
