@@ -4,6 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pygame
+import pytest
 
 from src.simulation.data.provider import shipped_gameplay_data
 from src.simulation.entities.enemies.enemy import Enemy
@@ -151,6 +152,51 @@ def test_a_finished_attack_leaves_a_punish_window_the_idle_state_honours() -> No
     idle.enter()
     assert idle.timer == 1.25
     assert boss.boss_punish_timer == 0.0
+
+
+def test_a_hurt_boss_enrages_and_speeds_up() -> None:
+    boss = _boss()
+    boss.boss_config = BossConfig(
+        phases=(BossPhase(1.0, speed_mult=1.0), BossPhase(0.5, speed_mult=1.0)),
+        enrage_at=0.4,
+        enrage_speed_mult=1.5,
+    )
+    boss.health = boss.max_health * 0.3
+
+    boss._update_boss_phase()  # noqa: SLF001
+
+    assert boss.boss_enraged is True
+    assert boss.boss_speed_mult == pytest.approx(1.5)
+
+
+def test_a_summoning_phase_calls_the_reserve_on_its_interval() -> None:
+    boss = _boss()
+    calls: list[int] = []
+    boss.summon_reserve = lambda: calls.append(1)
+    boss.boss_config = BossConfig(phases=(BossPhase(1.0, summons=True),), summon_interval_s=1.0)
+    boss.summon_timer = 0.5
+
+    boss._tick_boss_summon(0.4)  # noqa: SLF001
+    assert calls == []
+    boss._tick_boss_summon(0.2)  # noqa: SLF001
+    assert calls == [1]
+
+    boss.summon_timer = 0.5
+    boss.boss_config = BossConfig(phases=(BossPhase(1.0, summons=False),))
+    boss._tick_boss_summon(1.0)  # noqa: SLF001
+    assert calls == [1]
+
+
+def test_enrage_and_summon_timer_survive_a_snapshot() -> None:
+    boss = _boss()
+    boss.boss_enraged = True
+    boss.summon_timer = 0.25
+    snapshot = boss.save_state()
+    boss.boss_enraged = False
+    boss.summon_timer = 0.0
+    boss.load_state(snapshot)
+    assert boss.boss_enraged is True
+    assert boss.summon_timer == 0.25
 
 
 def test_the_arena_holds_until_its_boss_dies() -> None:

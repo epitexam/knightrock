@@ -392,6 +392,7 @@ class Level:
             fighter.platform_graph = self.platform_graph
             fighter.hazard_sprites = self.groups.hazard_sprites
             fighter.hide_zones = self.hide_zones
+            fighter.summon_reserve = self._release_reserve
             fighter.exit_points = tuple(
                 (sprite.rect.centerx, sprite.rect.centery) for sprite in self.groups.exit_sprites
             )

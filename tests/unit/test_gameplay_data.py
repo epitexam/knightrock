@@ -357,6 +357,9 @@ def test_read_enemies_file_with_a_boss_block(tmp_path: Path) -> None:
                         },
                     ],
                     "transition_invuln_s": 0.5,
+                    "enrage_at": 0.2,
+                    "enrage_speed_mult": 1.5,
+                    "summon_interval_s": 5.0,
                 }
             )
         },
@@ -369,6 +372,9 @@ def test_read_enemies_file_with_a_boss_block(tmp_path: Path) -> None:
     assert [phase.health_threshold for phase in config.boss.phases] == [1.0, 0.5]
     assert config.boss.phases[1].speed_mult == 1.3
     assert config.boss.transition_invuln_s == 0.5
+    assert config.boss.enrage_at == 0.2
+    assert config.boss.enrage_speed_mult == 1.5
+    assert config.boss.summon_interval_s == 5.0
     reparsed = read_enemy_config(enemy_config_to_dict(config), "boss", attack_sets)
     assert reparsed == config
 

@@ -2,7 +2,7 @@
 
 import math
 import random
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Protocol
 
 import pygame
@@ -209,6 +209,8 @@ class Enemy(Entity):
     hide_zones: tuple[pygame.FRect, ...] = ()
     #: Level exits, wired by the level: where a watcher should stand.
     exit_points: tuple[tuple[float, float], ...] = ()
+    #: What a boss phase calls to bring a reserve in; the level wires it.
+    summon_reserve: Callable[[], None] | None = None
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool
@@ -316,6 +318,8 @@ class Enemy(Entity):
         self.boss_config = config.boss
         self.boss_phase = 0
         self.boss_introduced = False
+        self.boss_enraged = False
+        self.summon_timer = 0.0
         # Last two attacks, for the "never three in a row" rule. A tuple of
         # strings is plain data, so it snapshots with the rest of the enemy.
         self.recent_moves = ()
@@ -505,6 +509,7 @@ class Enemy(Entity):
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
         self._update_boss_phase()
+        self._tick_boss_summon(delta_time)
         self.dismissed_timer = max(0.0, self.dismissed_timer - delta_time)
         self._update_gaze(delta_time)
         self._think(delta_time)
@@ -521,6 +526,26 @@ class Enemy(Entity):
             self.face_player()
         self._tick_guard(delta_time)
         self._tick_counter(delta_time)
+
+    def _tick_boss_summon(self, delta_time: float) -> None:
+        """Call the reserves in while the current phase asks for it.
+
+        The callback is wired by the level; without one (a bare arena) the
+        timer still runs, it just has nothing to call.
+        """
+        boss = self.boss_config
+        if boss is None:
+            return
+        phase = boss.phases[min(self.boss_phase, len(boss.phases) - 1)]
+        if not phase.summons:
+            self.summon_timer = boss.summon_interval_s
+            return
+        self.summon_timer -= delta_time
+        if self.summon_timer > 0.0:
+            return
+        self.summon_timer = boss.summon_interval_s
+        if self.summon_reserve is not None:
+            self.summon_reserve()
 
     def _update_gaze(self, delta_time: float) -> None:
         """Turn the perception's aim toward what it is curious or sure about.
@@ -708,8 +733,17 @@ class Enemy(Entity):
         for index, phase in enumerate(boss.phases):
             if fraction <= phase.health_threshold:
                 target = index
-        if target <= self.boss_phase:
-            return
+        if target > self.boss_phase:
+            self._enter_boss_phase(target)
+        if boss.enrage_at > 0.0 and not self.boss_enraged and fraction <= boss.enrage_at:
+            # The last wind: faster, and announced the same way a phase is.
+            self.boss_enraged = True
+            self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
+
+    def _enter_boss_phase(self, target: int) -> None:
+        """Announce and apply one phase: invulnerable pause, state reset."""
+        boss = self.boss_config
+        assert boss is not None
         self.boss_phase = target
         self.vitals.invincibility_timer = max(
             self.vitals.invincibility_timer, boss.transition_invuln_s
@@ -796,7 +830,8 @@ class Enemy(Entity):
         boss = self.boss_config
         if boss is None or not boss.phases:
             return 1.0
-        return boss.phases[min(self.boss_phase, len(boss.phases) - 1)].speed_mult
+        speed = boss.phases[min(self.boss_phase, len(boss.phases) - 1)].speed_mult
+        return speed * boss.enrage_speed_mult if self.boss_enraged else speed
 
     def remember_move(self, name: str) -> None:
         """Keep the last two attacks thrown, for the anti-repeat rule."""
@@ -1153,6 +1188,8 @@ class Enemy(Entity):
             "perception_memory_confidence": self.perception.memory_confidence,
             "boss_phase": self.boss_phase,
             "boss_introduced": self.boss_introduced,
+            "boss_enraged": self.boss_enraged,
+            "summon_timer": self.summon_timer,
             "recent_moves": self.recent_moves,
             "boss_punish_timer": self.boss_punish_timer,
             "support_boost_timer": self.support_boost_timer,
@@ -1201,6 +1238,8 @@ class Enemy(Entity):
         self.tactical_x = float(extra.get("tactical_x", math.inf))
         self.boss_phase = int(extra.get("boss_phase", 0))
         self.boss_introduced = bool(extra.get("boss_introduced", False))
+        self.boss_enraged = bool(extra.get("boss_enraged", False))
+        self.summon_timer = float(extra.get("summon_timer", 0.0))
         raw_moves = extra.get("recent_moves", ())
         self.recent_moves = (
             tuple(str(name) for name in raw_moves) if isinstance(raw_moves, tuple) else ()
@@ -1224,6 +1263,8 @@ class Enemy(Entity):
         self.blocked_moves = ()
         self.boss_phase = 0
         self.boss_introduced = False
+        self.boss_enraged = False
+        self.summon_timer = 0.0
         self.recent_moves = ()
         self.boss_punish_timer = 0.0
         self.support_boost_timer = 0.0

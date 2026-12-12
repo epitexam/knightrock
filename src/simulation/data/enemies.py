@@ -189,7 +189,13 @@ def _read_boss(
         return None
     if not isinstance(raw, dict):
         raise GameplayDataError(f"{where}: 'boss' must be an object")
-    reject_unknown(raw, frozenset({"phases", "transition_invuln_s"}), where)
+    reject_unknown(
+        raw,
+        frozenset(
+            {"phases", "transition_invuln_s", "enrage_at", "enrage_speed_mult", "summon_interval_s"}
+        ),
+        where,
+    )
     phases_raw = _required(raw, "phases", where)
     if not isinstance(phases_raw, list) or not phases_raw:
         raise GameplayDataError(f"{where}.phases: must be a non-empty list")
@@ -207,6 +213,13 @@ def _read_boss(
         transition_invuln_s=_read_nonnegative(
             raw.get("transition_invuln_s", 1.0), f"{where}.transition_invuln_s"
         ),
+        enrage_at=_read_nonnegative(raw.get("enrage_at", 0.0), f"{where}.enrage_at"),
+        enrage_speed_mult=_read_nonnegative(
+            raw.get("enrage_speed_mult", 1.25), f"{where}.enrage_speed_mult"
+        ),
+        summon_interval_s=_read_nonnegative(
+            raw.get("summon_interval_s", 8.0), f"{where}.summon_interval_s"
+        ),
     )
 
 
@@ -218,7 +231,14 @@ def _read_boss_phase(
     reject_unknown(
         entry,
         frozenset(
-            {"health_threshold", "moves", "speed_mult", "telegraph_min_s", "punish_window_s"}
+            {
+                "health_threshold",
+                "moves",
+                "speed_mult",
+                "telegraph_min_s",
+                "punish_window_s",
+                "summons",
+            }
         ),
         at,
     )
@@ -247,6 +267,7 @@ def _read_boss_phase(
         punish_window_s=_read_nonnegative(
             entry.get("punish_window_s", 2.0), f"{at}.punish_window_s"
         ),
+        summons=read_bool(entry.get("summons", False), f"{at}.summons"),
     )
 
 
@@ -431,10 +452,14 @@ def boss_config_to_dict(config: BossConfig) -> dict[str, object]:
                 "speed_mult": phase.speed_mult,
                 "telegraph_min_s": phase.telegraph_min_s,
                 "punish_window_s": phase.punish_window_s,
+                "summons": phase.summons,
             }
             for phase in config.phases
         ],
         "transition_invuln_s": config.transition_invuln_s,
+        "enrage_at": config.enrage_at,
+        "enrage_speed_mult": config.enrage_speed_mult,
+        "summon_interval_s": config.summon_interval_s,
     }
 
 

@@ -37,6 +37,8 @@ class BossPhase:
     telegraph_min_s: float = 0.4
     #: Seconds the boss stands open after one of its attacks finishes.
     punish_window_s: float = 2.0
+    #: Whether this phase calls in reserve guards.
+    summons: bool = False
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,12 @@ class BossConfig:
     phases: tuple[BossPhase, ...]
     #: Seconds of invulnerability while a phase change is announced.
     transition_invuln_s: float = 1.0
+    #: Health fraction at or below which the boss enrages; 0 never does.
+    enrage_at: float = 0.0
+    #: Extra movement speed while enraged.
+    enrage_speed_mult: float = 1.25
+    #: Seconds between summons in a summoning phase.
+    summon_interval_s: float = 8.0
 
 
 @dataclass(frozen=True)
