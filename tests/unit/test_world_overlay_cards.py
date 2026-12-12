@@ -121,6 +121,7 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
         perception=PerceptionState(awareness=0.62, phase=Phase.SUSPICIOUS),
         thought="flank",
         tactical_x=120.0,
+        move_diagnostics=lambda name: (60.0, 23.0, 24.0, 3.0),
         render_hints=RenderHints(ai_scores=(("flank", 0.8), ("engage", 0.5))),
         combat=SimpleNamespace(
             state=SimpleNamespace(
@@ -141,6 +142,7 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
     assert "fla0.80" in ai  # the runners-up are the inspector
     assert "claw_swipe" in ai
     assert ":sta" in ai  # the move's phase
+    assert "gap+10" in ai  # 60 authored vs 23 + 24 + 3 reachable
 
 
 def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:

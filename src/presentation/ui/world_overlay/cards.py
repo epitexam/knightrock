@@ -518,6 +518,13 @@ class CardLayer:
             sub_name = getattr(getattr(state, "sub_state", None), "value", "")
             if sub_name:
                 line.append((f":{sub_name[:3]}", Colors.light_grey))
+            # How much reach is missing at the engagement threshold: a positive
+            # gap means this move whiffs at the distance the AI commits from.
+            diagnostics = getattr(sprite, "move_diagnostics", None)
+            if diagnostics is not None:
+                authored, reach, target_half, lunge = diagnostics(attack)
+                slack = authored - (reach + target_half + lunge)
+                line.append((f" gap{slack:+.0f}", Colors.red if slack > 0.0 else Colors.text_ok))
         return line
 
     @staticmethod

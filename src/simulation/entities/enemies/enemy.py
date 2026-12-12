@@ -15,6 +15,7 @@ from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
+from src.simulation.combat.attack_state import AttackStateMachine
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.combatant_protocol import Combatant, DamageResult
 from src.simulation.combat.frame_data import (
@@ -36,7 +37,7 @@ from src.simulation.perception.model import PerceptionState, Stimulus, best_stim
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
-from src.simulation.settings import AI, GuardReaction, Locomotion
+from src.simulation.settings import AI, GuardReaction, Locomotion, Simulation
 from src.simulation.settings import Animation as AnimationSettings
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
@@ -180,6 +181,10 @@ class Enemy(Entity):
     dismissed_timer: float
     #: How confident the type is: up on landed blows, down on blocked ones.
     pressure: float
+    #: Short memory of the player's recent attack heights, and of its own
+    #: moves that were blocked or parried -- both keep the AI from being farmed.
+    last_heights: tuple[str, ...]
+    blocked_moves: tuple[str, ...]
     #: Where the engagement ring says to stand; inf until the first think.
     tactical_x: float
     #: Where the team believes the player is; shared and owned by the level's
@@ -316,6 +321,8 @@ class Enemy(Entity):
         self.think_commit = 0.0
         self.dismissed_timer = 0.0
         self.pressure = 0.5
+        self.last_heights = ()
+        self.blocked_moves = ()
         self.tactical_x = math.inf
         self.vision_fov_deg = config.vision_fov_deg
         self.vision_close_radius = config.vision_close_radius
@@ -823,7 +830,10 @@ class Enemy(Entity):
             fit = 1.0 - min(1.0, abs(move.range - distance) / max(move.range, 1.0))
             reach = 1.0 if distance <= move.range else 0.0
             repeats = self.recent_moves.count(move.name)
-            scored.append((reach * 2.0 + fit * move.weight - repeats * 0.5, move.name))
+            blocked = self.blocked_moves.count(move.name)
+            scored.append(
+                (reach * 2.0 + fit * move.weight - repeats * 0.5 - blocked * 0.75, move.name)
+            )
         if not scored:
             return candidates[0].name
         scored.sort(key=lambda pair: (-pair[0], pair[1]))
@@ -882,6 +892,7 @@ class Enemy(Entity):
             self.guard_read = key
             self.guard_reaction_timer = GuardReaction.REACTION_S
             self.guard_answered = False
+            self.last_heights = (self.last_heights + (phase.hit.height.value,))[-4:]
             return True
         if self.guard_answered:
             return True  # one read, one answer: no re-rolling every tick
@@ -889,7 +900,17 @@ class Enemy(Entity):
         if self.guard_reaction_timer > 0.0:
             return True
         low = phase.hit.height is Height.LOW
-        if self.rng.random() < GuardReaction.MISTAKE_CHANCE:
+        # A player who repeats one height is easier to read: the mistake chance
+        # shrinks with how often that height was seen. Mixing heights restores it.
+        # The last entry is this very read; the ones before it are history.
+        prior = self.last_heights[:-1]
+        repeats = prior.count(phase.hit.height.value)
+        mistake = (
+            GuardReaction.MISTAKE_CHANCE * (1.0 - repeats / len(prior))
+            if prior
+            else GuardReaction.MISTAKE_CHANCE
+        )
+        if self.rng.random() < mistake:
             low = not low
         self.guard = Height.LOW if low else Height.HIGH
         self.guard_timer = GuardSettings.SWITCH_MAX
@@ -907,6 +928,11 @@ class Enemy(Entity):
         """A blocked or parried blow makes it more careful."""
         super().on_deflected(source_center_x)
         self.pressure = max(0.0, self.pressure - 0.2)
+        state = self.combat.state
+        # A null combat state has no attack name; only a real machine does.
+        name = state.attack_name if isinstance(state, AttackStateMachine) else None
+        if name is not None:
+            self.blocked_moves = (self.blocked_moves + (str(name),))[-2:]
 
     def receive_damage(
         self,
@@ -1058,6 +1084,8 @@ class Enemy(Entity):
             "think_commit": self.think_commit,
             "dismissed_timer": self.dismissed_timer,
             "pressure": self.pressure,
+            "last_heights": self.last_heights,
+            "blocked_moves": self.blocked_moves,
             "tactical_x": self.tactical_x,
             "perception_caution_timer": self.perception.caution_timer,
             "perception_memory_confidence": self.perception.memory_confidence,
@@ -1104,6 +1132,10 @@ class Enemy(Entity):
         self.think_commit = float(extra.get("think_commit", 0.0))
         self.dismissed_timer = float(extra.get("dismissed_timer", 0.0))
         self.pressure = float(extra.get("pressure", 0.5))
+        heights = extra.get("last_heights", ())
+        self.last_heights = tuple(str(h) for h in heights) if isinstance(heights, tuple) else ()
+        blocked = extra.get("blocked_moves", ())
+        self.blocked_moves = tuple(str(m) for m in blocked) if isinstance(blocked, tuple) else ()
         self.tactical_x = float(extra.get("tactical_x", math.inf))
         self.boss_phase = int(extra.get("boss_phase", 0))
         self.boss_introduced = bool(extra.get("boss_introduced", False))
@@ -1126,6 +1158,8 @@ class Enemy(Entity):
         self.think_commit = 0.0
         self.dismissed_timer = 0.0
         self.pressure = 0.5
+        self.last_heights = ()
+        self.blocked_moves = ()
         self.boss_phase = 0
         self.boss_introduced = False
         self.recent_moves = ()
@@ -1173,6 +1207,35 @@ class Enemy(Entity):
         if len(self.moves) == 1:
             return self.moves[0].name
         return self._plan_scored_move(self._candidate_moves())
+
+    def move_diagnostics(self, name: str | None) -> tuple[float, float, float, float]:
+        """``(authored range, hitbox reach, target half-width, lunge)`` for one move.
+
+        The authored range is the AI's engagement threshold; the reach is what
+        the box really covers from the body centre; the target half-width is
+        how much hurtbox the blow may cross; the lunge is how far the attack
+        carries the body. A positive slack
+        (``authored - (reach + target + lunge)``) means the move can whiff at the
+        distance the AI happily commits from -- a diagnostic, not a rule.
+        """
+        authored = self.move_range(name)
+        attack = None if name is None else self.config.attacks.get(MoveId(name))
+        reach = 0.0
+        lunge = 0.0
+        if attack is not None:
+            for phase in attack.phases:
+                if phase.launches is None:
+                    width = float(phase.hitbox_size[0])
+                    if width > 0.0:
+                        reach = max(reach, abs(float(phase.hitbox_offset[0])) + width / 2.0)
+                lunge += (
+                    self.speed
+                    * attack.attack_move_multiplier
+                    * phase.active_frames
+                    / Simulation.TICK_RATE
+                )
+        target_half = self.player.hitbox.width / 2.0 if self.player is not None else 0.0
+        return authored, reach, target_half, lunge
 
     def move_range(self, name: str | None) -> float:
         """How close the player must be for the move called ``name``."""

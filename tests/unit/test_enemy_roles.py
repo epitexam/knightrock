@@ -464,6 +464,88 @@ def test_the_gaze_survives_a_snapshot_round_trip() -> None:
     assert enemy.gaze_pitch == 0.25
 
 
+def test_move_diagnostics_reports_range_reach_target_and_lunge() -> None:
+    enemy = _real_enemy()
+    enemy.player = _player(enemy.hitbox.centerx + 90.0)
+    name = enemy.moves[0].name
+    authored, reach, target_half, lunge = enemy.move_diagnostics(name)
+    assert authored == enemy.move_range(name)
+    assert reach > 0.0
+    assert target_half == pytest.approx(enemy.player.hitbox.width / 2.0)
+    assert lunge >= 0.0
+
+
+def test_a_high_guard_stops_everything_but_low() -> None:
+    from src.simulation.combat.frame_data import Height
+
+    for height in (Height.MID, Height.HIGH, Height.OVERHEAD):
+        enemy = _real_enemy()
+        enemy.guard = Height.HIGH
+        enemy.guard_timer = 60.0
+        enemy.facing_right = True
+        assert enemy.guards_against(height, False, enemy.hitbox.centerx + 10.0) is True
+
+    low = _real_enemy()
+    low.guard = Height.HIGH
+    low.facing_right = True
+    assert low.guards_against(Height.LOW, False, low.hitbox.centerx + 10.0) is False
+    assert low.hit_streak == 1  # the miss is remembered for the brace
+
+
+def test_a_low_guard_stops_only_a_low_blow() -> None:
+    from src.simulation.combat.frame_data import Height
+
+    enemy = _real_enemy()
+    enemy.guard = Height.LOW
+    enemy.facing_right = True
+    assert enemy.guards_against(Height.LOW, False, enemy.hitbox.centerx + 10.0) is True
+
+    other = _real_enemy()
+    other.guard = Height.LOW
+    other.facing_right = True
+    assert other.guards_against(Height.OVERHEAD, False, other.hitbox.centerx + 10.0) is False
+    assert other.hit_streak == 1
+
+
+def test_a_repeated_height_is_read_more_reliably(monkeypatch: pytest.MonkeyPatch) -> None:
+    import random
+
+    from src.simulation.combat.frame_data import Height
+    from src.simulation.settings import GuardReaction
+
+    monkeypatch.setattr(GuardReaction, "MISTAKE_CHANCE", 1.0)
+    enemy = _real_enemy()
+    enemy.rng = random.Random(3)
+    enemy.last_heights = ("low", "low", "low", "low")
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 40.0, Height.LOW)
+    for _ in range(30):
+        enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is Height.LOW  # repetition cancels the mistake
+
+
+def test_a_mixed_player_is_harder_to_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    import random
+
+    from src.simulation.combat.frame_data import Height
+    from src.simulation.settings import GuardReaction
+
+    monkeypatch.setattr(GuardReaction, "MISTAKE_CHANCE", 1.0)
+    enemy = _real_enemy()
+    enemy.rng = random.Random(3)
+    enemy.last_heights = ("high", "high", "high")
+    enemy.player = _threatening_player(enemy.hitbox.centerx + 40.0, Height.LOW)
+    for _ in range(30):
+        enemy._tick_guard(1 / 60)  # noqa: SLF001
+    assert enemy.guard is Height.HIGH  # an unfamiliar height is misread
+
+
+def test_a_blocked_move_loses_priority() -> None:
+    enemy = _real_enemy()
+    enemy.player = _player(enemy.hitbox.centerx + 500.0)  # nothing in reach
+    enemy.blocked_moves = (enemy.moves[0].name,)
+    assert enemy.plan_move() != enemy.moves[0].name
+
+
 def test_pressure_rises_on_a_landed_blow_and_falls_on_a_block() -> None:
     from src.simulation.combat.combatant_protocol import DamageResult
 
