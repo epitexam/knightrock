@@ -56,6 +56,9 @@ class RenderHints:
 
     perception_mark_timer: float = 0.0
 
+    ai_scores: tuple[tuple[str, float], ...] = ()
+    """The decision layer's top scores, best first, for the debug card."""
+
     alert_phase: str = ""
     """The encounter's phase -- alert, evasion, caution -- for the HUD banner."""
 

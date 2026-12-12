@@ -450,6 +450,29 @@ def test_the_gaze_survives_a_snapshot_round_trip() -> None:
     assert enemy.gaze_pitch == 0.25
 
 
+def test_regroup_walks_toward_the_nearest_ally() -> None:
+    entity = _stub(player_x=130.0)
+    entity.thought = "regroup"
+    entity.nearest_ally = Mock(
+        return_value=SimpleNamespace(hitbox=pygame.FRect(400.0, 150.0, 40.0, 48.0))
+    )
+    state = _chase(entity)
+
+    state.update(1 / 60)
+
+    assert entity.move_axis == 1.0
+
+
+def test_the_nearest_ally_is_the_closest_living_enemy() -> None:
+    enemy = _real_enemy()
+    close = _real_enemy()
+    far = _real_enemy()
+    close.hitbox.centerx = enemy.hitbox.centerx + 40.0
+    far.hitbox.centerx = enemy.hitbox.centerx + 400.0
+    enemy.roster = (enemy, far, close)
+    assert enemy.nearest_ally() is close
+
+
 def test_a_second_tank_may_not_attack_while_the_first_does() -> None:
     from src.simulation.data.provider import shipped_gameplay_data
     from src.simulation.entities.enemies.factory import create_enemy

@@ -48,6 +48,7 @@ def _combat_inputs(**overrides: float) -> dict[str, float]:
         "player_attacking": 0.0,
         "player_recovery": 0.0,
         "player_facing_away": 0.0,
+        "ally_far": 0.0,
     }
     base.update(overrides)
     return base
@@ -73,6 +74,31 @@ def test_facing_away_flips_the_choice_to_flank() -> None:
     assert choose(inputs, DEFAULT_DECISIONS, "", 0.0) == "engage"
     looking_away = dict(inputs, player_facing_away=1.0)
     assert choose(looking_away, DEFAULT_DECISIONS, "", 0.0) == "flank"
+
+
+def test_a_hurt_lonely_fighter_prefers_to_regroup() -> None:
+    from src.simulation.ai.thinker import DEFAULT_DECISIONS
+
+    inputs = _combat_inputs(
+        health=0.2,
+        danger=0.8,
+        ally_far=1.0,
+        in_reach=0.0,
+        not_in_reach=1.0,
+        closeness=0.2,
+    )
+    assert choose(inputs, DEFAULT_DECISIONS, "", 0.0) == "regroup"
+
+
+def test_ranked_orders_by_score_then_name() -> None:
+    from src.simulation.ai.thinker import ranked
+
+    decisions = (
+        Decision("b", (Consideration("x"),)),
+        Decision("a", (Consideration("x"),)),
+        Decision("c", (Consideration("y"),)),
+    )
+    assert ranked({"x": 0.5, "y": 0.9}, decisions) == (("c", 0.9), ("a", 0.5), ("b", 0.5))
 
 
 def test_hysteresis_keeps_the_current_choice_until_clearly_beaten() -> None:

@@ -67,6 +67,19 @@ class Decision:
         return total / weight if weight > 0.0 else 0.0
 
 
+def ranked(
+    inputs: Mapping[str, float], decisions: tuple[Decision, ...]
+) -> tuple[tuple[str, float], ...]:
+    """Every action's score, best first, ties by name.
+
+    The inspector reads this: "why did it do that" is answered by the numbers
+    of the options it did not take.
+    """
+    scored = [(decision.action, decision.score(inputs)) for decision in decisions]
+    scored.sort(key=lambda pair: (-pair[1], pair[0]))
+    return tuple(scored)
+
+
 def choose(
     inputs: Mapping[str, float],
     decisions: tuple[Decision, ...],
@@ -115,6 +128,14 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
             Consideration("not_in_reach", weight=1.0),
             # The best flank is on a player who is not looking your way.
             Consideration("player_facing_away", weight=2.0),
+        ),
+    ),
+    Decision(
+        "regroup",
+        (
+            # No sight veto: losing the target is exactly when an ally helps.
+            Consideration("danger", curve=Curve.QUADRATIC, weight=2.0),
+            Consideration("ally_far", weight=2.0),
         ),
     ),
     Decision(

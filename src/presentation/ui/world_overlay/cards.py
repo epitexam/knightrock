@@ -506,6 +506,10 @@ class CardLayer:
             line.append(
                 (f" {stimulus.modality.value[0].upper()}:{stimulus.kind}", Colors.light_grey)
             )
+        # The runners-up: the inspector's answer to "why not the other one".
+        hints = getattr(sprite, "render_hints", None)
+        for action, score in getattr(hints, "ai_scores", ())[:2]:
+            line.append((f" {action[:3]}{score:.2f}", Colors.grey))
         return line
 
     @staticmethod

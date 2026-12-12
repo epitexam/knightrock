@@ -1058,6 +1058,8 @@ class AI:
     #: Waiting attackers keep this far from the player, so the fight has a
     #: readable front line instead of a pile of overlapping bodies.
     QUEUE_DISTANCE_PX = 120.0
+    #: A hurt enemy further than this from every ally prefers to regroup.
+    REGROUP_RADIUS_PX = 320.0
     #: Invulnerable pause when the boss arena entrance is first entered.
     BOSS_INTRO_S = 1.0
     #: Fighters share the space around the player by taking a side; this is how

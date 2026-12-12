@@ -113,6 +113,7 @@ def test_an_idle_sprite_gets_no_attack_row(world_ui) -> None:
 
 def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
     """The one line that answers "why did it do that"."""
+    from src.shared.render_hints import RenderHints
     from src.simulation.perception.awareness import Phase
     from src.simulation.perception.model import PerceptionState
 
@@ -120,6 +121,7 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
         perception=PerceptionState(awareness=0.62, phase=Phase.SUSPICIOUS),
         thought="flank",
         tactical_x=120.0,
+        render_hints=RenderHints(ai_scores=(("flank", 0.8), ("engage", 0.5))),
     )
     row = card_rows(world_ui._cards, sprite)
     ai = next(line for line in row if line.startswith("AI"))
@@ -127,6 +129,7 @@ def test_an_enemy_with_perception_gets_an_ai_row(world_ui) -> None:
     assert "suspicious" in ai
     assert "0.62" in ai
     assert "@120" in ai
+    assert "fla0.80" in ai  # the runners-up are the inspector
 
 
 def test_a_sprite_without_perception_gets_no_ai_row(world_ui) -> None:

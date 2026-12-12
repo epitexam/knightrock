@@ -312,6 +312,8 @@ class EnemyChaseState(State["Enemy"]):
             entity.move_axis = -toward
             entity.facing_right = toward > 0.0
             return True
+        if entity.thought == "regroup" and self._steer_to_ally():
+            return True
         band = entity.preferred_range
         backing = (
             band is not None and abs(offset) < band[0] and entity.role not in ("rusher", "swarm")
@@ -427,6 +429,17 @@ class EnemyChaseState(State["Enemy"]):
         if heading == 0.0:
             heading = 1.0 if self.entity.facing_right else -1.0
         return offset * heading >= 0.0
+
+    def _steer_to_ally(self) -> bool:
+        """Walk toward the nearest ally; False when there is none."""
+        entity = self.entity
+        ally = entity.nearest_ally()
+        if ally is None:
+            return False
+        direction = 1.0 if ally.hitbox.centerx > entity.hitbox.centerx else -1.0
+        entity.move_axis = direction
+        entity.facing_right = direction > 0.0
+        return True
 
     def _should_flee(self) -> bool:
         """Whether this type runs from a fight it is losing."""

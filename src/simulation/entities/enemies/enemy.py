@@ -13,7 +13,7 @@ from src.platform.assets import shared_library
 from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
-from src.simulation.ai.thinker import choose
+from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.combatant_protocol import DamageResult
@@ -533,6 +533,16 @@ class Enemy(Entity):
         )
         # A recovering swing is no longer a threat: it is an invitation.
         attacking = 0.0 if recovery else (1.0 if swinging else 0.0)
+        ally = self.nearest_ally()
+        ally_far = (
+            1.0
+            if ally is None
+            else max(
+                0.0,
+                1.0
+                - min(1.0, abs(ally.hitbox.centerx - self.hitbox.centerx) / AI.REGROUP_RADIUS_PX),
+            )
+        )
         facing_away = 0.0
         if player is not None:
             away = (player.facing_right and player.hitbox.centerx < self.hitbox.centerx) or (
@@ -544,6 +554,7 @@ class Enemy(Entity):
             "player_attacking": attacking,
             "player_recovery": recovery,
             "player_facing_away": facing_away,
+            "ally_far": ally_far,
             "in_reach": in_reach,
             "not_in_reach": 1.0 - in_reach,
             "closeness": max(0.0, 1.0 - min(1.0, distance / reach)),
@@ -584,7 +595,10 @@ class Enemy(Entity):
         self.tactical_x = self._engagement_point()
         if self.think_commit > 0.0:
             return
-        choice = choose(self._think_inputs(), THINKER_DECISIONS, self.thought, AI.THINK_HYSTERESIS)
+        inputs = self._think_inputs()
+        choice = choose(inputs, THINKER_DECISIONS, self.thought, AI.THINK_HYSTERESIS)
+        # Presentation-only: the numbers behind the choice, for the debug card.
+        self.render_hints.ai_scores = ranked(inputs, THINKER_DECISIONS)[:3]
         # One flanker at a time: a second one would take the same side and the
         # squad would be no better spread than without the role.
         if choice == "flank" and self._flank_taken():
@@ -659,6 +673,20 @@ class Enemy(Entity):
         if self.health < self.max_health:
             self.health = min(self.max_health, self.health + heal)
         self.support_boost_timer = max(self.support_boost_timer, boost_s)
+
+    def nearest_ally(self) -> Enemy | None:
+        """The closest living enemy sharing this player, or None."""
+        best: Enemy | None = None
+        best_distance = math.inf
+        for other in self.roster:
+            if not isinstance(other, Enemy) or other is self or other.is_dead:
+                continue
+            if other.player is not self.player:
+                continue
+            distance = abs(other.hitbox.centerx - self.hitbox.centerx)
+            if distance < best_distance:
+                best, best_distance = other, distance
+        return best
 
     @property
     def engagement_side(self) -> float:
