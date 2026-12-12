@@ -58,6 +58,7 @@ from src.simulation.physics.movement import WallJumpLock
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import (
+    Crouch,
     HitFlash,
     Locomotion,
     Physics,
@@ -827,6 +828,11 @@ class Entity:
         """
         return False
 
+    @property
+    def crouching(self) -> bool:
+        """Whether the fighter is ducking. Never for the base entity."""
+        return False
+
     def faces(self, source_center_x: float) -> bool:
         """Whether this fighter is turned toward a point on the x axis."""
         if source_center_x >= self.hitbox.centerx:
@@ -1058,6 +1064,8 @@ class Entity:
         scaled = PerceptionSettings.FOOTSTEP_LOUDNESS * max(
             0.25, speed / max(1.0, Physics.PLAYER_SPEED)
         )
+        if self.crouching:
+            scaled *= Crouch.NOISE_MULT
         self.announce(min(1.0, scaled), "footstep")
 
     def announce(self, loudness: float, kind: str, priority: int = 0) -> None:

@@ -12,6 +12,7 @@ class InputAction(StrEnum):
     ATTACK_1 = "attack1"
     ATTACK_2 = "attack2"
     SHOOT = "shoot"
+    THROW = "throw"
     SPECIAL_ATTACK = "special_attack"
     UI_UP = "ui_up"
     UI_DOWN = "ui_down"

@@ -20,7 +20,7 @@ from src.simulation.entities.enemies.schema import EnemyMove
 from src.simulation.entities.player import Player
 from src.simulation.entities.player_kit import Direction, Power, PromptKind
 from src.simulation.level.level import Level
-from src.simulation.settings import Battery, Clash, Finisher, Fury, Rush, Slot, Throw
+from src.simulation.settings import Battery, Clash, Crouch, Finisher, Fury, Rush, Slot, Throw
 from src.simulation.settings import Guard as GuardSettings
 from src.simulation.states.player_states import PlayerState
 from tests.headless.arena import (
@@ -231,6 +231,41 @@ def test_the_players_guard_stops_every_height() -> None:
         player.battery.amount = Battery.MAX
         assert player.guards_against(height, False, player.hitbox.centerx + 10.0) is True
         assert player.battery.amount < Battery.MAX
+
+
+def test_crouching_slows_hides_and_releases() -> None:
+    level, pad, player = arena()
+    settle(level)
+    pad.held = frozenset({DOWN})
+    pad.axis = 1.0
+    level.update(DT)
+
+    assert player.crouching is True
+    assert player.move_axis == pytest.approx(Crouch.SPEED_MULT)
+    assert level.gameplay_loop._concealment(player) >= Crouch.CONCEALMENT  # noqa: SLF001
+
+    pad.held = frozenset()
+    level.update(DT)
+    assert player.crouching is False
+
+
+def test_the_throw_action_launches_one_stone_on_cooldown() -> None:
+    """The distraction is a real action now, not a debug key."""
+    level, pad, _player = arena()
+
+    pad.held = frozenset({InputAction.THROW})
+    level.update(DT)
+    pad.held = frozenset()
+
+    stones = list(level.groups.projectile_sprites)
+    assert len(stones) == 1
+    assert stones[0].config.hit.damage == 0.0
+
+    pad.held = frozenset({InputAction.THROW})
+    level.update(DT)
+    pad.held = frozenset()
+
+    assert len(list(level.groups.projectile_sprites)) == 1  # the cooldown holds
 
 
 def test_the_raised_guard_stops_a_claw_and_costs_battery() -> None:

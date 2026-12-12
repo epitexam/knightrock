@@ -187,6 +187,9 @@ def _idle_player(world_time_scale: float = 1.0) -> SimpleNamespace:
         world_time_scale=world_time_scale,
         hitbox=pygame.FRect(0.0, 0.0, 48.0, 56.0),
         render_hints=RenderHints(),
+        crouching=False,
+        throw_requested=False,
+        throw_cooldown=0.0,
     )
 
 

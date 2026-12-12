@@ -182,6 +182,9 @@ class Player(Entity):
         self.prompt = PromptController()
         #: Seconds of slowed world left after a dark step, on the player's clock.
         self.rush_timer = 0.0
+        #: A throw asked this tick, and the cooldown before the next.
+        self.throw_requested = False
+        self.throw_cooldown = 0.0
         #: Seconds left for the dodge in progress to become a dark step.
         self.dodge_window = 0.0
 
@@ -218,6 +221,15 @@ class Player(Entity):
     def is_guarding(self) -> bool:
         """Whether the guard is up."""
         return self.state_machine.current_state_name == PlayerState.GUARD
+
+    @property
+    def crouching(self) -> bool:
+        """Ducking on the ground: slower, quieter, harder to see."""
+        return (
+            bool(self.down_held)
+            and bool(self.on_surface.get("floor", False))
+            and not self.is_dashing
+        )
 
     @property
     def low_stance(self) -> bool:
@@ -637,6 +649,9 @@ class Player(Entity):
         self.slot.reset()
         self.prompt.reset()
         self.rush_timer = 0.0
+        #: A throw asked this tick, and the cooldown before the next.
+        self.throw_requested = False
+        self.throw_cooldown = 0.0
         self._close_dodge_window()
         self.move_axis = 0.0
         self.input_handler.clear_buffer()
@@ -685,6 +700,8 @@ class Player(Entity):
             "down_held": self.down_held,
             "guard_held": self.guard_held,
             "fast_fall": self.fast_fall,
+            "throw_requested": self.throw_requested,
+            "throw_cooldown": self.throw_cooldown,
         }
         return extra
 
@@ -717,3 +734,5 @@ class Player(Entity):
         self.down_held = extra["down_held"]
         self.guard_held = extra["guard_held"]
         self.fast_fall = extra["fast_fall"]
+        self.throw_requested = bool(extra.get("throw_requested", False))
+        self.throw_cooldown = float(extra.get("throw_cooldown", 0.0))

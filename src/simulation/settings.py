@@ -1243,6 +1243,23 @@ class Perception:
     BELIEF_MAX_CELLS = 512
 
 
+class Crouch:
+    """Ducking on the ground: slower, quieter, a little harder to see."""
+
+    SPEED_MULT = 0.5
+    #: Added to the concealment the level already gives (a hiding zone).
+    CONCEALMENT = 0.3
+    NOISE_MULT = 0.6
+
+
+class Distraction:
+    """The thrown stone: a noise with no damage."""
+
+    SPEED = 520.0
+    RISE = -180.0
+    COOLDOWN_S = 0.8
+
+
 class GuardReaction:
     """How an enemy reads an incoming attack before choosing its guard."""
 

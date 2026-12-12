@@ -211,7 +211,7 @@ def test_fire_piercing_bolt_is_piercing() -> None:
 
 
 def test_debug_shot_bindings_cover_every_preset() -> None:
-    assert set(DEBUG_SHOTS.values()) == {FIREBOLT_CONFIG, PIERCING_BOLT_CONFIG, STONE_CONFIG}
+    assert set(DEBUG_SHOTS.values()) == {FIREBOLT_CONFIG, PIERCING_BOLT_CONFIG}
 
 
 def test_the_stone_is_a_distraction_not_a_hit() -> None:

@@ -51,6 +51,7 @@ class GameplayBindings:
                 InputAction.ATTACK_1: pygame.K_a,
                 InputAction.ATTACK_2: pygame.K_s,
                 InputAction.SHOOT: pygame.K_d,
+                InputAction.THROW: pygame.K_f,
                 InputAction.GUARD: pygame.K_q,
                 InputAction.RESET: pygame.K_r,
             }
@@ -67,6 +68,7 @@ class GameplayBindings:
                 InputAction.ATTACK_1: XBOX_X,
                 InputAction.ATTACK_2: XBOX_Y,
                 InputAction.SHOOT: XBOX_B,
+                InputAction.THROW: XBOX_RB,
                 InputAction.GUARD: XBOX_LB,
                 InputAction.RESET: XBOX_VIEW,
             }

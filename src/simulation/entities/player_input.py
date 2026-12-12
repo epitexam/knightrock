@@ -14,7 +14,7 @@ from src.simulation.combat.frame_data import Stance
 from src.simulation.entities.attack_moves import CHARGES, MoveContext, press_for, resolve_move
 from src.simulation.entities.player_kit import Direction
 from src.simulation.physics.movement import apply_jump_cut
-from src.simulation.settings import Debug, GameFeel
+from src.simulation.settings import Crouch, Debug, GameFeel
 from src.simulation.settings import Input as InputSettings
 from src.simulation.states.turn_state import request_turn
 
@@ -105,10 +105,15 @@ class PlayerInputHandler:
         """Read movement, guard, jump and dash, and face the stick."""
         player = self._player
         im = player.input_manager
-        player.move_axis = im.axis(InputAction.MOVE_X)
-        player.left_held = player.move_axis < -InputSettings.AXIS_DEADZONE
-        player.right_held = player.move_axis > InputSettings.AXIS_DEADZONE
+        # Down first: whether the fighter is ducking is read from it, and the
+        # crouch pace below depends on that answer this very tick.
+        axis = im.axis(InputAction.MOVE_X)
         player.down_held = im.held(InputAction.MOVE_DOWN)
+        player.left_held = axis < -InputSettings.AXIS_DEADZONE
+        player.right_held = axis > InputSettings.AXIS_DEADZONE
+        # A ducking fighter only moves at a crouch pace, which the locomotion
+        # tier resolves from the axis itself.
+        player.move_axis = axis * (Crouch.SPEED_MULT if player.crouching else 1.0)
         player.guard_held = im.held(InputAction.GUARD)
         player.fast_fall = player.down_held
 
@@ -128,6 +133,9 @@ class PlayerInputHandler:
             apply_jump_cut(player, GameFeel.JUMP_CUT_DIVISOR)
         if im.just_pressed(InputAction.DASH):
             player.dash.request(player.move_axis)
+        if im.just_pressed(InputAction.THROW):
+            # Consumed by the level, which owns the projectile system.
+            player.throw_requested = True
 
         # A test-bench key: back to the spawn at full health. Debug builds only.
         if Debug.is_enabled() and im.just_pressed(InputAction.RESET):

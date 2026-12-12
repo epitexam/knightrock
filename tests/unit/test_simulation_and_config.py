@@ -105,6 +105,9 @@ def test_level_hit_stop_freezes_simulation_side_effects(monkeypatch) -> None:
     doubles and spies on every stage instead of loading a TMX level.
     """
     player = SimpleNamespace(
+        crouching=False,
+        throw_requested=False,
+        throw_cooldown=0.0,
         is_dead=False,
         hitbox=pygame.FRect(0, 0, 48, 56),
         respawn=Mock(),
@@ -180,6 +183,9 @@ def test_level_runs_every_pipeline_stage_when_the_tick_is_live(monkeypatch) -> N
     of ``GameplayLoop.update`` must have run exactly once.
     """
     player = SimpleNamespace(
+        crouching=False,
+        throw_requested=False,
+        throw_cooldown=0.0,
         is_dead=False,
         hitbox=pygame.FRect(0, 0, 48, 56),
         on_surface={"floor": False, "left": False, "right": False},

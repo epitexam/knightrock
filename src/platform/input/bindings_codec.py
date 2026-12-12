@@ -376,6 +376,7 @@ def bindings_from_dict(data: object) -> InputBindings:
         InputAction.ATTACK_1,
         InputAction.ATTACK_2,
         InputAction.SHOOT,
+        InputAction.THROW,
         InputAction.SPECIAL_ATTACK,
     }
     menu_actions = {

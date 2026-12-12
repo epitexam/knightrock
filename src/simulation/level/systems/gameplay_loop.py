@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 from src.simulation.ai.director import CombatDirector
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
+from src.simulation.entities.projectile import STONE_CONFIG
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.interests import InterestBoard
 from src.simulation.perception.model import Noise
@@ -45,7 +46,7 @@ from src.simulation.perception.system import NullPerceptionSystem, PerceptionSys
 from src.simulation.physics.entity_grid import EntityGrid
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.rollback import RollbackSystem
-from src.simulation.settings import AI, Physics, World
+from src.simulation.settings import AI, Crouch, Distraction, Physics, World
 from src.simulation.sprite_groups import SpriteGroups
 from src.simulation.states.enemy_states import EnemyState
 
@@ -433,6 +434,7 @@ class GameplayLoop(CombatLoop):
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
             self.physics_system.process(effective_delta, world_delta, player, fighters)
+            self._throw_stone(player, effective_delta)
             self.feedback_system.after_movement(effective_delta, fighters)
             self._launch_shots(groups.combat_sprites)
 
@@ -496,6 +498,31 @@ class GameplayLoop(CombatLoop):
                 fighter.render_hints.flash_timer = max(fighter.render_hints.flash_timer, 0.3)
                 fighter.state_machine.change_state(EnemyState.IDLE, force=True)
 
+    def _throw_stone(self, player: Player, delta_time: float) -> None:
+        """Turn a throw request into one stone, on cooldown.
+
+        The request is a one-tick flag from the input handler; the cooldown is
+        player state, so a rollback restores both. The stone hurts nothing --
+        it makes a noise and an interest where it lands.
+        """
+        player.throw_cooldown = max(0.0, player.throw_cooldown - delta_time)
+        if not player.throw_requested:
+            return
+        player.throw_requested = False
+        if player.throw_cooldown > 0.0:
+            return
+        player.throw_cooldown = Distraction.COOLDOWN_S
+        side = 1.0 if player.facing_right else -1.0
+        self.projectile_system.spawn(
+            STONE_CONFIG,
+            pos=(
+                player.hitbox.centerx + side * player.hitbox.width / 2.0,
+                player.hitbox.centery - 8.0,
+            ),
+            velocity=(Distraction.SPEED * side, Distraction.RISE),
+            faction=player.faction,
+        )
+
     def _advance_director(self, fighters: tuple[Entity, ...], delta_time: float) -> None:
         """Feed the director this tick's heat and crowd."""
         if self.combat_director is None:
@@ -510,8 +537,13 @@ class GameplayLoop(CombatLoop):
         self.combat_director.advance(delta_time, self.perception_system.alert_board.level, engaged)
 
     def _concealment(self, player: Player) -> float:
-        """How much of the player a hiding zone covers, from 0 to 1."""
-        return concealment_of(player.hitbox, self.hide_zones)
+        """How much of the player is hidden: a hiding zone, or a low profile.
+
+        Crouching is not as good as grass, but it is something: the max, not the
+        sum, so a duck in a bush does not become invisible twice over.
+        """
+        zone = concealment_of(player.hitbox, self.hide_zones)
+        return max(zone, Crouch.CONCEALMENT if player.crouching else 0.0)
 
     def _on_screen(self, player: Player) -> Callable[[float, float], bool] | None:
         """A view test centred on the player, or None without a view size.
