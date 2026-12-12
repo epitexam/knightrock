@@ -210,6 +210,11 @@ class EnemyChaseState(State["Enemy"]):
         "planned_move",
         "support_timer",
         "ledge_wait_timer",
+        "route_kind",
+        "route_x",
+        "route_y",
+        "route_timer",
+        "route_known",
     )
 
     """Chase state: the enemy moves towards the player."""
@@ -223,6 +228,12 @@ class EnemyChaseState(State["Enemy"]):
         self.leap_glide_timer = 0.0
         self.support_timer = 0.0
         self.ledge_wait_timer = 0.0
+        # The graph's first step, cached as plain scalars.
+        self.route_kind = ""
+        self.route_x = 0.0
+        self.route_y = 0.0
+        self.route_timer = 0.0
+        self.route_known = False
         # The attack this chase closes in for, chosen on entry.
         self.planned_move = ""
 
@@ -239,6 +250,9 @@ class EnemyChaseState(State["Enemy"]):
             * self.entity.zone_alert_mult
         )
         self.leap_glide_timer = 0.0
+        # The route cache is from the last chase, a different position: drop it.
+        self.route_timer = 0.0
+        self.route_known = False
         self.planned_move = self.entity.plan_move() or ""
 
     def update(self, delta_time: float) -> str | tuple[str, dict[str, object]] | None:
@@ -367,12 +381,12 @@ class EnemyChaseState(State["Enemy"]):
         if player is not None and entity.is_player_in_range(reach):
             return EnemyState.ATTACK, {"move": self.planned_move}
         if player is not None and self._player_ahead(player.hitbox.centerx):
-            route = self._route_to_player()
-            if route is None and self.entity.platform_graph is not None:
+            step = self._cached_step(delta_time)
+            if step is None and self.entity.platform_graph is not None:
                 # The platform graph already knows there is no way there from
                 # this edge: turning is not panic, it is the only move.
                 return EnemyState.LEDGE
-            if route is not None and self._follow_route(route, delta_time):
+            if step is not None and self._follow_step(step, delta_time):
                 return None
             # Hold the edge long enough to be read as intent, not forever: the
             # wait expires into the old turn, which is the only way to try
@@ -387,38 +401,71 @@ class EnemyChaseState(State["Enemy"]):
                 return None
         return EnemyState.LEDGE
 
-    def _follow_route(self, route: tuple[RouteStep, ...], delta_time: float) -> bool:
+    def _cached_step(self, delta_time: float) -> RouteStep | None:
+        """The graph's first step, refreshed a few times a second.
+
+        A route query is a breadth-first search over every surface; running it
+        every tick at every ledge is wasteful when the answer barely moves.
+        The cache holds only the first step, as plain scalars, so it snapshots.
+        """
+        self.route_timer = max(0.0, self.route_timer - delta_time)
+        if self.route_timer <= 0.0:
+            route = self._route_to_player()
+            self.route_timer = AI.ROUTE_REFRESH_S
+            self.route_known = True
+            if route is None:
+                self.route_kind = ""
+                self.route_x = 0.0
+                self.route_y = 0.0
+            else:
+                first = route[0]
+                self.route_kind = first.kind.value
+                self.route_x = first.x
+                self.route_y = first.landing_y
+        if not self.route_known or not self.route_kind:
+            return None
+        return RouteStep(Step(self.route_kind), self.route_x, self.route_y)
+
+    def _follow_step(self, step: RouteStep, delta_time: float) -> bool:
         """Take the graph's first step: walk to it, then leap or drop.
 
         The graph already planned the whole route; the local solver only has
         to execute one edge. A jump waits until it is lined up with the takeoff
-        point; a drop is only walked off when the landing below is clear.
+        point; a jump or a drop is only taken when the landing below is clear.
         """
-        step = route[0]
         direction = 1.0 if step.x >= self.entity.hitbox.centerx else -1.0
         aligned = abs(step.x - self.entity.hitbox.centerx) <= AI.CHASE_STOP_DISTANCE_PX
         if step.kind is Step.JUMP and aligned:
+            if not self._landing_is_safe(step.x, step.landing_y):
+                return False
             self.entity.move_axis = direction
             context = self._leap_context()
             if context is not None:
                 self._leap(self.entity, direction)
                 return True
-        if step.kind is Step.DROP and not self._landing_is_safe(step.x):
+        if step.kind is Step.DROP and not self._landing_is_safe(step.x, step.landing_y):
             return False
-        if step.kind in (Step.JUMP, Step.WALK, Step.DROP):
-            self.entity.move_axis = direction
-            self.entity.facing_right = direction > 0.0
-            self.entity.apply_horizontal_movement(delta_time)
-            return True
-        return False
+        self.entity.move_axis = direction
+        self.entity.facing_right = direction > 0.0
+        self.entity.apply_horizontal_movement(delta_time)
+        return True
 
-    def _landing_is_safe(self, x: float) -> bool:
-        """Whether a fall at ``x`` avoids a hazard within drop reach.
+    def _landing_is_safe(self, x: float, landing_y: float | None = None) -> bool:
+        """Whether the move at ``x`` avoids a hazard on the way to its landing.
 
-        A chute onto spikes is not a route, it is a death. The hazard bodies are
-        wired in by the level; an empty set means "nothing known to avoid".
+        A chute onto spikes is not a route, it is a death. With a landing height
+        the band is exactly the travel; without one it is the whole drop reach.
+        The hazard bodies are wired in by the level; an empty set means
+        "nothing known to avoid".
         """
-        probe = pygame.FRect(x - 10.0, self.entity.hitbox.bottom, 20.0, AI.MAX_LEDGE_DROP_PX)
+        feet = self.entity.hitbox.bottom
+        if landing_y is None:
+            top, bottom = feet, feet + AI.MAX_LEDGE_DROP_PX
+        else:
+            # A margin past the landing: a floor spike whose top is exactly the
+            # landing surface would otherwise be touched only edge to edge.
+            top, bottom = min(feet, landing_y), max(feet, landing_y) + 8.0
+        probe = pygame.FRect(x - 10.0, top, 20.0, max(1.0, bottom - top))
         for hazard in self.entity.hazard_sprites:
             box = collider_box(hazard)
             if box is not None and probe.colliderect(box):

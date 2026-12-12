@@ -15,6 +15,7 @@ import math
 import statistics
 import time
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import pygame
 
@@ -23,6 +24,7 @@ from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
 from src.simulation.perception.model import Noise, PerceptionConfig, PerceptionState
 from src.simulation.perception.system import PerceptionSystem
+from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
 
 
@@ -97,6 +99,21 @@ def main() -> None:
             ray_hit_distance((300.0, 300.0), direction, 500.0, index.near((300.0, 300.0), tip))
 
     print(f"cone_rays_us={_median(runs, cone):.1f} rays={len(directions)}")
+
+    # A realistic terrain: many short surfaces at distinct heights, which is
+    # the worst case for the breadth-first route query the chase caches.
+    graph = PlatformGraph.build(
+        [
+            SimpleNamespace(hitbox=pygame.FRect(col * 96.0, row * 64.0 + col * 8.0, 64.0, 16.0))
+            for row in range(10)
+            for col in range(12)
+        ]
+    )
+
+    def route() -> object:
+        return graph.route((0.0, 0.0), (1100.0, 700.0), 90.0, 60.0, 300.0)
+
+    print(f"graph_route_us={_median(runs, route):.1f} surfaces={len(graph.surfaces)}")
 
 
 if __name__ == "__main__":

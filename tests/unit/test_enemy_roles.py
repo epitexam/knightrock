@@ -389,6 +389,62 @@ def test_a_jump_route_leaps_once_aligned() -> None:
     assert entity.velocity.y == -500.0
 
 
+def test_a_jump_route_does_not_leap_twice() -> None:
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=900.0)
+    entity.is_at_ledge.return_value = True
+    entity.can_jump = True
+    entity.jump_height = 500.0
+    entity.on_surface = {"floor": True, "left": False, "right": False}
+    entity.velocity = pygame.math.Vector2()
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.JUMP, entity.hitbox.centerx, 200.0),)
+    )
+    state = _chase(entity)
+
+    state.update(1 / 60)
+    assert entity.velocity.y == -500.0
+    entity.velocity.y = 0.0
+    state.update(1 / 60)
+    assert entity.velocity.y == 0.0  # the cooldown holds
+
+
+def test_a_jump_onto_a_hazard_is_refused() -> None:
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=900.0)
+    entity.is_at_ledge.return_value = True
+    entity.can_jump = True
+    entity.jump_height = 500.0
+    entity.on_surface = {"floor": True, "left": False, "right": False}
+    entity.velocity = pygame.math.Vector2()
+    entity.hazard_sprites = (SimpleNamespace(rect=pygame.FRect(100.0, 150.0, 20.0, 60.0)),)
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.JUMP, entity.hitbox.centerx, 200.0),)
+    )
+    state = _chase(entity)
+
+    state.update(1 / 60)
+
+    assert entity.velocity.y == 0.0  # no leap into the spikes
+
+
+def test_the_route_is_cached_between_ticks() -> None:
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=900.0)
+    entity.is_at_ledge.return_value = True
+    route = Mock(return_value=(RouteStep(Step.WALK, 400.0, 200.0),))
+    entity.platform_graph = SimpleNamespace(route=route)
+    state = _chase(entity)
+
+    state.update(1 / 60)
+    state.update(1 / 60)
+
+    assert route.call_count == 1  # one query, then the cache answers
+
+
 def test_respect_backs_off_and_throws_nothing() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "respect"

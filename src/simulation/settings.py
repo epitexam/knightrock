@@ -1064,6 +1064,8 @@ class AI:
     #: Waiting attackers keep this far from the player, so the fight has a
     #: readable front line instead of a pile of overlapping bodies.
     QUEUE_DISTANCE_PX = 120.0
+    #: Seconds a platform route stays cached before it is recomputed.
+    ROUTE_REFRESH_S = 0.25
     #: A hurt enemy further than this from every ally prefers to regroup.
     REGROUP_RADIUS_PX = 320.0
     #: Invulnerable pause when the boss arena entrance is first entered.

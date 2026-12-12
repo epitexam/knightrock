@@ -96,3 +96,13 @@ wall), a perception shape that matches between debug and simulation, rollback
 invariants that walk every field, and characterization digests for the whole
 pipeline (`tests/headless/test_simulation_golden.py`), re-captured only for an
 intentional change and with the cause stated.
+
+## Traversal
+
+The platform graph (`physics/platform_graph.py`) is navigation, not a sense:
+it answers where a surface connects, not what an enemy can perceive. Its route
+is a breadth-first search over surfaces -- measured at about 15 us for 120
+surfaces by `perception_benchmark.py`, so it is cheap but the chase still caches
+the first step for 0.25 s rather than querying every tick. The chase executes one
+edge at a time: walk to the takeoff, leap when aligned, or drop -- and it refuses
+a jump or a drop whose landing band crosses a hazard or ends in the void.
