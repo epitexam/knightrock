@@ -557,7 +557,8 @@
             ],
             "speed_mult": 1.15,
             "telegraph_min_s": 0.0,
-            "punish_window_s": 1.7
+            "punish_window_s": 1.7,
+            "summons": true
           },
           {
             "health_threshold": 0.3,
@@ -570,7 +571,10 @@
             "punish_window_s": 2.0
           }
         ],
-        "transition_invuln_s": 0.8
+        "transition_invuln_s": 0.8,
+        "enrage_at": 0.3,
+        "enrage_speed_mult": 1.2,
+        "summon_interval_s": 10.0
       },
       "animations": {}
     }

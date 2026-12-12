@@ -15,6 +15,8 @@ from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
 from src.simulation.ai.thinker import choose, ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
+from src.simulation.boss.mind import BossMind
+from src.simulation.boss.state import BossContext, BossMindState
 from src.simulation.combat.attack_state import AttackStateMachine
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.combatant_protocol import Combatant, DamageResult
@@ -316,6 +318,9 @@ class Enemy(Entity):
         self.think_weights = dict(config.think_weights)
         self.chains = tuple(tuple(chain) for chain in config.chains)
         self.boss_config = config.boss
+        #: The decision rules of a boss, or None. Config-derived and stateless:
+        #: the state it reasons over lives in the entity's own scalars.
+        self.boss_mind = BossMind(config.boss) if config.boss is not None else None
         self.boss_phase = 0
         self.boss_introduced = False
         self.boss_enraged = False
@@ -508,8 +513,7 @@ class Enemy(Entity):
 
     def _pre_update(self, delta_time: float) -> None:
         """Update facing direction before combat updates."""
-        self._update_boss_phase()
-        self._tick_boss_summon(delta_time)
+        self._tick_boss(delta_time)
         self.dismissed_timer = max(0.0, self.dismissed_timer - delta_time)
         self._update_gaze(delta_time)
         self._think(delta_time)
@@ -526,26 +530,6 @@ class Enemy(Entity):
             self.face_player()
         self._tick_guard(delta_time)
         self._tick_counter(delta_time)
-
-    def _tick_boss_summon(self, delta_time: float) -> None:
-        """Call the reserves in while the current phase asks for it.
-
-        The callback is wired by the level; without one (a bare arena) the
-        timer still runs, it just has nothing to call.
-        """
-        boss = self.boss_config
-        if boss is None:
-            return
-        phase = boss.phases[min(self.boss_phase, len(boss.phases) - 1)]
-        if not phase.summons:
-            self.summon_timer = boss.summon_interval_s
-            return
-        self.summon_timer -= delta_time
-        if self.summon_timer > 0.0:
-            return
-        self.summon_timer = boss.summon_interval_s
-        if self.summon_reserve is not None:
-            self.summon_reserve()
 
     def _update_gaze(self, delta_time: float) -> None:
         """Turn the perception's aim toward what it is curious or sure about.
@@ -717,43 +701,48 @@ class Enemy(Entity):
             AI.ENGAGEMENT_OFFSET_PX,
         )
 
-    def _update_boss_phase(self) -> None:
-        """Step into every phase whose threshold health has passed.
+    def _tick_boss(self, delta_time: float) -> None:
+        """Ask the boss mind for this tick's phase, heat and summon.
 
-        A blow that skips two thresholds enters both, in order, on consecutive
-        ticks -- the loop below sets ``boss_phase`` to the highest reached index
-        at once, but a phase is only ever announced with its own invulnerable
-        pause because the transition resets the state each time it fires.
+        The mind owns the rules; the entity owns the state, as plain scalars
+        the snapshot already carries. Nothing here branches on the boss type.
         """
         boss = self.boss_config
         if boss is None or self.max_health <= 0.0:
             return
-        fraction = self.health / self.max_health
-        target = 0
-        for index, phase in enumerate(boss.phases):
-            if fraction <= phase.health_threshold:
-                target = index
-        if target > self.boss_phase:
-            self._enter_boss_phase(target)
-        if boss.enrage_at > 0.0 and not self.boss_enraged and fraction <= boss.enrage_at:
-            # The last wind: faster, and announced the same way a phase is.
-            self.boss_enraged = True
-            self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
-
-    def _enter_boss_phase(self, target: int) -> None:
-        """Announce and apply one phase: invulnerable pause, state reset."""
-        boss = self.boss_config
-        assert boss is not None
-        self.boss_phase = target
-        self.vitals.invincibility_timer = max(
-            self.vitals.invincibility_timer, boss.transition_invuln_s
+        mind = self.boss_mind
+        if mind is None or mind.config is not boss:
+            # The config is the only thing the mind holds; keep them in step
+            # when a test (or a reload) swaps it.
+            mind = BossMind(boss)
+            self.boss_mind = mind
+        state, intent = mind.tick(
+            BossMindState(
+                self.boss_phase,
+                self.summon_timer,
+                self.boss_enraged,
+                self.boss_introduced,
+            ),
+            BossContext(self.health / self.max_health),
+            delta_time,
         )
-        self.boss_punish_timer = 0.0
-        # A white wash over the sprite is the phase announcement: the pause is
-        # already there, and this is what makes it read as a change.
-        self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
-        if not self.is_dead:
-            self.state_machine.change_state(EnemyState.IDLE, force=True)
+        self.summon_timer = state.summon_timer
+        self.boss_enraged = state.enraged
+        if intent.entered_phase:
+            self.boss_phase = state.phase
+            self.vitals.invincibility_timer = max(
+                self.vitals.invincibility_timer, intent.invulnerable_s
+            )
+            self.boss_punish_timer = 0.0
+            # A white wash over the sprite is the phase announcement: the pause
+            # is already there, and this is what makes it read as a change.
+            self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
+            if not self.is_dead:
+                self.state_machine.change_state(EnemyState.IDLE, force=True)
+        elif intent.enraged_now:
+            self.render_hints.flash_timer = max(self.render_hints.flash_timer, 0.3)
+        if intent.summon and self.summon_reserve is not None:
+            self.summon_reserve()
 
     def receive_support(self, heal: float, boost_s: float) -> None:
         """Mend and urge on: what a nearby support type gives an ally."""

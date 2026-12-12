@@ -208,18 +208,27 @@ def _read_boss(
                 f"{at}: phases must have strictly decreasing health_threshold "
                 "(first phase at full health, last at the lowest)"
             )
+    enrage_at = _read_nonnegative(raw.get("enrage_at", 0.0), f"{where}.enrage_at")
+    if enrage_at > 1.0:
+        raise GameplayDataError(f"{where}.enrage_at: must be a fraction in [0, 1]")
+    enrage_speed = _read_nonnegative(
+        raw.get("enrage_speed_mult", 1.25), f"{where}.enrage_speed_mult"
+    )
+    if enrage_speed <= 0.0:
+        raise GameplayDataError(f"{where}.enrage_speed_mult: must be above 0")
+    summon_interval = _read_nonnegative(
+        raw.get("summon_interval_s", 8.0), f"{where}.summon_interval_s"
+    )
+    if summon_interval <= 0.0:
+        raise GameplayDataError(f"{where}.summon_interval_s: must be above 0")
     return BossConfig(
         phases=tuple(phases),
         transition_invuln_s=_read_nonnegative(
             raw.get("transition_invuln_s", 1.0), f"{where}.transition_invuln_s"
         ),
-        enrage_at=_read_nonnegative(raw.get("enrage_at", 0.0), f"{where}.enrage_at"),
-        enrage_speed_mult=_read_nonnegative(
-            raw.get("enrage_speed_mult", 1.25), f"{where}.enrage_speed_mult"
-        ),
-        summon_interval_s=_read_nonnegative(
-            raw.get("summon_interval_s", 8.0), f"{where}.summon_interval_s"
-        ),
+        enrage_at=enrage_at,
+        enrage_speed_mult=enrage_speed,
+        summon_interval_s=summon_interval,
     )
 
 

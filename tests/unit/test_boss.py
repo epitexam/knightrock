@@ -51,13 +51,13 @@ def _boss() -> Enemy:
 def test_a_crossed_threshold_enters_its_phase_once_with_invulnerability() -> None:
     boss = _boss()
     boss.health = boss.max_health * 0.4
-    boss._update_boss_phase()  # noqa: SLF001 - the phase rule under test
+    boss._tick_boss(1 / 60)  # noqa: SLF001 - the phase rule under test
     assert boss.boss_phase == 1
     assert boss.vitals.invincibility_timer == 0.75
     assert boss.boss_speed_mult == 1.5
 
     boss.vitals.invincibility_timer = 0.0
-    boss._update_boss_phase()  # noqa: SLF001
+    boss._tick_boss(1 / 60)  # noqa: SLF001
     assert boss.vitals.invincibility_timer == 0.0  # not re-announced
 
 
@@ -72,7 +72,7 @@ def test_an_ordinary_enemy_has_no_boss_phase() -> None:
         player_reference=None,
     )
     enemy.health = 1.0
-    enemy._update_boss_phase()  # noqa: SLF001
+    enemy._tick_boss(1 / 60)  # noqa: SLF001
     assert enemy.boss_phase == 0
     assert enemy.boss_speed_mult == 1.0
 
@@ -163,7 +163,7 @@ def test_a_hurt_boss_enrages_and_speeds_up() -> None:
     )
     boss.health = boss.max_health * 0.3
 
-    boss._update_boss_phase()  # noqa: SLF001
+    boss._tick_boss(1 / 60)  # noqa: SLF001
 
     assert boss.boss_enraged is True
     assert boss.boss_speed_mult == pytest.approx(1.5)
@@ -176,14 +176,14 @@ def test_a_summoning_phase_calls_the_reserve_on_its_interval() -> None:
     boss.boss_config = BossConfig(phases=(BossPhase(1.0, summons=True),), summon_interval_s=1.0)
     boss.summon_timer = 0.5
 
-    boss._tick_boss_summon(0.4)  # noqa: SLF001
+    boss._tick_boss(0.4)  # noqa: SLF001
     assert calls == []
-    boss._tick_boss_summon(0.2)  # noqa: SLF001
+    boss._tick_boss(0.2)  # noqa: SLF001
     assert calls == [1]
 
     boss.summon_timer = 0.5
     boss.boss_config = BossConfig(phases=(BossPhase(1.0, summons=False),))
-    boss._tick_boss_summon(1.0)  # noqa: SLF001
+    boss._tick_boss(1.0)  # noqa: SLF001
     assert calls == [1]
 
 
