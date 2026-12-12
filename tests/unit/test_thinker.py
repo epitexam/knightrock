@@ -47,6 +47,7 @@ def _combat_inputs(**overrides: float) -> dict[str, float]:
         "danger": 0.0,
         "player_attacking": 0.0,
         "player_recovery": 0.0,
+        "player_facing_away": 0.0,
     }
     base.update(overrides)
     return base
@@ -63,6 +64,15 @@ def test_a_recovering_player_is_punished() -> None:
 
     inputs = _combat_inputs(player_recovery=1.0)
     assert choose(inputs, DEFAULT_DECISIONS, "", 0.0) == "punish"
+
+
+def test_facing_away_flips_the_choice_to_flank() -> None:
+    from src.simulation.ai.thinker import DEFAULT_DECISIONS
+
+    inputs = _combat_inputs(in_reach=0.0, not_in_reach=1.0, closeness=0.3)
+    assert choose(inputs, DEFAULT_DECISIONS, "", 0.0) == "engage"
+    looking_away = dict(inputs, player_facing_away=1.0)
+    assert choose(looking_away, DEFAULT_DECISIONS, "", 0.0) == "flank"
 
 
 def test_hysteresis_keeps_the_current_choice_until_clearly_beaten() -> None:

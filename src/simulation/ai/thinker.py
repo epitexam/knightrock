@@ -103,6 +103,8 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
             Consideration("in_reach", weight=1.0),
             Consideration("closeness", weight=1.0),
             Consideration("health", weight=1.0),
+            # A target looking elsewhere is a little easier to commit against.
+            Consideration("player_facing_away", weight=0.5),
         ),
     ),
     Decision(
@@ -111,6 +113,8 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
             Consideration("visible", veto=True),
             Consideration("ally_pressure", weight=2.0),
             Consideration("not_in_reach", weight=1.0),
+            # The best flank is on a player who is not looking your way.
+            Consideration("player_facing_away", weight=2.0),
         ),
     ),
     Decision(

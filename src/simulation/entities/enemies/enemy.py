@@ -533,10 +533,17 @@ class Enemy(Entity):
         )
         # A recovering swing is no longer a threat: it is an invitation.
         attacking = 0.0 if recovery else (1.0 if swinging else 0.0)
+        facing_away = 0.0
+        if player is not None:
+            away = (player.facing_right and player.hitbox.centerx < self.hitbox.centerx) or (
+                not player.facing_right and player.hitbox.centerx > self.hitbox.centerx
+            )
+            facing_away = 1.0 if away else 0.0
         inputs = {
             "visible": 1.0 if self.perception.visible else 0.0,
             "player_attacking": attacking,
             "player_recovery": recovery,
+            "player_facing_away": facing_away,
             "in_reach": in_reach,
             "not_in_reach": 1.0 - in_reach,
             "closeness": max(0.0, 1.0 - min(1.0, distance / reach)),
