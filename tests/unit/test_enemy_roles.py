@@ -921,6 +921,15 @@ def test_an_authored_chain_is_followed_link_by_link() -> None:
     assert [str(name) for name in thrown] == ["b", "c"]
 
 
+def test_a_chain_prefers_a_move_that_interrupts() -> None:
+    from src.simulation.entities.enemies.schema import EnemyMove
+
+    enemy = _real_enemy()
+    enemy.interrupting_move = Mock(return_value="b")
+    pick = enemy.plan_chain([EnemyMove("a", 60.0), EnemyMove("b", 60.0)])
+    assert pick == "b"
+
+
 def test_regroup_walks_toward_the_nearest_ally() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "regroup"

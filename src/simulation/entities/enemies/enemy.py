@@ -1338,10 +1338,13 @@ class Enemy(Entity):
         lunge = 0.0
         if attack is not None:
             for phase in attack.phases:
-                if phase.launches is None:
-                    width = float(phase.hitbox_size[0])
-                    if width > 0.0:
-                        reach = max(reach, abs(float(phase.hitbox_offset[0])) + width / 2.0)
+                if phase.launches is not None:
+                    # A launching phase strikes with its shot: the box is a
+                    # marker, and the body's carry belongs to the projectile.
+                    continue
+                width = float(phase.hitbox_size[0])
+                if width > 0.0:
+                    reach = max(reach, abs(float(phase.hitbox_offset[0])) + width / 2.0)
                 lunge += (
                     self.speed
                     * attack.attack_move_multiplier

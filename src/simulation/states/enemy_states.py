@@ -948,6 +948,8 @@ class EnemySearchState(State["Enemy"]):
         """Whether this searcher should give up now (a hunt keeps everyone)."""
         if self._phase() is AlertPhase.EVASION:
             return False
+        if self._watcher_x() is not None:
+            return False  # holding an exit is a job, not a surplus searcher
         return self.point_index >= AI.MAX_SEARCHERS
 
     def _pick_point(self) -> float | None:
@@ -1046,7 +1048,8 @@ class EnemySearchState(State["Enemy"]):
             self.timer *= self._phase_factor(current_phase) / old
             self.phase_at_enter = current_phase
         self.stalled = self._stalled_now()
-        if self.stalled or self._anchor_x() is None:
+        # A watcher has a job even without a lead to sweep from.
+        if self.stalled or (self._anchor_x() is None and self._watcher_x() is None):
             return EnemyState.PATROL
         self.timer -= delta_time
         if self.timer <= 0.0:

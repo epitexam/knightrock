@@ -450,3 +450,26 @@ def test_evasion_lifts_the_cap_even_after_enter() -> None:
     assert state._stalled_now() is False  # noqa: SLF001
     board.phase = AlertPhase.ALERT
     assert state._stalled_now() is True  # noqa: SLF001
+
+
+def test_the_watcher_looks_either_side_of_its_exit() -> None:
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    entity = _stub(search=5.0)
+    mate = _stub(search=5.0)
+    entity.id = "b"
+    mate.id = "a"
+    entity.state_machine.current_state_name = EnemyState.SEARCH
+    mate.state_machine.current_state_name = EnemyState.SEARCH
+    entity.roster = (entity, mate)
+    mate.roster = (entity, mate)
+    entity.exit_points = ((500.0, 0.0),)
+    state = EnemySearchState(entity)
+    state.enter()
+    entity.hitbox.centerx = 500.0
+    entity.face_towards.reset_mock()
+
+    state.update(1 / 60)
+
+    looked_at = entity.face_towards.call_args[0][0]
+    assert abs(looked_at - 500.0) == pytest.approx(PerceptionSettings.SUSPICION_SCAN_RANGE_PX)

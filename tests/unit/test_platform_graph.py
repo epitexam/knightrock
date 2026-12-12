@@ -99,3 +99,16 @@ def test_the_same_question_always_gets_the_same_answer() -> None:
     first = graph.route((50.0, 100.0), (450.0, 100.0), 150.0, 80.0, 400.0)
     second = graph.route((50.0, 100.0), (450.0, 100.0), 150.0, 80.0, 400.0)
     assert first == second
+
+
+def test_a_route_chains_a_jump_then_a_drop() -> None:
+    graph = PlatformGraph.build(
+        [
+            _solid(0.0, 100.0, 300.0),
+            _solid(400.0, 100.0, 100.0),
+            _solid(500.0, 200.0, 100.0),  # only under the island's far edge
+        ]
+    )
+    route = graph.route((50.0, 100.0), (510.0, 200.0), 150.0, 80.0, 400.0)
+    assert route is not None
+    assert [step.kind for step in route[:2]] == [Step.JUMP, Step.DROP]

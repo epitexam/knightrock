@@ -281,3 +281,17 @@ are genuinely different, so only the geometry is shared.
   rewind restores a body that had not been reaped yet.
 
 </details>
+
+<details>
+<summary><strong>Two deliberate limits</strong></summary>
+
+- **A throw pressed during hit-stop fires on the next live tick.** The press is
+  latched by the input provider and read when the world moves again; the
+  alternative would be polling input on a frozen tick, which the tick
+  deliberately does not do.
+- **World interests keep their own board.** They carry a per-item lifetime (a
+  corpse lives as long as its linger), while `SignalBoard` models one global
+  lifetime. Merging them would mean teaching signals a lifetime first; until
+  then the two boards stay separate and the blackboard groups them.
+
+</details>
