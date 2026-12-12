@@ -159,6 +159,8 @@ def _read_chains(
         names = read_strings(entry, at)
         if len(names) < 2:
             raise GameplayDataError(f"{at}: a chain needs at least two moves")
+        if len(set(names)) != len(names):
+            raise GameplayDataError(f"{at}: a chain may not repeat a move")
         for name in names:
             if name not in attacks:
                 raise GameplayDataError(f"{at}: {name!r} is not one of this enemy's attacks")

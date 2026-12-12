@@ -756,6 +756,37 @@ def test_an_authored_chain_wins_over_the_generic_choice() -> None:
     entity.remember_move.assert_called_once_with("claw_reach")
 
 
+def test_an_authored_chain_is_followed_link_by_link() -> None:
+    from src.simulation.combat.attack_state import AttackStateMachine
+    from src.simulation.entities.enemies.schema import EnemyMove
+    from src.simulation.states.enemy_states import EnemyAttackState
+
+    class _Chainable(AttackStateMachine):
+        def __init__(self) -> None:
+            super().__init__({})
+            self.attack_name = "a"
+
+        def can_cancel_into(self, attack_name: object) -> bool:
+            return True
+
+    entity = _stub()
+    entity.combat = SimpleNamespace(
+        is_attacking=True, state=_Chainable(), start_attack=Mock(return_value=True)
+    )
+    entity.moves = (EnemyMove("a", 60.0),)
+    entity.chains = (("a", "b", "c"),)
+    entity.remember_move = Mock()
+    attack = EnemyAttackState(entity)
+    attack.chain_left = 3
+
+    attack.update(1 / 60)
+    entity.combat.state.attack_name = "b"
+    attack.update(1 / 60)
+
+    thrown = [call.args[0] for call in entity.combat.start_attack.call_args_list]
+    assert [str(name) for name in thrown] == ["b", "c"]
+
+
 def test_regroup_walks_toward_the_nearest_ally() -> None:
     entity = _stub(player_x=130.0)
     entity.thought = "regroup"

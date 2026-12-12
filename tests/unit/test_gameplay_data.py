@@ -315,6 +315,7 @@ def test_read_enemies_file_with_authored_chains(tmp_path: Path) -> None:
     ("chains", "message"),
     [
         ([["claw_swipe"]], "at least two"),
+        ([["claw_swipe", "claw_swipe"]], "repeat a move"),
         ([["claw_swipe", "no_such_move"]], "not one of this enemy's attacks"),
     ],
 )

@@ -222,6 +222,30 @@ def test_an_unblockable_attack_gets_a_red_fang(world_ui: WorldUI, camera: Camera
     )
 
 
+def test_the_band_colour_follows_the_phase(world_ui: WorldUI, camera: Camera) -> None:
+    from src.shared.colors import Colors
+
+    for sub, color in (("startup", Colors.debug_lkp), ("active", Colors.debug_awareness)):
+        enemy = _attacking_enemy(sub=sub)
+        world_ui.surface.fill((0, 0, 0))
+        world_ui._perception.draw_combat_tells([enemy], camera)
+        screen = camera.apply(enemy.hitbox)
+        found = any(
+            world_ui.surface.get_at((x, y))[:3] == color
+            for x in range(int(screen.left), int(screen.right))
+            for y in range(int(screen.top) - 6, int(screen.top) - 2)
+        )
+        assert found, sub
+
+
+def test_the_player_gets_no_combat_band(world_ui: WorldUI, camera: Camera) -> None:
+    enemy = _attacking_enemy()
+    enemy.faction = "player"
+    world_ui.surface.fill((0, 0, 0))
+    world_ui._perception.draw_combat_tells([enemy], camera)
+    assert lit_pixels(world_ui.surface) == 0
+
+
 def test_no_band_without_an_attack(world_ui: WorldUI, camera: Camera) -> None:
     world_ui.surface.fill((0, 0, 0))
     world_ui._perception.draw_combat_tells([overlay_entity()], camera)

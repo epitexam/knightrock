@@ -476,7 +476,14 @@ class PerceptionLayer:
             state = getattr(getattr(sprite, "combat", None), "state", None)
             attack = getattr(state, "attack_name", None)
             hitbox = getattr(sprite, "hitbox", None)
-            if attack is None or hitbox is None or not camera.is_visible(hitbox):
+            # Enemies only: the player reads their own attack from their hands,
+            # and a band over them is noise.
+            if (
+                attack is None
+                or hitbox is None
+                or getattr(sprite, "faction", None) != "enemy"
+                or not camera.is_visible(hitbox)
+            ):
                 continue
             sub = getattr(getattr(state, "sub_state", None), "value", "")
             color = self._ATTACK_PHASE_COLORS.get(sub)

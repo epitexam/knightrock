@@ -227,3 +227,23 @@ group exists — an entity adopts a name and is done.
   wrong height, the enemy braces: it raises the right guard and counters.
 
 </details>
+
+<details>
+<summary><strong>Combat tells and wind-up tracking</strong></summary>
+
+- **The tell is drawn by the overlay, not written by the simulation.** The
+  debug/perception layer reads the live combat state of an enemy sprite (attack
+  name, sub-state, current phase) and paints a short band: gold in startup, red
+  in active, grey in recovery, with a red fang for an unblockable phase. The
+  player gets no band -- it is noise over their own hands.
+- **Facing is locked, except for a bounded re-aim.** `AttackStateMachine.resolve_facing`
+  locks on the first frame by default, which is the player's case. An entity may
+  return a tracking point from `attack_track_target_x`; the enemy returns the
+  player's centre, and the lock may then be re-resolved **during STARTUP only**,
+  never once the hitbox is live. The 16 px deadband in `Combat.TRACK_DEADBAND_PX`
+  keeps it from homing on every pixel: it follows a dash-through, not a wiggle.
+- **Authored chains walk link by link.** A chain in `enemies.json` is followed
+  from whatever link the current attack is, as long as the frame data allows the
+  next one; a chain may not repeat a move.
+
+</details>

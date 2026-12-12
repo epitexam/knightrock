@@ -1047,12 +1047,20 @@ class EnemyAttackState(State["Enemy"]):
             return  # a null combat has nothing to chain
         current = state.attack_name
         # An authored string wins when the frame data allows its next link.
+        # The position is read from the current move, so a chain of three or
+        # more is followed link by link without any extra state.
         for chain in self.entity.chains:
-            if len(chain) >= 2 and chain[0] == current and state.can_cancel_into(move_id(chain[1])):
-                if combat.start_attack(move_id(chain[1])):
-                    self.entity.remember_move(chain[1])
-                    self.chain_left -= 1
+            if current is None or current not in chain:
+                continue
+            position = chain.index(current)
+            if position + 1 >= len(chain) or not state.can_cancel_into(
+                move_id(chain[position + 1])
+            ):
                 return
+            if combat.start_attack(move_id(chain[position + 1])):
+                self.entity.remember_move(chain[position + 1])
+                self.chain_left -= 1
+            return
         candidates = [
             move
             for move in self.entity.moves
