@@ -698,7 +698,7 @@ class EnemySearchState(State["Enemy"]):
     rewind resumes the same sweep.
     """
 
-    snapshot_fields = ("timer", "direction", "point_index", "stalled")
+    snapshot_fields = ("timer", "direction", "point_index", "stalled", "search_target_x")
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         entity = self.entity
@@ -710,7 +710,48 @@ class EnemySearchState(State["Enemy"]):
         # Two searchers are enough. A third would converge on the same spot and
         # leave the rest of the level unwatched; it stays on patrol instead.
         self.stalled = self.point_index >= AI.MAX_SEARCHERS
+        self.search_target_x = self._pick_point()
         entity.speed = entity.patrol_speed
+
+    def _pick_point(self) -> float | None:
+        """The next place to check: likeliest belief, then a hiding spot.
+
+        Reachability is asked of the platform graph, so a searcher never heads
+        for a cell it cannot get to. Every chosen cell is marked as searched in
+        the shared belief, which is what turns a squad's orbit into a sweep.
+        """
+        belief = self.entity.belief_map
+        if belief is not None:
+            for key in belief.top_cells(8):
+                x, y = belief.center_of(key)
+                if self._reachable(x, y):
+                    belief.mark_searched(key)
+                    return x
+        anchor = self._anchor_x()
+        if anchor is not None:
+            for zone in self.entity.hide_zones:
+                if abs(zone.centerx - anchor) > PerceptionSettings.SEARCH_RADIUS_PX:
+                    continue
+                if not self._reachable(zone.centerx, zone.centery):
+                    continue
+                if belief is not None:
+                    belief.mark_searched_at(zone.centerx, zone.centery)
+                return zone.centerx
+        return None
+
+    def _reachable(self, x: float, y: float) -> bool:
+        """Whether the terrain graph connects this searcher to (x, y)."""
+        graph = self.entity.platform_graph
+        if graph is None:
+            return True
+        route = graph.route(
+            (self.entity.hitbox.centerx, self.entity.hitbox.bottom),
+            (x, y),
+            self.entity.jump_range(),
+            self.entity.jump_apex(),
+            AI.MAX_LEDGE_DROP_PX,
+        )
+        return route is not None
 
     def _slot(self) -> int | None:
         """This searcher's place among the squad, or None when it is alone.
@@ -753,18 +794,6 @@ class EnemySearchState(State["Enemy"]):
         anchor = self._anchor_x() or 0.0
         return anchor + offsets[index % len(offsets)]
 
-    def _belief_x(self) -> float | None:
-        """Where the team's shared belief puts the player, if it has a guess.
-
-        The belief is what lets a guard that never saw the player walk toward
-        where another one lost them; the per-point sweep below is the fallback.
-        """
-        belief = self.entity.belief_map
-        if belief is None:
-            return None
-        point = belief.best_point(self.entity.hitbox.centerx, self.entity.hitbox.centery)
-        return None if point is None else point[0]
-
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
         if _alerted(entity):
@@ -774,13 +803,18 @@ class EnemySearchState(State["Enemy"]):
         self.timer -= delta_time
         if self.timer <= 0.0:
             return EnemyState.PATROL
-        target_x = self._belief_x() or self._target_x()
+        target_x = self.search_target_x
+        if target_x is None:
+            # The belief was refused (nothing reachable) or is empty: fall back
+            # to the plain sweep around the anchor instead of chasing it anyway.
+            target_x = self._target_x()
         offset = target_x - entity.hitbox.centerx
         if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0
             entity.face_towards(target_x)
             # Reached this point: look around from the next one.
             self.point_index += 1
+            self.search_target_x = self._pick_point()
             return None
         self.direction = 1.0 if offset > 0.0 else -1.0
         entity.move_axis = self.direction

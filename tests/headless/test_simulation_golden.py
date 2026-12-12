@@ -263,7 +263,10 @@ def build_respawn_level() -> Level:
 # walls and a finer sound-path grid. RESPAWN (no enemy) is unchanged and RIDE
 # did not move; PHYSICS, which holds a fighting goblin, did.
 PHYSICS_DIGEST = "80895447f5f4485fd769b4a9818d3b489e0830e939f8b23838a6df6ef2281be2"
-RIDE_DIGEST = "60ebe9204de7f6e0e34e88b60c71586d3a25df7905da3df37d1649ce00aa2c1f"
+# Re-captured 2026-12-12 for the search rework: searchers now pick the
+# likeliest reachable belief cell, mark it checked and inspect hiding spots,
+# which changes what the goblin on the carried platform does.
+RIDE_DIGEST = "5298b426d9289413dadc4a8b8e28a82ed9d22b601ac75989a825829ed42324aa"
 RESPAWN_DIGEST = "3e37730c583750c0b95d7d1c785eaff271f81cd96a5c248c8125c9f6a867ec46"
 
 

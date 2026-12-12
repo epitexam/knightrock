@@ -1148,6 +1148,10 @@ class Perception:
     #: How long the last known position stays worth searching for.
     MEMORY_DURATION_S = 4.0
     SEARCH_DURATION_S = 3.0
+    #: How long a checked cell stays out of the search, and how far from the
+    #: anchor a hiding spot is worth walking to.
+    SEARCHED_MEMORY_S = 20.0
+    SEARCH_RADIUS_PX = 520.0
     #: Points a searching guard sweeps around the last known position, in
     #: order: the spot itself, then one stride each way. Deterministic, never
     #: drawn from the entity's random stream.

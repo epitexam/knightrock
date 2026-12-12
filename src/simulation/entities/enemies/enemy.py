@@ -181,6 +181,8 @@ class Enemy(Entity):
     platform_graph: PlatformGraph | None = None
     #: Hazard bodies, wired by the level, so a drop can be refused over spikes.
     hazard_sprites: Iterable[pygame.sprite.Sprite] = ()
+    #: Hiding places of the level: the first thing a search should check.
+    hide_zones: tuple[pygame.FRect, ...] = ()
     vision_fov_deg: float
     vision_close_radius: float
     vision_occluded: bool

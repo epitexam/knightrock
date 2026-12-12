@@ -40,11 +40,20 @@ class BeliefMap:
         #: per-tick budget; the accumulator is part of the snapshot so a rewind
         #: resumes the same cadence.
         self.accumulator = 0.0
+        #: Cells a searcher already checked, with their age. Kept out of the
+        #: next choice so a squad sweeps the map instead of orbiting one point.
+        self.searched: dict[tuple[int, int], float] = {}
 
     def advance(self, delta_time: float) -> None:
         """Accumulate time and diffuse once per configured interval."""
         if delta_time <= 0.0:
             return
+        for key in list(self.searched):
+            age = self.searched[key] + delta_time
+            if age > PerceptionSettings.SEARCHED_MEMORY_S:
+                del self.searched[key]
+            else:
+                self.searched[key] = age
         self.accumulator += delta_time
         interval = PerceptionSettings.BELIEF_INTERVAL_S
         if self.accumulator >= interval:
@@ -58,10 +67,35 @@ class BeliefMap:
         return ((key[0] + 0.5) * self.cell_size, (key[1] + 0.5) * self.cell_size)
 
     def seed(self, x: float, y: float, amount: float = 1.0) -> None:
-        """Raise the probability at one point to at least ``amount``."""
+        """Raise the probability at one point to at least ``amount``.
+
+        Seeing the player again invalidates the search that was there: the
+        cell stops being "already checked".
+        """
         key = self._key(x, y)
         self.cells[key] = max(self.cells.get(key, 0.0), amount)
+        self.searched.pop(key, None)
         self._prune()
+
+    def mark_searched(self, key: tuple[int, int]) -> None:
+        """Remember that a searcher has already checked this cell."""
+        self.searched[key] = 0.0
+
+    def mark_searched_at(self, x: float, y: float) -> None:
+        """Same, from a world position."""
+        self.mark_searched(self._key(x, y))
+
+    def top_cells(self, limit: int = 8) -> tuple[tuple[int, int], ...]:
+        """The likeliest cells, best first, ties by position.
+
+        Sorted iteration makes the choice independent of dictionary insertion
+        order, which a rollback would otherwise be free to reorder.
+        """
+        ordered = sorted(
+            (key for key in self.cells if key not in self.searched),
+            key=lambda key: (-self.cells[key], key),
+        )
+        return tuple(ordered[:limit])
 
     def wipe(self, visible: Iterable[tuple[int, int]]) -> None:
         """Forget cells a guard can see: a belief the eye contradicts is a lie."""
@@ -95,10 +129,11 @@ class BeliefMap:
         Sorted iteration makes the choice independent of dictionary insertion
         order, which a rollback would otherwise be free to reorder.
         """
-        if not self.cells:
+        candidates = [key for key in sorted(self.cells) if key not in self.searched]
+        if not candidates:
             return None
         best_key = min(
-            sorted(self.cells),
+            candidates,
             key=lambda key: (-self.cells[key], math.dist(self.center_of(key), (x, y)), key),
         )
         return self.center_of(best_key)
@@ -118,15 +153,17 @@ class BeliefMap:
         but not the cadence would let a rewind diffuse at a different tick.
         """
         cells = tuple(sorted((key[0], key[1], value) for key, value in self.cells.items()))
-        return (self.accumulator, cells)
+        searched = tuple(sorted((key[0], key[1], age) for key, age in self.searched.items()))
+        return (self.accumulator, cells, searched)
 
     def load_state(self, state: object) -> None:
         """Restore from :meth:`save_state`; an unknown shape clears the map."""
         self.cells = {}
+        self.searched = {}
         self.accumulator = 0.0
-        if not isinstance(state, tuple) or len(state) != 2:
+        if not isinstance(state, tuple) or len(state) not in (2, 3):
             return
-        accumulator, cells = state
+        accumulator, cells = state[0], state[1]
         self.accumulator = float(accumulator)
         if not isinstance(cells, tuple):
             return
@@ -135,6 +172,11 @@ class BeliefMap:
                 continue
             cx, cy, value = entry
             self.cells[(int(cx), int(cy))] = float(value)
+        searched = state[2] if len(state) == 3 else ()
+        if isinstance(searched, tuple):
+            for entry in searched:
+                if isinstance(entry, tuple) and len(entry) == 3:
+                    self.searched[(int(entry[0]), int(entry[1]))] = float(entry[2])
 
     def visible_from(
         self,

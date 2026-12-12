@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pygame
+import pytest
 
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState, Stimulus
@@ -61,6 +62,9 @@ def _stub(
         tactical_x=float("inf"),
         zone_alert_mult=1.0,
         platform_graph=None,
+        hide_zones=(),
+        jump_range=Mock(return_value=200.0),
+        jump_apex=Mock(return_value=100.0),
         hazard_sprites=(),
         support_speed_mult=1.0,
         retreat_health=0.0,
@@ -173,6 +177,46 @@ def test_idle_investigates_a_stimulus_without_a_memory() -> None:
     state.enter()
     state.timer = 0.0
     assert state.update(1 / 60) == EnemyState.SEARCH
+
+
+def test_search_picks_the_likeliest_reachable_belief_cell() -> None:
+    from src.simulation.perception.belief_map import BeliefMap
+
+    entity = _stub(search=5.0)
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(100.0, 0.0, 0.5)
+    belief.seed(300.0, 0.0, 0.9)
+    entity.belief_map = belief
+    entity.platform_graph = SimpleNamespace(route=lambda *args, **kwargs: ("step",))
+    state = EnemySearchState(entity)
+    state.enter()
+
+    assert state.search_target_x == pytest.approx(304.0)
+    assert (9, 0) in belief.searched
+
+
+def test_search_refuses_an_unreachable_belief_and_falls_back_to_the_sweep() -> None:
+    from src.simulation.perception.belief_map import BeliefMap
+
+    entity = _stub(last_known_x=100.0, search=5.0)
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(300.0, 0.0, 0.9)
+    entity.belief_map = belief
+    entity.platform_graph = SimpleNamespace(route=lambda *args, **kwargs: None)
+    state = EnemySearchState(entity)
+    state.enter()
+
+    assert state.search_target_x is None
+    assert state._target_x() == pytest.approx(100.0)  # noqa: SLF001
+
+
+def test_search_checks_a_hiding_spot_when_the_belief_is_empty() -> None:
+    entity = _stub(last_known_x=100.0, search=5.0)
+    entity.hide_zones = (pygame.FRect(180.0, 0.0, 40.0, 50.0),)
+    state = EnemySearchState(entity)
+    state.enter()
+
+    assert state.search_target_x == pytest.approx(200.0)
 
 
 def test_search_walks_to_a_stimulus_when_nothing_was_seen() -> None:

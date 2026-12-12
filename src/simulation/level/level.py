@@ -391,6 +391,7 @@ class Level:
             fighter.attack_director = self.combat_director
             fighter.platform_graph = self.platform_graph
             fighter.hazard_sprites = self.groups.hazard_sprites
+            fighter.hide_zones = self.hide_zones
 
     def _release_reserve(self) -> None:
         """Bring in one reserve guard, wired like a placed one."""

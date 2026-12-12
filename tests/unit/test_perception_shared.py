@@ -185,6 +185,32 @@ def test_the_signal_board_drains_and_round_trips() -> None:
     assert restored.is_empty()
 
 
+def test_a_searched_cell_is_skipped_then_forgotten() -> None:
+    from src.simulation.perception.belief_map import BeliefMap
+    from src.simulation.settings import Perception as PerceptionSettings
+
+    belief = BeliefMap(cell_size=32.0)
+    belief.seed(16.0, 16.0)
+    belief.seed(400.0, 16.0)
+    assert belief.best_point(0.0, 0.0) == (16.0, 16.0)
+
+    belief.mark_searched_at(16.0, 16.0)
+    assert belief.best_point(0.0, 0.0) == (400.0, 16.0)
+    assert belief.top_cells()[0] == (12, 0)
+
+    restored = BeliefMap(cell_size=32.0)
+    restored.load_state(belief.save_state())
+    assert restored.searched == belief.searched
+
+    # Seeing the player there again makes it worth checking again...
+    belief.seed(16.0, 16.0)
+    assert (0, 0) not in belief.searched
+    # ...and a check that is never refreshed fades from memory.
+    belief.mark_searched_at(16.0, 16.0)
+    belief.advance(PerceptionSettings.SEARCHED_MEMORY_S + 1.0)
+    assert belief.searched == {}
+
+
 def test_the_world_blackboard_round_trips_its_four_boards() -> None:
     from src.simulation.perception.blackboard import WorldBlackboard
     from src.simulation.perception.signal import Modality, Signal
