@@ -372,17 +372,7 @@ class EnemyChaseState(State["Enemy"]):
                 # The platform graph already knows there is no way there from
                 # this edge: turning is not panic, it is the only move.
                 return EnemyState.LEDGE
-            if (
-                route is not None
-                and route[0].kind is Step.DROP
-                and self._landing_is_safe(route[0].x)
-            ):
-                # Deliberate fall: the graph says the way down leads to the
-                # player, so walk off the edge instead of turning away from it.
-                direction = 1.0 if route[0].x >= entity.hitbox.centerx else -1.0
-                entity.move_axis = direction
-                entity.facing_right = direction > 0.0
-                entity.apply_horizontal_movement(delta_time)
+            if route is not None and self._follow_route(route, delta_time):
                 return None
             # Hold the edge long enough to be read as intent, not forever: the
             # wait expires into the old turn, which is the only way to try
@@ -396,6 +386,31 @@ class EnemyChaseState(State["Enemy"]):
                 entity.apply_horizontal_movement(delta_time)
                 return None
         return EnemyState.LEDGE
+
+    def _follow_route(self, route: tuple[RouteStep, ...], delta_time: float) -> bool:
+        """Take the graph's first step: walk to it, then leap or drop.
+
+        The graph already planned the whole route; the local solver only has
+        to execute one edge. A jump waits until it is lined up with the takeoff
+        point; a drop is only walked off when the landing below is clear.
+        """
+        step = route[0]
+        direction = 1.0 if step.x >= self.entity.hitbox.centerx else -1.0
+        aligned = abs(step.x - self.entity.hitbox.centerx) <= AI.CHASE_STOP_DISTANCE_PX
+        if step.kind is Step.JUMP and aligned:
+            self.entity.move_axis = direction
+            context = self._leap_context()
+            if context is not None:
+                self._leap(self.entity, direction)
+                return True
+        if step.kind is Step.DROP and not self._landing_is_safe(step.x):
+            return False
+        if step.kind in (Step.JUMP, Step.WALK, Step.DROP):
+            self.entity.move_axis = direction
+            self.entity.facing_right = direction > 0.0
+            self.entity.apply_horizontal_movement(delta_time)
+            return True
+        return False
 
     def _landing_is_safe(self, x: float) -> bool:
         """Whether a fall at ``x`` avoids a hazard within drop reach.

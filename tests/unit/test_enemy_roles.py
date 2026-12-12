@@ -69,9 +69,14 @@ def _stub(
         hazard_sprites=(),
         jump_range=Mock(return_value=200.0),
         jump_apex=Mock(return_value=100.0),
+        find_landing_ahead=Mock(return_value=None),
+        leap_speed_mult=1.0,
+        leap_air_time=Mock(return_value=0.5),
+        jump_cooldown=1.0,
         support_boost_timer=0.0,
         support_speed_mult=1.0,
         chase_speed=120.0,
+        vision_range=300.0,
         speed=120.0,
         patrol_speed=60.0,
         patrol_direction=1,
@@ -347,6 +352,41 @@ def test_a_waiting_attacker_does_not_step_off_a_ledge() -> None:
     state.update(1 / 60)
 
     assert entity.move_axis == 0.0
+
+
+def test_a_jump_route_walks_to_the_takeoff_first() -> None:
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=900.0)
+    entity.is_at_ledge.return_value = True
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.JUMP, 400.0, 200.0),)
+    )
+    state = _chase(entity)
+
+    state.update(1 / 60)
+
+    assert entity.move_axis == 1.0  # toward the takeoff point
+    entity.apply_horizontal_movement.assert_called()
+
+
+def test_a_jump_route_leaps_once_aligned() -> None:
+    from src.simulation.physics.platform_graph import RouteStep, Step
+
+    entity = _stub(player_x=900.0)
+    entity.is_at_ledge.return_value = True
+    entity.can_jump = True
+    entity.jump_height = 500.0
+    entity.on_surface = {"floor": True, "left": False, "right": False}
+    entity.velocity = pygame.math.Vector2()
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.JUMP, entity.hitbox.centerx, 200.0),)
+    )
+    state = _chase(entity)
+
+    state.update(1 / 60)
+
+    assert entity.velocity.y == -500.0
 
 
 def test_respect_backs_off_and_throws_nothing() -> None:
