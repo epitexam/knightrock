@@ -723,3 +723,24 @@ def test_the_panel_keeps_its_width_when_a_capture_starts() -> None:
     controls._activate()
     assert controls.capturing
     assert width() == before
+
+
+def test_every_bound_gameplay_action_has_a_controls_row() -> None:
+    """A bound action the screen does not list is a key the player cannot find."""
+    from src.application.scenes.controls_scene import ControlsScene
+    from src.platform.input.input_bindings import GameplayBindings
+
+    rows = {
+        spec.action
+        for spec in ControlsScene.SECTIONS[ControlsScene.GAMEPLAY_SECTION]
+        if spec.action is not None
+    }
+    bindings = GameplayBindings()
+    bound = (
+        set(bindings.keyboard)
+        | set(bindings.gamepad_buttons)
+        | set(bindings.gamepad_axes)
+        | set(bindings.gamepad_hats)
+    )
+    # SPECIAL_ATTACK is a chord, bound in the combo maps, not a single key.
+    assert bound - {InputAction.SPECIAL_ATTACK} <= rows

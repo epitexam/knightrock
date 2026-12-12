@@ -135,6 +135,7 @@ ENGLISH: dict[str, str] = {
     "controls.attack_1": "Slash",
     "controls.attack_2": "Punch / kick",
     "controls.shoot": "Shoot",
+    "controls.throw": "Throw",
     "controls.guard": "Guard / recharge",
     "controls.reset_position": "Reset (debug)",
     "controls.invert_y": "Invert stick Y",

@@ -224,7 +224,12 @@ class Player(Entity):
 
     @property
     def crouching(self) -> bool:
-        """Ducking on the ground: slower, quieter, harder to see."""
+        """Ducking on the ground: slower, quieter, harder to see.
+
+        A modifier, not a state: no crouch animation is played, because there
+        is no crouch art in the tree and the locomotion animation still reads.
+        The hitbox is unchanged too -- that is the risky part, left for later.
+        """
         return (
             bool(self.down_held)
             and bool(self.on_surface.get("floor", False))

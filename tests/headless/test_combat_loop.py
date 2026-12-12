@@ -249,6 +249,29 @@ def test_crouching_slows_hides_and_releases() -> None:
     assert player.crouching is False
 
 
+def test_dashing_out_of_a_crouch_drops_it() -> None:
+    level, pad, player = arena()
+    settle(level)
+    pad.held = frozenset({DOWN})
+    level.update(DT)
+    assert player.crouching is True
+
+    player.state_machine.change_state(PlayerState.DASH, force=True)
+    assert player.crouching is False
+
+
+def test_a_crouched_attack_is_still_a_low_attack() -> None:
+    level, pad, player = arena()
+    settle(level)
+    pad.held = frozenset({DOWN})
+    level.update(DT)
+    assert player.low_stance is True
+
+    pad.held = frozenset({DOWN, SLASH})
+    level.update(DT)
+    assert player.combat.is_attacking is True
+
+
 def test_the_throw_action_launches_one_stone_on_cooldown() -> None:
     """The distraction is a real action now, not a debug key."""
     level, pad, _player = arena()

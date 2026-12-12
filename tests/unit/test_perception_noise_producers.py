@@ -110,3 +110,10 @@ def test_a_refused_attack_stays_silent() -> None:
 
     assert enemy.combat.start_attack("claw_swipe") is not Refusal.NONE
     assert sink.noises == []
+
+
+def test_a_crouching_step_is_quieter() -> None:
+    from src.simulation.entities.entity import step_loudness
+
+    assert step_loudness(300.0, crouching=True) < step_loudness(300.0, crouching=False)
+    assert step_loudness(0.0, crouching=False) > 0.0

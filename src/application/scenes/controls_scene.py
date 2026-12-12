@@ -79,6 +79,7 @@ class ControlsScene(Scene):
             RebindSpec("controls.attack_1", InputAction.ATTACK_1),
             RebindSpec("controls.attack_2", InputAction.ATTACK_2),
             RebindSpec("controls.shoot", InputAction.SHOOT),
+            RebindSpec("controls.throw", InputAction.THROW),
             RebindSpec("controls.guard", InputAction.GUARD),
             RebindSpec("controls.reset_position", InputAction.RESET),
         ),

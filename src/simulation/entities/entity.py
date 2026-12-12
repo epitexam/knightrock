@@ -105,6 +105,16 @@ class EntitySnapshot:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+def step_loudness(speed: float, crouching: bool) -> float:
+    """How loud one footstep is: faster feet are louder, a crouch is quieter."""
+    scaled = PerceptionSettings.FOOTSTEP_LOUDNESS * max(
+        0.25, speed / max(1.0, Physics.PLAYER_SPEED)
+    )
+    if crouching:
+        scaled *= Crouch.NOISE_MULT
+    return min(1.0, scaled)
+
+
 class Entity:
     """Base class for any game entity with a hitbox, health, and combat capabilities.
 
@@ -1061,12 +1071,7 @@ class Entity:
         self.step_accum %= stride
         # Faster feet are louder feet: a walk is a hint, a sprint is an alarm.
         speed = (self.velocity.x**2 + self.velocity.y**2) ** 0.5
-        scaled = PerceptionSettings.FOOTSTEP_LOUDNESS * max(
-            0.25, speed / max(1.0, Physics.PLAYER_SPEED)
-        )
-        if self.crouching:
-            scaled *= Crouch.NOISE_MULT
-        self.announce(min(1.0, scaled), "footstep")
+        self.announce(step_loudness(speed, self.crouching), "footstep")
 
     def announce(self, loudness: float, kind: str, priority: int = 0) -> None:
         """Emit a gameplay noise at this fighter's centre, if anything listens.
