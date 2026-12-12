@@ -37,6 +37,14 @@ def timing_of(attack: AttackDefinition) -> MoveTiming:
     return MoveTiming(startup, active, reach)
 
 
+def remaining_startup(attack: AttackDefinition, phase_index: int, frame_counter: int) -> float:
+    """Seconds of wind-up still to play in the current phase (0 past it)."""
+    if phase_index >= len(attack.phases):
+        return 0.0
+    phase = attack.phases[phase_index]
+    return max(0.0, (phase.startup_frames - frame_counter) / Simulation.TICK_RATE)
+
+
 def can_interrupt(
     attacker: MoveTiming,
     defender: MoveTiming,

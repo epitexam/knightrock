@@ -346,7 +346,7 @@ class Level:
             hide_zones=self.hide_zones,
             boss_zones=self.boss_zones,
             combat_director=self.combat_director,
-            on_radio=self._release_reserve,
+            on_reinforce=self._release_reserve,
         )
 
         if self.events is not None:

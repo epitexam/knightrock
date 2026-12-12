@@ -291,7 +291,7 @@ class GameplayLoop(CombatLoop):
         hide_zones: tuple[pygame.FRect, ...] = (),
         boss_zones: tuple[pygame.FRect, ...] = (),
         combat_director: CombatDirector | None = None,
-        on_radio: Callable[[], None] | None = None,
+        on_reinforce: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(contact_system=contact_system, feedback_system=feedback_system)
         # World stages, assembled by the level and run in the order below.
@@ -327,9 +327,9 @@ class GameplayLoop(CombatLoop):
         self.boss_zones = boss_zones
         #: Pacing of the fight; None in a combat-only fixture.
         self.combat_director = combat_director
-        #: What to do when a guard radios for backup: the level answers with a
-        #: reserve. None in a fixture, so nothing is consumed there.
-        self.on_radio = on_radio
+        #: What to do when backup is called -- by radio or by the director's
+        #: wave pacing. None in a fixture, so nothing is consumed there.
+        self.on_reinforce = on_reinforce
         # Tick-local origin for hit noises; refreshed in ``update`` before any
         # combat runs, so no hit is announced from a stale position.
         self._last_player_center: tuple[float, float] = (0.0, 0.0)
@@ -423,8 +423,13 @@ class GameplayLoop(CombatLoop):
             )
             player.render_hints.alert_phase = self.perception_system.alert_board.phase.value
             self._advance_director(fighters, world_delta)
-            if self.on_radio is not None and self.perception_system.alert_board.take_radio():
-                self.on_radio()
+            if self.on_reinforce is not None:
+                radio = self.perception_system.alert_board.take_radio()
+                wave = self.combat_director is not None and self.combat_director.tick_release(
+                    world_delta
+                )
+                if radio or wave:
+                    self.on_reinforce()
             self.platform_system.process(world_delta)
             self.hazard_system.process(world_delta)
             self.physics_system.process(effective_delta, world_delta, player, fighters)

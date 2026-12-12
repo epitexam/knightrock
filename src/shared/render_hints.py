@@ -57,6 +57,8 @@ class RenderHints:
     perception_mark_timer: float = 0.0
 
     ai_scores: tuple[tuple[str, float], ...] = ()
+    interrupt_move: str = ""
+    """The move that could interrupt the player's live swing, if one could."""
     """The decision layer's top scores, best first, for the debug card."""
 
     alert_phase: str = ""

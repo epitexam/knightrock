@@ -26,7 +26,12 @@ from src.simulation.combat.frame_data import (
     move_id,
 )
 from src.simulation.combat.knockback import KnockbackConfig
-from src.simulation.combat.matchup import can_interrupt, timing_of
+from src.simulation.combat.matchup import (
+    MoveTiming,
+    can_interrupt,
+    remaining_startup,
+    timing_of,
+)
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
@@ -822,6 +827,15 @@ class Enemy(Entity):
         if swing is None:
             return None
         defender = timing_of(swing)
+        # What matters is the wind-up still to come, not the whole startup: an
+        # attack half-played is easier to interrupt than a fresh one.
+        state = player.combat.state
+        if state.sub_state is PhaseState.STARTUP:
+            defender = MoveTiming(
+                remaining_startup(swing, state.phase_index, state.frame_counter),
+                defender.active,
+                defender.reach,
+            )
         best: tuple[float, str] | None = None
         for move in self.moves:
             attack = self.config.attacks.get(MoveId(move.name))
@@ -851,6 +865,7 @@ class Enemy(Entity):
         )
         # One matchup summary for the whole choice, not one per candidate.
         interrupt = self.interrupting_move(distance)
+        self.render_hints.interrupt_move = interrupt or ""
         scored: list[tuple[float, str]] = []
         for move in candidates:
             if (

@@ -23,3 +23,13 @@ def test_timing_of_a_real_attack_is_finite_and_ordered() -> None:
     assert timing.startup >= 0.0
     assert timing.active >= 0.0
     assert timing.reach >= 0.0
+
+
+def test_remaining_startup_shrinks_with_the_frame_counter() -> None:
+    from src.simulation.combat.matchup import remaining_startup
+
+    attack = next(iter(PLAYER_ATTACKS.values()))
+    full = remaining_startup(attack, 0, 0)
+    half = remaining_startup(attack, 0, attack.phases[0].startup_frames)
+    assert full >= half == 0.0
+    assert remaining_startup(attack, len(attack.phases), 0) == 0.0

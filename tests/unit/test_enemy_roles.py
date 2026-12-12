@@ -504,6 +504,16 @@ def test_the_interrupting_move_is_chosen_against_a_slow_swing(
     assert enemy.interrupting_move(1000.0) is None  # out of reach
 
 
+def test_the_interrupt_bonus_wins_the_choice() -> None:
+    from src.simulation.entities.enemies.schema import EnemyMove
+
+    enemy = _real_enemy()
+    enemy.interrupting_move = Mock(return_value="b")
+    pick = enemy._plan_scored_move([EnemyMove("a", 60.0), EnemyMove("b", 60.0)])  # noqa: SLF001
+    assert pick == "b"
+    assert enemy.render_hints.interrupt_move == "b"
+
+
 def test_tracking_has_a_deadband() -> None:
     enemy = _real_enemy()
     # ``_player(x)`` puts the player's *centre* at x + its half width.

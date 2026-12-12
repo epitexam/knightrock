@@ -251,3 +251,15 @@ group exists — an entity adopts a name and is done.
   next one; a chain may not repeat a move.
 
 </details>
+
+<details>
+<summary><strong>Why the player's and the enemy's guard are not merged</strong></summary>
+
+They share the facing test (`Entity.faces`) and nothing else on purpose. The
+player's guard is a privilege: any height, paid in battery, no brace, no counter.
+The enemy's is a resource: one height at a time, a brace after repeated hits, a
+counter window after a block. Factoring them together would either give the
+player the enemy's fragility or the enemy the player's immunity; the two rules
+are genuinely different, so only the geometry is shared.
+
+</details>

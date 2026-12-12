@@ -125,6 +125,8 @@ class Combat:
     #: Below this the swing keeps its direction: the point is to follow a
     #: dash-through, not to home on every pixel.
     TRACK_DEADBAND_PX = 16.0
+    #: Score bonus for a move that can interrupt the player's live swing.
+    INTERRUPT_BONUS = 1.0
 
     HURT_DURATION = 0.4
     PLAYER_HURT_DURATION = 0.12
@@ -1084,6 +1086,8 @@ class AI:
     DIRECTOR_RISE_PER_S = 0.5
     DIRECTOR_FALL_PER_S = 0.2
     DIRECTOR_HIGH = 0.66
+    #: Seconds between reserve releases while the fight stays hot.
+    DIRECTOR_RELEASE_S = 6.0
     DIRECTOR_LOW = 0.2
     #: The role vocabulary. An archetype is a stat block plus one of these,
     #: never a separate brain.

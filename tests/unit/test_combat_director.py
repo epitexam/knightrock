@@ -40,3 +40,20 @@ def test_the_director_round_trips_and_rejects_bad_state() -> None:
     assert restored.intensity == 0.5
     restored.load_state("bad")
     assert restored.intensity == 0.0
+
+
+def test_reserves_are_released_on_a_pace_while_the_fight_is_hot() -> None:
+    director = CombatDirector()
+    director.intensity = 1.0
+    assert director.tick_release(AI.DIRECTOR_RELEASE_S - 0.1) is False
+    assert director.tick_release(0.2) is True
+    assert director.tick_release(0.2) is False  # the timer was reset
+    director.intensity = 0.0
+    assert director.tick_release(100.0) is False
+
+
+def test_a_legacy_float_save_still_loads() -> None:
+    director = CombatDirector()
+    director.load_state(0.4)
+    assert director.intensity == 0.4
+    assert director.release_timer == AI.DIRECTOR_RELEASE_S
