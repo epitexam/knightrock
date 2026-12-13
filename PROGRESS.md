@@ -1,0 +1,20 @@
+# Knightrock · Phase 4
+
+Plan validé le 13 décembre 2026 pour la branche `feature/ai-perception-system` à partir de `5d8918c`. Accord pour les lots 0 à 9 dans cet ordre, les retraits listés et toutes les corrections recommandées en section 7, y compris B4 (indicateur limité aux gardes vivants) et B5 (services complets pour les gardes de debug, mannequin distinct). AUDIT.md et PLAN.md restent locaux, hors commits.
+
+Chaque ligne de résultats résume la vérification du lot sur SDL factice. Les deux nombres de chaque suite sont les tests réussis puis ignorés. Les contrôles communs sont uv lock, Ruff, format, mypy, contrats d'import, pytest avec seuil de couverture de 90 %, pytest DEBUG=1, démarrage --check et vérification Git.
+
+## Recette sur poste graphique à effectuer
+
+- [ ] Reprendre la même sauvegarde et la même fenêtre. Comparer poursuite, perte de vue, parade, mort et pause à la version de départ.
+- [ ] Contrôler les gardes placés, de réserve et de debug, la radio, les rôles, le mannequin et le changement de phase du boss.
+- [ ] Essayer bruit derrière un mur, cônes, rebords, mort du dernier observateur et alerte collective.
+- [ ] Parcourir les niveaux, plateformes, dangers inversés, zones et sorties. Vérifier la dernière trace au changement de scène.
+- [ ] Tester clavier, manette, son, écran, retour au menu et persistance après relance.
+
+Les cartes et graphismes non suivis sont absents au départ. Les tests synthétiques ne valent pas une recette de ces ressources.
+
+## Lot 0 · test: pin squad decisions and input across hit stop and pause
+
+Empreinte SHA-256 du parcours de 160 ticks (repr de squad_run sous Python 3.14.10) c015d63de27a30ab8f77d42a544dc70a012e4d5070ed825d6e65efb283ee4293. Les sondes B1 à B9 ont été reproduites pendant l’audit. Les sept niveaux de campagne restent absents.
+Contrôles communs réussis. Normal 4246/32 · DEBUG 4243/35 · couverture 94.22 %.

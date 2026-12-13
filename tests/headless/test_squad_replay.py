@@ -1,0 +1,83 @@
+import random
+
+import pygame
+
+from src.application.scenes.gameplay_scene import GameplayScene
+from src.application.scenes.pause_scene import PauseScene
+from src.shared.input_actions import InputAction
+from src.simulation.level.level_data import TileLayerData
+from src.simulation.perception.awareness import Phase
+from tests.headless.arena import DT, arena, foe
+from tests.headless.conftest import make_programmatic_level_data
+
+
+def squad_run():
+    level, pad, player = arena()
+    guard = foe(level, "goblin", 1140.0, reverse=True)
+    level._wire_fighter(guard)
+    for i, fighter in enumerate(level.groups.fighters):
+        fighter.rng = random.Random(901 + i)
+    history = []
+    for tick in range(160):
+        pad.axis = 1.0 if 25 <= tick < 36 else 0.0
+        pad.held = frozenset({InputAction.ATTACK_1}) if tick == 70 else frozenset()
+        level.update(DT)
+        history.append(
+            (
+                guard.perception.phase,
+                guard.perception.last_known_x,
+                guard.state_machine.current_state_name,
+                guard.hitbox.center,
+                guard.facing_right,
+                guard.health,
+                player.health,
+                level.role_coordinator.save_state(),
+                guard.rng.getstate(),
+            )
+        )
+    return history
+
+
+def test_squad_decisions_repeat_at_the_same_tick():
+    first = squad_run()
+    assert first == squad_run()
+    assert {row[0] for row in first} >= {Phase.SUSPICIOUS, Phase.ALERT}
+
+
+def test_gameplay_scene_preserves_short_tap_across_hit_stop_and_pause(game_runtime):
+    game = game_runtime
+    data = make_programmatic_level_data()
+    tile = pygame.Surface((64, 64))
+    data.tile_layers["Terrain"] = TileLayerData("Terrain", [(i, 5, tile) for i in range(20)])
+    game.level_manager._cache[0] = data
+    scene = GameplayScene(game)
+    manager = game.scene_manager
+    manager.switch(scene)
+    level = scene.level
+    manager.push(PauseScene(game))
+    manager.update(DT)
+    assert level.tick == 0
+    manager.pop()
+    level.gameplay_loop.combat_system.hit_stop_timer = DT
+    key = game.input_provider._bindings.gameplay.keyboard[InputAction.JUMP]
+    for event in (pygame.KEYDOWN, pygame.KEYUP):
+        game.input_provider.note_event(pygame.event.Event(event, key=key))
+    manager.update(DT)
+    assert not level.input_manager.just_pressed(InputAction.JUMP)
+    manager.update(DT)
+    assert level.input_manager.just_pressed(InputAction.JUMP)
+    manager.update(DT)
+    assert not level.input_manager.just_pressed(InputAction.JUMP)
+
+
+def test_reserve_appears_then_leaves_a_single_interest():
+    level, _, _ = arena()
+    level.spawn_system.reserve_enemies.append(("goblin", (830.0, 340.0)))
+    level._release_reserve()
+    guard = level.groups.fighters[-1]
+    assert guard.role_coordinator is level.role_coordinator
+    guard.die()
+    for _ in range(3):
+        level.update(DT)
+    assert guard in level.groups.fighters
+    assert [i.kind for i in level.perception_system.interest_board.interests] == ["corpse"]
