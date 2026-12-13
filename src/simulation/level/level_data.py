@@ -37,9 +37,8 @@ class ObjectData:
 
     ``gid`` is the tile id the TMX object refers to, remapped by pytmx from
     the tileset's own numbering into global ids -- a ``gid="229"`` in the file
-    arrives here as 92. It is carried through and not read: image objects are
-    loaded by path, and nothing in the world builder resolves tiles by gid. It
-    stays so the field is here when something does.
+    arrives here as 92. A missing tile may be represented by zero in PyTMX
+    or by None in a programmatically built map.
     """
 
     name: str

@@ -89,3 +89,8 @@ Complément de relecture approuvé. Quatre nouveaux cas reproduits puis corrigé
 
 Les tables réinscrivent chaque combattant restauré. Les branches alternatives et les fabriques isolées peuvent réutiliser un identifiant sans écraser une autre instance dans la capture. Les tirs réutilisent leur géométrie de lancement et conservent leurs cibles, générations et ordre de contact (src/simulation/level/world_snapshot.py:128-175). Les deux tests de pipeline construisant un Level sans constructeur restent inchangés. Empreinte du lot 0 inchangée.
 Contrôles communs réussis. Normal 4278/32 · DEBUG 4275/35 · couverture 94.19 %.
+
+## Lot 11 · fix(tiled): validate untextured objects with a zero tile id
+
+Complément de relecture approuvé. Le test de commande sur une carte TMX temporaire aboutissait à « typo.tmx: ok ». Il vérifie désormais le code de sortie 1, le nom gobln inconnu et la zone hide_zone de surface nulle (tests/unit/test_tool_entrypoints.py:50-63). Le validateur traite zéro et None comme des absences de tuile (src/simulation/level/level_check.py:56). Une décoration avec un identifiant de tuile reste acceptée. Série ciblée 38 réussites, 1 cas ignoré faute de graphismes. Couverture des branches 5 656 sur 6 690. Le démarrage de l’exécutable Linux reconstruit termine --check.
+Contrôles communs réussis. Normal 4279/32 · DEBUG 4276/35 · couverture 94.18 %.

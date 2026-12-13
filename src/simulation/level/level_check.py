@@ -53,7 +53,7 @@ def validate_level_data(
 
     known_flat = RESERVED_OBJECTS | enemy_names | factory_names
     for obj in objects:
-        if obj.gid is not None:
+        if obj.gid:
             continue  # a tile object: decorative or a placed sprite
         if obj.name not in known_flat:
             problems.append(

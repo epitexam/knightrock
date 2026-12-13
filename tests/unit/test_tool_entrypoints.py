@@ -45,3 +45,19 @@ def test_level_command_reads_a_real_tmx(tmp_path):
     result = run_module("tools.check_levels", str(path))
     assert result.returncode == 0, result.stderr
     assert f"{path}: ok" in result.stdout
+
+
+def test_level_command_checks_objects_without_a_tile(tmp_path):
+    path = tmp_path / "typo.tmx"
+    path.write_text(
+        '<map version="1.10" orientation="orthogonal" width="12" height="10" tilewidth="64" tileheight="64">'
+        '<objectgroup name="Entities"><object id="1" name="player" x="80" y="100"/>'
+        '<object id="2" name="flag" x="300" y="100"/>'
+        '<object id="3" name="gobln" x="120" y="160"/>'
+        '<object id="4" name="hide_zone" x="250" y="160"/>'
+        "</objectgroup></map>"
+    )
+    result = run_module("tools.check_levels", str(path))
+    assert result.returncode == 1, (result.stdout, result.stderr)
+    assert "object 'gobln' at (120, 160) has no image and no factory" in result.stdout
+    assert "'hide_zone' at (250, 160) has no area" in result.stdout
