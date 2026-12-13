@@ -27,18 +27,21 @@ class DenseTable:
         self._slot_of: dict[Handle, int] = {}
         self._handle_at: list[Handle] = []
         self._free: list[int] = []
-        self._defaults: dict[str, Any] = dict.fromkeys(columns)
-        self._columns: dict[str, list[Any]] = {name: [] for name in columns}
+        # A dense table is a heterogeneous dynamic store: each column has its
+        # own type, known by its users, not by the table. Typed accessors per
+        # table would be the real fix; until then these four are the boundary.
+        self._defaults: dict[str, Any] = dict.fromkeys(columns)  # type: ignore[explicit-any]
+        self._columns: dict[str, list[Any]] = {name: [] for name in columns}  # type: ignore[explicit-any]
         self.alive: list[int] = []
 
-    def add_column(self, name: str, default: Any = None) -> None:
+    def add_column(self, name: str, default: Any = None) -> None:  # type: ignore[explicit-any]
         """Add a column, backfilling the rows that already exist."""
         if name in self._columns:
             raise ValueError(f"duplicate column {name!r}")
         self._defaults[name] = default
         self._columns[name] = [default for _ in self._handle_at]
 
-    def column(self, name: str) -> list[Any]:
+    def column(self, name: str) -> list[Any]:  # type: ignore[explicit-any]
         """The backing list of one column, for systems that iterate it."""
         return self._columns[name]
 

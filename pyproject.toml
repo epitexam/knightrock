@@ -53,6 +53,7 @@ strict_equality = true
 extra_checks = true
 no_implicit_reexport = true
 disallow_any_generics = true
+disallow_any_explicit = true
 ignore_missing_imports = true
 explicit_package_bases = true
 disallow_untyped_defs = true

@@ -51,7 +51,7 @@ class Game:
         from src.application.coordination.runtime import RuntimeCoordinator
         from src.application.coordination.settings import SettingsCoordinator
 
-        def __getattr__(self, name: str) -> Any:  # the dynamic back-compat surface tests use
+        def __getattr__(self, name: str) -> Any:  # type: ignore[explicit-any]  # the dynamic back-compat surface tests use
             ...
 
         _loop: LoopCoordinator

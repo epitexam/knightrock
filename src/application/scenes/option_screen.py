@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from enum import Enum
+from typing import TYPE_CHECKING
 
 from src.application.scenes.menu_page import MenuPage
 from src.presentation.ui.menu_model import MenuItem
@@ -19,6 +20,10 @@ from src.presentation.ui.text import t
 
 if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
+
+
+type OptionValue = str | int | float | bool | None | tuple[int, int] | Enum
+"""What one option may carry: scalars, a size pair, or any settings enum."""
 
 
 @dataclass(frozen=True)
@@ -30,11 +35,11 @@ class Option:
     """
 
     label: str
-    value: Any
+    value: OptionValue
     detail: str = ""
     enabled: bool = True
 
-    def matches(self, selected: Any) -> bool:
+    def matches(self, selected: OptionValue) -> bool:
         """Whether this is the option in force: ``is`` first, then ``==``."""
         if self.value is selected:
             return True
@@ -63,9 +68,9 @@ class OptionScreen(MenuPage):
         game: SceneContext,
         title: str,
         options: Sequence[Option],
-        apply: Callable[[Any], None],
+        apply: Callable[[OptionValue], None],
         *,
-        selected: Any = None,
+        selected: OptionValue = None,
         footer: str = "footer.page",
         subtitle: str = "",
         on_back: Callable[[], None] | None = None,
@@ -94,14 +99,14 @@ class OptionScreen(MenuPage):
         rows.append(MenuItem("back", t("row.back")))
         return tuple(rows)
 
-    def _index_of(self, selected: Any) -> int:
+    def _index_of(self, selected: OptionValue) -> int:
         """Where the cursor starts: on the option in force."""
         for index, option in enumerate(self.options):
             if option.matches(selected):
                 return index
         return 0
 
-    def _rebuild(self, selected: Any) -> None:
+    def _rebuild(self, selected: OptionValue) -> None:
         """Rebuild the rows around a new ``selected``, keeping the cursor put."""
         cursor = self.model.current_index
         self.selected = selected

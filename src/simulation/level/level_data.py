@@ -5,9 +5,10 @@ Data structures for parsed TMX level data.
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import cast
 
 import pygame
+from pytmx import TiledMap, TiledObject, TiledObjectGroup, TiledTileLayer
 
 from src.simulation.level.tmx_adapter import TmxAdapter
 from src.simulation.settings import World
@@ -119,7 +120,7 @@ class LevelData:
         return self.height * self.tile_size
 
     @classmethod
-    def from_tmx(cls, tmx_map: Any) -> LevelData:
+    def from_tmx(cls, tmx_map: TiledMap) -> LevelData:
         """
         Build a LevelData instance from a pytmx TiledMap.
 
@@ -149,9 +150,11 @@ class LevelData:
                 )
                 continue
             if kind == "tile":
-                tile_layers[name] = TileLayerData(name=name, tiles=list(layer.tiles()))
+                tile_layer = cast(TiledTileLayer, layer)
+                tile_layers[name] = TileLayerData(name=name, tiles=list(tile_layer.tiles()))
             elif kind == "object":
-                objects = [_object_from_tmx(obj, adapter) for obj in layer]
+                object_group = cast(TiledObjectGroup, layer)
+                objects = [_object_from_tmx(obj, adapter) for obj in object_group]
                 object_layers[name] = ObjectLayerData(name=name, objects=objects)
                 if name == DATA_LAYER_NAME and objects:
                     config = _config_from_properties(objects[0].properties)
@@ -172,12 +175,12 @@ class LevelData:
         )
 
 
-def _gid_flips(tmx_map: Any, gid: int | None) -> tuple[bool, bool]:
+def _gid_flips(tmx_map: TiledMap, gid: int | None) -> tuple[bool, bool]:
     """Compatibility alias; PyTMX's private gid access lives in :class:`TmxAdapter`."""
     return TmxAdapter(tmx_map).flips(gid)
 
 
-def _object_from_tmx(obj: Any, adapter: TmxAdapter | None = None) -> ObjectData:
+def _object_from_tmx(obj: TiledObject, adapter: TmxAdapter | None = None) -> ObjectData:
     """Convert a pytmx object to our ObjectData structure."""
     raw_points = getattr(obj, "points", None)
     points = [(float(px), float(py)) for px, py in raw_points] if raw_points else None

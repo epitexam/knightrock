@@ -13,13 +13,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pygame
 
 from src.application.scenes import video_options
 from src.application.scenes.menu_page import MenuPage
-from src.application.scenes.option_screen import Option, OptionScreen
+from src.application.scenes.option_screen import Option, OptionScreen, OptionValue
 from src.application.settings_store import UserSettings
 from src.platform.input.event_router import RoutedInput
 from src.presentation.display.framing import DEFAULT_FRAMING
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 #: What a submenu builder returns: a title, the options, the value in force,
 #: and what to call with the one picked.
-Submenu = tuple[str, tuple[Option, ...], Any, Callable[[Any], None]]
+Submenu = tuple[str, tuple[Option, ...], OptionValue, Callable[[OptionValue], None]]
 
 
 @dataclass(frozen=True)
@@ -90,6 +90,21 @@ def _kind(row: Row) -> str:
     if row.toggle is not None:
         return "toggle"
     return ""
+
+
+def _as[T](value: OptionValue, kind: type[T]) -> T:
+    """Narrow a heterogeneous option value, or say the row was built wrong."""
+    if not isinstance(value, kind):
+        raise TypeError(f"unexpected option value {value!r}")
+    return value
+
+
+def _as_size(value: OptionValue) -> tuple[int, int] | None:
+    if value is None:
+        return None
+    if isinstance(value, tuple) and len(value) == 2:
+        return (int(value[0]), int(value[1]))
+    raise TypeError(f"unexpected size value {value!r}")
 
 
 class VideoScene(MenuPage):
@@ -328,18 +343,7 @@ class VideoScene(MenuPage):
             t("title.fit"),
             video_options.fit_options(self._window_size()),
             self.game.effective_fit(),
-            self._apply_fit,
-        )
-
-    def _apply_fit(self, policy: FitPolicy) -> None:
-        """Choose a fit policy, keeping the whole-pixel flag consistent with it.
-
-        ``pixel_perfect`` is the older name for the integer policy and a v3 file
-        may still carry it, so it is written alongside rather than left to
-        override the choice on the next launch -- which is what used to happen.
-        """
-        self._apply(
-            self.game.settings.with_video(fit=policy, pixel_perfect=policy is FitPolicy.INTEGER)
+            lambda value: self._apply_fit(_as(value, FitPolicy)),
         )
 
     def _submenu_size(self) -> Submenu:
@@ -351,7 +355,18 @@ class VideoScene(MenuPage):
                 monitor, self.game.settings.window_size, self._window_size()
             ),
             self.game.settings.window_size,
-            self._apply_window_size,
+            lambda value: self._apply_window_size(_as_size(value)),
+        )
+
+    def _apply_fit(self, policy: FitPolicy) -> None:
+        """Choose a fit policy, keeping the whole-pixel flag consistent with it.
+
+        ``pixel_perfect`` is the older name for the integer policy and a v3 file
+        may still carry it, so it is written alongside rather than left to
+        override the choice on the next launch -- which is what used to happen.
+        """
+        self._apply(
+            self.game.settings.with_video(fit=policy, pixel_perfect=policy is FitPolicy.INTEGER)
         )
 
     def _apply_window_size(self, size: tuple[int, int] | None) -> None:

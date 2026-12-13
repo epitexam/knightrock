@@ -2,25 +2,24 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pygame
 
+from src.application.settings_store import UserSettings
+from src.presentation.display.presentation import Presentation
+
 if TYPE_CHECKING:
-    from src.application.game import Game
+    pass
 
 
-def scale(settings: Any, presentation: Any) -> float:
+def scale(settings: UserSettings, presentation: Presentation | None) -> float:
     if presentation is None:
         return float(settings.ui_scale)
     return float(settings.ui_scale * presentation.density)
 
 
-def shown_area(presentation: Any) -> pygame.Rect | None:
+def shown_area(presentation: Presentation | None) -> pygame.Rect | None:
     if presentation is None:
         return None
     return pygame.Rect(presentation.picture.source)
-
-
-def set_presentation(game: Game, value: Any) -> None:
-    game.screen.presentation = value

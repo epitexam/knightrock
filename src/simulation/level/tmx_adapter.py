@@ -11,15 +11,14 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
-from pytmx import TiledObjectGroup, TiledTileLayer
+from pytmx import TiledMap, TiledObjectGroup, TiledTileLayer
 
 
 class TmxAdapter:
     """Typed view over a loaded PyTMX map, owning its version-sensitive bits."""
 
-    def __init__(self, tmx_map: Any) -> None:
+    def __init__(self, tmx_map: TiledMap) -> None:
         self._map = tmx_map
 
     @classmethod
@@ -30,7 +29,7 @@ class TmxAdapter:
         return cls(load_pygame(str(path)))
 
     @property
-    def map(self) -> Any:
+    def map(self) -> TiledMap:
         """The raw map, for the few simulation readers that still need it."""
         return self._map
 
@@ -67,7 +66,7 @@ class TmxAdapter:
         if self.width <= 0 or self.height <= 0 or self.width * self.height > max_tiles:
             raise ValueError(f"map dimensions {self.width}x{self.height} are invalid or too large")
 
-    def layers(self) -> Iterator[tuple[str, str, Any]]:
+    def layers(self) -> Iterator[tuple[str, str, object]]:
         """Yield ``(name, kind, layer)`` in Tiled order; ``kind`` is tile/object/other."""
         names: set[str] = set()
         for layer in self._map.layers:

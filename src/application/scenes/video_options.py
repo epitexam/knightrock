@@ -73,6 +73,23 @@ def _largest_fitting(monitor: Monitor) -> tuple[int, int]:
     return (min(opening[0], usable[0]), min(opening[1], usable[1]))
 
 
+def _size_of(option: Option) -> tuple[int, int]:
+    """The size an option carries, or zeroes when it carries something else."""
+    value = option.value
+    if isinstance(value, tuple) and len(value) == 2:
+        return (int(value[0]), int(value[1]))
+    return (0, 0)
+
+
+def _area(option: Option) -> int:
+    width, height = _size_of(option)
+    return width * height
+
+
+def _width(option: Option) -> int:
+    return _size_of(option)[0]
+
+
 def window_size_options(
     monitor: Monitor,
     current: tuple[int, int] | None,
@@ -122,9 +139,7 @@ def window_size_options(
         if len(offered) > LADDER_RUNGS:
             break
         offer(size, note)
-    entries = sorted(
-        options[1:], key=lambda option: (-option.value[0] * option.value[1], -option.value[0])
-    )
+    entries = sorted(options[1:], key=lambda option: (-_area(option), -_width(option)))
     if current is not None and tuple(current) not in offered:
         too_large = current[0] > usable[0] or current[1] > usable[1]
         entries.append(

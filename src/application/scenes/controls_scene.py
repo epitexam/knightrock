@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
+from typing import TYPE_CHECKING, ClassVar, TypeVar, cast
 
 import pygame
 
@@ -581,7 +581,7 @@ class ControlsScene(Scene):
         return pair[0], pair[1]
 
     @staticmethod
-    def _displace_scalar(mapping: dict[Any, Any], action: Any, value: Any) -> None:
+    def _displace_scalar[T](mapping: dict[InputAction, T], action: InputAction, value: T) -> None:
         """Remove a scalar binding from every other action in one device map."""
         for other_action, other_value in list(mapping.items()):
             if other_action != action and other_value == value:
@@ -681,14 +681,18 @@ class ControlsScene(Scene):
     ) -> dict[InputAction, T]:
         return {key: value for key, value in values.items() if key != action}
 
-    def _replace_context(self, **changes: Any) -> None:
+    def _replace_context(self, **changes: object) -> None:
         bindings = self.game.settings.bindings
         if self.section == self.GAMEPLAY_SECTION:
-            self._apply_bindings(replace(bindings, gameplay=replace(bindings.gameplay, **changes)))
+            self._apply_bindings(
+                replace(bindings, gameplay=replace(bindings.gameplay, **changes))  # type: ignore[arg-type]
+            )
         else:
-            self._apply_bindings(replace(bindings, menu=replace(bindings.menu, **changes)))
+            self._apply_bindings(
+                replace(bindings, menu=replace(bindings.menu, **changes))  # type: ignore[arg-type]
+            )
 
-    def _apply_bindings(self, bindings: Any) -> None:
+    def _apply_bindings(self, bindings: InputBindings) -> None:
         self.game.apply_bindings(bindings)
 
     def _bound(self, spec: RebindSpec, binding: str) -> None:
