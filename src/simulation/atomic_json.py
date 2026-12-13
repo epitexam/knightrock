@@ -15,7 +15,6 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +30,7 @@ def _keep_backup(path: Path) -> None:
 
 def write_json_atomic(
     path: Path,
-    data: Any,
+    data: object,
     *,
     backup: bool = True,
     ensure_ascii: bool = True,

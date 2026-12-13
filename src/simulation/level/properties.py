@@ -17,7 +17,6 @@ saying out loud rather than guessing at.
 
 import math
 from collections.abc import Mapping
-from typing import Any
 
 
 class LevelPropertyError(ValueError):
@@ -68,7 +67,7 @@ def flag(properties: Mapping[str, object], key: str, default: bool, *, where: st
     return bool(value)
 
 
-def _bad(key: str, value: Any, expected: str, where: str) -> LevelPropertyError:
+def _bad(key: str, value: object, expected: str, where: str) -> LevelPropertyError:
     return LevelPropertyError(
         f"{where}: property '{key}' is {value!r}, expected {expected}. "
         "Check its type in Tiled -- a new property is a string, and the game "

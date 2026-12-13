@@ -14,7 +14,6 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from src.simulation.atomic_json import write_json_atomic
 
@@ -56,23 +55,28 @@ class SaveGame:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SaveGame:
-        """Build a save from a dict; fall back to defaults on any anomaly."""
+    def from_dict(cls, data: Mapping[str, object]) -> SaveGame:
+        """Build a save from a mapping; fall back to defaults on any anomaly."""
         try:
-            if int(data.get("version", 0)) != SAVE_FORMAT_VERSION:
+            version = data.get("version", 0)
+            if not isinstance(version, int) or version != SAVE_FORMAT_VERSION:
                 raise ValueError("unsupported version")
             raw_ids = data["unlocked_levels"]
             if not isinstance(raw_ids, list):
                 raise ValueError("unlocked_levels must be a list")
             # Drop only the unusable entries: one tampered id must not erase
             # every level the player actually unlocked.
-            unlocked = sorted(dict.fromkeys(value for value in raw_ids if _valid_level_id(value)))
+            unlocked = sorted(
+                dict.fromkeys(
+                    value for value in raw_ids if isinstance(value, int) and _valid_level_id(value)
+                )
+            )
             if 0 not in unlocked:
                 unlocked.insert(0, 0)
             last = data["last_level_id"]
             return SaveGame(
                 unlocked_levels=unlocked,
-                last_level_id=last if _valid_level_id(last) else 0,
+                last_level_id=last if isinstance(last, int) and _valid_level_id(last) else 0,
             )
         except KeyError, TypeError, ValueError:
             logger.warning("Corrupted save file, starting from a fresh save")
