@@ -448,13 +448,12 @@ class GameplayLoop(CombatLoop):
         # advances on the enemies' clock rather than the player's: a slowed
         # world must not make guards wiser than their own states.
         concealment = self._concealment(player)
+        watchers = tuple(
+            fighter for fighter in fighters if isinstance(fighter, Enemy) and not fighter.is_dead
+        )
         self.perception_system.process(
             world_delta,
-            tuple(
-                fighter
-                for fighter in fighters
-                if isinstance(fighter, Enemy) and not fighter.is_dead
-            ),
+            watchers,
             player,
             self.spatial_hash,
             groups.collision_sprites,
@@ -464,7 +463,7 @@ class GameplayLoop(CombatLoop):
         # Presentation-only read-out for the HUD: one glance tells the
         # player whether they are hidden, in the open or caught.
         player.render_hints.stealth_state = stealth_state_of(
-            (fighter.perception.phase for fighter in fighters if isinstance(fighter, Enemy)),
+            (watcher.perception.phase for watcher in watchers),
             concealment,
         )
         player.render_hints.alert_phase = self.perception_system.alert_board.phase.value

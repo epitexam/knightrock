@@ -493,7 +493,10 @@ def test_gameplay_death_limit_pushes_game_over(manager: SceneManager):
     assert isinstance(manager.current, GameOverScene)
 
 
-def test_the_gameplay_scene_flushes_the_combat_trace(manager: SceneManager, monkeypatch) -> None:
+@pytest.mark.parametrize("ticks", [0, 1, 6])
+def test_the_gameplay_scene_flushes_the_combat_trace(
+    manager: SceneManager, monkeypatch, ticks
+) -> None:
     """The dump is buffered in the tick and written once per frame."""
     from unittest.mock import Mock
 
@@ -502,9 +505,33 @@ def test_the_gameplay_scene_flushes_the_combat_trace(manager: SceneManager, monk
     flush = Mock()
     monkeypatch.setattr(scene.level.gameplay_loop, "flush_combat_trace", flush)
 
-    scene.update(1 / 60)
+    monkeypatch.setattr(manager.game, "_frame_delta", lambda: ticks / 60)
+    manager.game.step()
 
-    flush.assert_called_once()
+    assert scene.level.tick == ticks
+    if ticks:
+        flush.assert_called_once()
+    else:
+        flush.assert_not_called()
+
+
+def test_last_contacts_survive_a_scene_change(manager: SceneManager, monkeypatch, tmp_path):
+    from tests.unit.test_combat_trace import _candidate
+
+    scene = GameplayScene(manager.game, level=_make_level(manager.game))
+    manager.switch(scene)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(manager.game, "_frame_delta", lambda: 6 / 60)
+    trace = scene.level.contact_system.trace
+    trace.enabled = True
+    trace.record(_candidate(tick=42))
+    scene.level.deaths = Gameplay.MAX_DEATHS
+    manager.game.step()
+
+    assert isinstance(manager.current, GameOverScene)
+    rows = (tmp_path / "logs/combat_trace.jsonl").read_text().splitlines()
+    assert [json.loads(row)["tick"] for row in rows] == [42]
+    assert len(trace) == 0
 
 
 def test_gameplay_completed_without_next_level_shows_victory(manager: SceneManager, monkeypatch):

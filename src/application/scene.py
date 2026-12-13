@@ -70,6 +70,9 @@ class Scene(ABC):
         """
         return False
 
+    def finish_frame(self) -> None:
+        return None
+
     def exit(self) -> None:  # noqa: B027 - optional lifecycle hook
         """Called when the scene is replaced or popped."""
 

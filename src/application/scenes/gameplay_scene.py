@@ -84,6 +84,7 @@ class GameplayScene(Scene):
         self.level: Level | None = level
         self.frozen = False
         self._step_pending = False
+        self._trace_pending = False
         #: One message per session: a hint that repeats every frame is a
         #: permanent overlay, which is the thing it was warning against.
         self._dead_key_notice_shown = False
@@ -121,14 +122,17 @@ class GameplayScene(Scene):
                 return  # debug freeze: the frame still renders, the sim holds still
             self._step_pending = False
         self.level.update(delta_time)
-        # The debug trace is buffered during the tick and written once a frame:
-        # file I/O never runs inside the fixed tick.
-        self.level.gameplay_loop.flush_combat_trace()
+        self._trace_pending = True
 
         if self.level.exit_reached:
             self._advance_level()
         elif self.level.deaths >= Gameplay.MAX_DEATHS:
             self.game.scene_manager.navigator.push_game_over(self.level_id)
+
+    def finish_frame(self) -> None:
+        if self._trace_pending and self.level is not None:
+            self.level.gameplay_loop.flush_combat_trace()
+            self._trace_pending = False
 
     def _advance_level(self) -> None:
         next_id = self.game.level_manager.next_id(self.level_id)

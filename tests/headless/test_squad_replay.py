@@ -114,3 +114,30 @@ def test_seeded_reinforcement_replays_from_before_creation():
     baseline = replay()
     level.load_state(state)
     assert replay() == baseline
+
+
+def test_last_dead_observer_leaves_a_body_and_alarm_but_no_spotted_icon():
+    level, _, player = arena()
+    guard = foe(level, "goblin", 1140.0, reverse=True)
+    guard.perception.phase = Phase.ALERT
+    level.perception_system.alert_board.advance(DT, True)
+    guard.die()
+    level.update(DT)
+    assert guard in level.groups.fighters
+    assert [i.kind for i in level.perception_system.interest_board.interests] == ["corpse"]
+    assert player.render_hints.alert_phase == "alert"
+    assert player.render_hints.stealth_state == "exposed"
+    level.gameplay_loop.hide_zones = (player.hitbox.copy(),)
+    level.update(DT)
+    assert player.render_hints.stealth_state == "hidden"
+
+
+def test_another_living_observer_still_spots_the_player():
+    level, _, player = arena()
+    fallen = foe(level, "goblin", 1140.0, reverse=True)
+    living = foe(level, "goblin", 1060.0, reverse=True)
+    fallen.die()
+    living.perception.phase = Phase.ALERT
+    living.perception.awareness = 1.0
+    level.update(DT)
+    assert player.render_hints.stealth_state == "spotted"

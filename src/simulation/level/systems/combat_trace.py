@@ -14,9 +14,10 @@ import os
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from itertools import chain
 from pathlib import Path
 
-from src.simulation.settings import Debug
+from src.simulation.settings import Debug, Simulation
 
 __all__ = ["CombatTrace", "HitCandidate"]
 
@@ -54,6 +55,9 @@ class CombatTrace:
     def __init__(self, enabled: bool = False, maxlen: int = 256) -> None:
         self.enabled = enabled
         self._buffer: deque[HitCandidate] = deque(maxlen=maxlen)
+        self._previous: deque[tuple[HitCandidate, ...]] = deque(
+            maxlen=Simulation.MAX_TICKS_PER_FRAME - 1
+        )
         self._tick = 0
 
     @staticmethod
@@ -71,6 +75,9 @@ class CombatTrace:
 
     def begin_tick(self) -> None:
         """Advance the monotonic tick counter (called once per sim tick)."""
+        if self._buffer:
+            self._previous.append(tuple(self._buffer))
+            self._buffer.clear()
         self._tick += 1
 
     def record(self, candidate: HitCandidate) -> None:
@@ -81,7 +88,7 @@ class CombatTrace:
         self._buffer.append(candidate)
 
     def __len__(self) -> int:
-        return len(self._buffer)
+        return len(self._buffer) + sum(map(len, self._previous))
 
     def drain_jsonl(self, path: Path) -> Path:
         """Write every buffered candidate as one JSON object per line, then clear.
@@ -90,11 +97,12 @@ class CombatTrace:
         Returns the written path.
         """
         path = Path(path)
-        if not self._buffer:
+        if not self:
             return path
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as handle:
-            for candidate in self._buffer:
+            for candidate in chain(*self._previous, self._buffer):
                 handle.write(json.dumps(asdict(candidate), sort_keys=True) + "\n")
+        self._previous.clear()
         self._buffer.clear()
         return path

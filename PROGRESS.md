@@ -48,3 +48,8 @@ Contrôles communs réussis. Normal 4261/32 · DEBUG 4258/35 · couverture 94.25
 
 Assemblage via application/level_factory.py pour le jeu et les tests de rendu. Cache de session contrôlé lors des changements d’affichage, ancienne fonction shared_library conservée pour compatibilité. 7 contrats respectés. Import SDL inactif, seule distribution pygame-ce 2.5.8. main.py, python -m src et exécutable Linux PyInstaller 6.22.2 terminent --check. Empreinte du lot 0 inchangée.
 Contrôles communs réussis. Normal 4264/32 · DEBUG 4261/35 · couverture 94.14 %.
+
+## Lot 7 · fix(gameplay): report living observers and flush traces after fixed ticks
+
+B4 et B9. 3 échecs reproduits avant correction puis 72 tests ciblés réussis. Vérification du HUD à découvert et en zone cachée, corps, autre garde et alerte collective. Trace ordonnée sur 0, 1 et 6 ticks, y compris au départ de la scène, dans la limite de 256 entrées par tick.
+Contrôles communs réussis. Normal 4270/32 · DEBUG 4267/35 · couverture 94.16 %.

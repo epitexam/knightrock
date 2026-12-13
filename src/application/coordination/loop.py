@@ -17,6 +17,7 @@ from src.simulation.settings import Simulation
 
 if TYPE_CHECKING:
     from src.application.game import Game
+    from src.application.scene import Scene
 
 
 class LoopCoordinator:
@@ -27,6 +28,7 @@ class LoopCoordinator:
         self.clock = clock
         self._accumulator = 0.0
         self._elapsed = 0.0
+        self._updated_scenes: list[Scene] = []
 
     def frame_delta(self) -> float:
         """Seconds since the previous frame; the ceiling stays patchable in Game."""
@@ -93,8 +95,14 @@ class LoopCoordinator:
             # Time already lost; carrying it forward turns a hitch into a stall.
             self._accumulator = 0.0
         for _ in range(affordable):
+            scene = self.game.scene_manager.current
+            if scene is not None and scene not in self._updated_scenes:
+                self._updated_scenes.append(scene)
             self.game.scene_manager.update(Simulation.TIMESTEP)
             self._accumulator -= Simulation.TIMESTEP
         # Floating-point subtraction leaves a negative residue, which would
         # make render_alpha negative for one frame.
         self._accumulator = max(0.0, self._accumulator)
+        for scene in self._updated_scenes:
+            scene.finish_frame()
+        self._updated_scenes.clear()

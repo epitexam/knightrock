@@ -86,3 +86,15 @@ def test_is_enabled_requires_debug_and_dump_env(monkeypatch) -> None:
 
     monkeypatch.delenv("DEBUG_COMBAT_DUMP", raising=False)
     assert CombatTrace.is_enabled() is False
+
+
+def test_six_ticks_keep_their_own_ring_until_the_frame_is_written(tmp_path):
+    trace = CombatTrace(enabled=True, maxlen=2)
+    for tick in range(6):
+        trace.begin_tick()
+        for contact in range(3):
+            trace.record(_candidate(tick=tick * 3 + contact))
+    path = trace.drain_jsonl(tmp_path / "frame.jsonl")
+    rows = [json.loads(line)["tick"] for line in path.read_text().splitlines()]
+    assert rows == [i for i in range(18) if i % 3]
+    assert len(trace) == 0
