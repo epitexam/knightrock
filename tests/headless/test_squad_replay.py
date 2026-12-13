@@ -5,8 +5,10 @@ import pygame
 from src.application.scenes.gameplay_scene import GameplayScene
 from src.application.scenes.pause_scene import PauseScene
 from src.shared.input_actions import InputAction
+from src.simulation.entities.projectile import FIREBOLT_CONFIG
 from src.simulation.level.level_data import TileLayerData
 from src.simulation.perception.awareness import Phase
+from src.simulation.settings import Debug
 from tests.headless.arena import DT, arena, foe
 from tests.headless.conftest import make_programmatic_level_data
 
@@ -144,3 +146,85 @@ def test_another_living_observer_still_spots_the_player():
     living.perception.awareness = 1.0
     level.update(DT)
     assert player.render_hints.stealth_state == "spotted"
+
+
+def test_restoring_a_guard_preserves_simultaneous_contact_priority():
+    level, _, player = arena()
+    first = foe(level, "goblin", 1300, reverse=False)
+    second = foe(level, "goblin", 1300, reverse=False)
+    fighters = [player, first, second]
+    saved = level.save_state()
+
+    def contact():
+        level.projectile_system.spawn(FIREBOLT_CONFIG, first.hitbox.center, (1, 0), "player")
+        level.update(DT)
+        return first.health, second.health
+
+    expected = contact()
+    assert expected[0] < expected[1]
+    first.kill()
+    level.load_state(saved)
+    assert contact() == expected
+    assert level.groups.fighters == fighters
+    for table in (
+        level.movement_table,
+        level.geometry_table,
+        level.combat_table,
+        level.vitals_table,
+    ):
+        owners = [table.column("owner")[slot] for slot in table.alive]
+        assert owners == ([f.vitals for f in fighters] if table is level.vitals_table else fighters)
+    proxies = [fighter.presentation for fighter in fighters]
+    for group in (
+        level.groups.entity_sprites,
+        level.groups.combat_sprites,
+        level.groups.presentation_sprites,
+        level.groups.all_sprites,
+    ):
+        assert [sprite for sprite in group if sprite in proxies] == proxies
+
+
+def test_rewind_replays_each_patrol_step_after_turning_around():
+    level, _, _ = arena()
+    guard = foe(level, "goblin", 2000, reverse=False)
+    saved = level.save_state()
+
+    def path():
+        history = []
+        for _ in range(120):
+            level.update(DT)
+            history.append((guard.hitbox.center, guard.patrol_direction, guard.facing_right))
+        return history
+
+    expected = path()
+    assert expected[-1][0][0] > expected[0][0][0]
+    guard.turn_around()
+    level.load_state(saved)
+    assert path() == expected
+
+
+def test_debug_spawn_replays_the_same_held_key_and_cooldown(monkeypatch):
+    monkeypatch.setattr(Debug, "_override", True)
+    level, _, _ = arena()
+    keys = [False] * 256
+    keys[pygame.K_g] = True
+    level.gameplay_loop._held_keys = lambda: keys
+    before = level.save_state()
+    level.update(DT)
+    expected = [f.id for f in level.groups.fighters]
+    assert expected == ["e0", "e1"]
+    cooldown = level.spawn_system.spawn_cooldowns["goblin"]
+    assert cooldown > 0
+    level.spawn_system.debug_cooldowns["juggle"] = 0.3
+    during = level.save_state()
+    level.load_state(before)
+    assert "juggle" not in level.spawn_system.debug_cooldowns
+    level.update(DT)
+    assert [f.id for f in level.groups.fighters] == expected
+    assert level.spawn_system.spawn_cooldowns["goblin"] == cooldown
+    level.spawn_system.spawn_cooldowns["goblin"] = 0.0
+    level.load_state(during)
+    assert level.spawn_system.debug_cooldowns["juggle"] == 0.3
+    level.update(DT)
+    assert [f.id for f in level.groups.fighters] == expected
+    assert level.spawn_system.spawn_cooldowns["goblin"] == cooldown - DT

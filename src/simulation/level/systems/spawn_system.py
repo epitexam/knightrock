@@ -13,6 +13,7 @@ without polling hardware keys.
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 import pygame
@@ -95,6 +96,13 @@ __all__ = [
     "DEBUG_SPAWNS",
     "SpawnSystem",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class SpawnSnapshot:
+    reserve: tuple[tuple[str, tuple[float, float]], ...]
+    spawn_cooldowns: tuple[tuple[str, float], ...]
+    debug_cooldowns: tuple[tuple[str, float], ...]
 
 
 class SpawnSystem:
@@ -296,11 +304,22 @@ class SpawnSystem:
             faction=player.faction,
         )
 
-    def save_state(self) -> tuple[tuple[str, tuple[float, float]], ...]:
-        return tuple(self.reserve_enemies)
+    def save_state(self) -> SpawnSnapshot:
+        return SpawnSnapshot(
+            tuple(self.reserve_enemies),
+            tuple(self.spawn_cooldowns.items()),
+            tuple(self.debug_cooldowns.items()),
+        )
 
     def load_state(self, state: object) -> None:
-        self.reserve_enemies[:] = cast(tuple[tuple[str, tuple[float, float]], ...], state)
+        if not isinstance(state, SpawnSnapshot):
+            self.reserve_enemies[:] = cast(tuple[tuple[str, tuple[float, float]], ...], state)
+            return
+        self.reserve_enemies[:] = state.reserve
+        self.spawn_cooldowns.clear()
+        self.spawn_cooldowns.update(state.spawn_cooldowns)
+        self.debug_cooldowns.clear()
+        self.debug_cooldowns.update(state.debug_cooldowns)
 
     def release_reserve(self, player: Player) -> Enemy | None:
         """Bring one reserve guard in at the place the level authored."""

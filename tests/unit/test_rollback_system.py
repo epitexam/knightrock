@@ -154,3 +154,20 @@ def test_unchanged_ticks_alias_the_last_real_snapshot() -> None:
     assert len(system) == 1
     assert system.can_rollback_to(4)
     assert system._find(4) is system._find(0)  # noqa: SLF001 - alias under test
+
+
+def test_contact_order_distinguishes_otherwise_identical_snapshots():
+    system = RollbackSystem()
+    fighters = {"e0": "player", "e1": "first", "e2": "second"}
+    level = SimpleNamespace(
+        tick=0, save_state=lambda: SimpleNamespace(tick=level.tick, entities=fighters.copy())
+    )
+    system.record(level)
+    fighters["e1"] = fighters.pop("e1")
+    level.tick = 1
+    system.record(level)
+    assert len(system) == 2
+    restored = []
+    level.load_state = restored.append
+    assert system.rollback_to(level, 1)
+    assert list(restored[-1].entities) == ["e0", "e2", "e1"]

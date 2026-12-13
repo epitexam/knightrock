@@ -40,6 +40,7 @@ def _restore_stimuli(raw: object) -> tuple[Stimulus, ...]:
 
 def capture(enemy: Enemy, snapshot: EntitySnapshot) -> EntitySnapshot:
     snapshot.extra |= {
+        "patrol_direction": enemy.patrol_direction,
         "guard": None if enemy.guard is None else enemy.guard.value,
         "guard_timer": enemy.guard_timer,
         "guard_broken_timer": enemy.guard_broken_timer,
@@ -89,6 +90,7 @@ def capture(enemy: Enemy, snapshot: EntitySnapshot) -> EntitySnapshot:
 
 def restore(enemy: Enemy, snapshot: EntitySnapshot) -> None:
     extra = snapshot.extra
+    enemy.patrol_direction = read_int(extra, "patrol_direction", enemy.patrol_direction)
     guard = read_optional_str(extra, "guard")
     enemy.guard = None if guard is None else Height(guard)
     enemy.guard_timer = read_float(extra, "guard_timer", 0.0)

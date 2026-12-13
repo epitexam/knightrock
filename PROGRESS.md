@@ -102,3 +102,14 @@ Comparaison du diff depuis 5d8918c avec les lots 0 à 9 et les compléments des 
 - Après retrait du premier de deux gardes superposés puis restauration, l’ordre de mouvement devient e0, e2, e1. Le même contact laisse respectivement 0 et 80 PV au premier passage, puis 80 et 0 PV au second (src/simulation/level/world_snapshot.py:93-100,133-134).
 - Après un demi-tour et un retour à la capture, la patrouille d’un garde placé en x=2000 aboutit à x=1913,53 au lieu de 2086,47 après 120 ticks (src/simulation/entities/enemies/snapshot.py:41-138).
 - En debug, G maintenu crée e1 au premier passage. À la restauration, le délai de 0,5 s empêche cette apparition (src/simulation/level/systems/spawn_system.py:299-303,356).
+
+## Lot 12 · fix(rollback): preserve fighter order, patrol direction and spawn cooldowns
+
+Les trois corrections de la seconde relecture ont été approuvées. Quatre nouveaux tests échouaient avant correction. Les deux fichiers concernés totalisent désormais 19 tests réussis.
+
+- L’ordre de la capture est rétabli dans la liste des combattants, les quatre tables et les groupes de sprites (src/simulation/level/world_snapshot.py:108-139). La comparaison de deux captures tient compte de cet ordre (src/simulation/rollback/rollback.py:146). Avant et après restauration, le contact simultané laisse 0 puis 80 PV aux deux gardes dans l’ordre e1, e2 (tests/headless/test_squad_replay.py:151 et tests/unit/test_rollback_system.py:159).
+- Le sens de patrouille est capturé puis restauré (src/simulation/entities/enemies/snapshot.py:43,93). Les positions et orientations coïncident à chacun des 120 ticks après un demi-tour et un retour en arrière (tests/headless/test_squad_replay.py:187).
+- Les délais de création et de debug sont restaurés avec la réserve (src/simulation/level/systems/spawn_system.py:307-324). G maintenu recrée e1 avec le même délai de 0,5 s. Un retour pendant le délai évite un doublon (tests/headless/test_squad_replay.py:206).
+
+Empreinte des 160 ticks du lot 0 inchangée. Couverture des branches mesurée séparément, 5 662 sur 6 700 (84,51 %). Les deux entrées Python et l’exécutable Linux reconstruit terminent --check. Les 11 avertissements SDL par suite signalent l’absence d’accélération vidéo. Les 32 cas ignorés dépendent des cartes ou des graphismes locaux. En debug, deux tests d’image fixe et un test de niveau verrouillé sont aussi ignorés. La recette graphique et les sept niveaux de campagne restent à vérifier avec les ressources locales.
+Contrôles communs réussis. Normal 4283/32 · DEBUG 4280/35 · couverture 94.19 %.

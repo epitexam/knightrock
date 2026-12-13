@@ -3,11 +3,14 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
+import pygame
+
 from src.simulation.entities.entity import EntitySnapshot
 from src.simulation.entities.projectile import Projectile
 from src.simulation.rollback import LevelSnapshot, PlatformSnapshot, ProjectileSnapshot
 
 if TYPE_CHECKING:
+    from src.simulation.ecs.table import DenseTable
     from src.simulation.level.level import Level
     from src.simulation.sprites import MovingPlatform
 
@@ -102,6 +105,40 @@ def _restore_entity(level: Level, entity_snapshot: EntitySnapshot) -> None:
     entity.load_state(entity_snapshot)
 
 
+def _order_rows(table: DenseTable, ranks: dict[int, int]) -> None:
+    owners = table.column("owner")
+    table.alive.sort(key=lambda slot: ranks[id(owners[slot])])
+
+
+def _order_proxies[T: pygame.sprite.Sprite](
+    group: pygame.sprite.Group[T], ranks: dict[int, int]
+) -> None:
+    sprites = group.sprites()
+    proxies = [sprite for sprite in sprites if id(sprite) in ranks]
+    ordered = sorted(proxies, key=lambda sprite: ranks[id(sprite)])
+    if ordered == proxies:
+        return
+    replacements = iter(ordered)
+    group.empty()
+    group.add(*(next(replacements) if id(sprite) in ranks else sprite for sprite in sprites))
+
+
+def _restore_fighter_order(level: Level, snapshot: LevelSnapshot) -> None:
+    groups = level.groups
+    fighters = [state.entity for state in snapshot.entities.values()]
+    if groups.fighters == fighters:
+        return
+    groups.fighters[:] = fighters
+    ranks = {id(fighter): i for i, fighter in enumerate(fighters)}
+    for table in (level.movement_table, level.geometry_table, level.combat_table):
+        _order_rows(table, ranks)
+    _order_rows(level.vitals_table, {id(f.vitals): i for i, f in enumerate(fighters)})
+    proxies = {id(f.presentation): i for i, f in enumerate(fighters)}
+    for group in (groups.entity_sprites, groups.combat_sprites, groups.all_sprites):
+        _order_proxies(group, proxies)
+    _order_proxies(groups.presentation_sprites, proxies)
+
+
 def load_state(level: Level, snapshot: LevelSnapshot) -> None:
     """Rewind the level to a captured tick.
 
@@ -132,6 +169,7 @@ def load_state(level: Level, snapshot: LevelSnapshot) -> None:
 
     for entity_snapshot in snapshot.entities.values():
         _restore_entity(level, entity_snapshot)
+    _restore_fighter_order(level, snapshot)
 
     for platform_snapshot in snapshot.platforms:
         platform = cast("MovingPlatform", platform_snapshot.platform)

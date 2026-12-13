@@ -143,9 +143,7 @@ def _state_token(snapshot: LevelSnapshot) -> object:
         getattr(snapshot, "completed_emitted", None),
         getattr(snapshot, "input_current", None),
         getattr(snapshot, "input_previous", None),
-        tuple(
-            (key, repr(value)) for key, value in sorted(getattr(snapshot, "entities", {}).items())
-        ),
+        tuple((key, repr(value)) for key, value in getattr(snapshot, "entities", {}).items()),
         tuple(repr(platform) for platform in getattr(snapshot, "platforms", ())),
         tuple(handle for _, handle in getattr(snapshot, "parked", ())),
         tuple(repr(projectile) for projectile in getattr(snapshot, "projectiles", ())),
