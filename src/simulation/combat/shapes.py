@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
+from typing import assert_never
 
 import pygame
 
@@ -242,7 +243,9 @@ def shape_aabb_intersects(shape: ShapePose, aabb: pygame.FRect) -> bool:
         return circle_aabb_intersects(shape, aabb)
     if shape.kind is ShapeKind.CAPSULE:
         return capsule_aabb_intersects(shape, aabb)
-    return obb_aabb_intersects(shape, aabb)
+    if shape.kind is ShapeKind.OBB:
+        return obb_aabb_intersects(shape, aabb)
+    assert_never(shape.kind)
 
 
 def _point_segment_distance(
@@ -436,9 +439,11 @@ def ease(kind: EasingKind, progress: float) -> float:
         return clamped**3
     if kind is EasingKind.EASE_OUT:
         return 1.0 - (1.0 - clamped) ** 3
-    if clamped <= 0.5:
-        return 4.0 * clamped**3
-    return 1.0 - (-2.0 * clamped + 2.0) ** 3 / 2.0
+    if kind is EasingKind.EASE_IN_OUT:
+        if clamped <= 0.5:
+            return 4.0 * clamped**3
+        return 1.0 - (-2.0 * clamped + 2.0) ** 3 / 2.0
+    assert_never(kind)
 
 
 def interpolate_angle(

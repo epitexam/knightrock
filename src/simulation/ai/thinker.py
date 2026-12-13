@@ -17,6 +17,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import assert_never
 
 
 class Curve(StrEnum):
@@ -33,7 +34,9 @@ class Curve(StrEnum):
             return x * x
         if self is Curve.INVERSE:
             return 1.0 - x
-        return x
+        if self is Curve.LINEAR:
+            return x
+        assert_never(self)
 
 
 @dataclass(frozen=True)

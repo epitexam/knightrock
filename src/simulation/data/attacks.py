@@ -28,7 +28,7 @@ from collections.abc import Mapping
 from dataclasses import MISSING, fields
 from enum import StrEnum
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from src.shared.damage_types import DamageType
 from src.simulation.combat.frame_data import (
@@ -166,7 +166,7 @@ def _read_knockback(raw: JsonValue, where: str) -> KnockbackConfig:
     mode = raw.get("mode", _KNOCKBACK_DEFAULTS["mode"])
     if mode not in _KNOCKBACK_MODES:
         raise GameplayDataError(f"{where}.mode: unknown mode {mode!r}")
-    return KnockbackConfig(power=power, mode=mode)  # type: ignore[arg-type]
+    return KnockbackConfig(power=power, mode=cast('Literal["from_attacker", "fixed"]', mode))
 
 
 def _read_tags(raw: JsonValue, where: str) -> tuple[str, ...]:

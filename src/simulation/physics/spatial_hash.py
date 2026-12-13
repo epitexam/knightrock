@@ -34,7 +34,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from contextlib import suppress
 from math import ceil, floor
-from typing import Protocol
+from typing import Protocol, cast
 
 import pygame
 
@@ -51,8 +51,8 @@ def collider_box(sprite: object) -> pygame.Rect | pygame.FRect | None:
     """
     box = getattr(sprite, "hitbox", None)
     if box is not None:
-        return box  # type: ignore[no-any-return]
-    return getattr(sprite, "rect", None)
+        return cast(pygame.FRect, box)
+    return cast("pygame.Rect | None", getattr(sprite, "rect", None))
 
 
 def is_one_way(sprite: object) -> bool:

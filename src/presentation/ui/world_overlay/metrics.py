@@ -20,6 +20,7 @@ value it has, and nothing here is a bare number.
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from src.presentation.ui.styles import TEXT_MUTED
 from src.shared.colors import Color, Colors
@@ -449,6 +450,13 @@ def scaled_world_px(world_px: float, scale: float) -> int:
     return max(1, round(world_px * scale))
 
 
+class ScaleSource(Protocol):
+    """What the metrics cache reads: the world scale of its target."""
+
+    @property
+    def world_scale(self) -> float: ...
+
+
 class MetricsCache:
     """The one place that knows when the metrics table is stale.
 
@@ -472,7 +480,7 @@ class MetricsCache:
     theirs, and it must not become so.
     """
 
-    def __init__(self, renderer: object) -> None:
+    def __init__(self, renderer: ScaleSource) -> None:
         self._renderer = renderer
         self._scale: float = -1.0
         self._table = WorldOverlayMetrics(1.0)
@@ -480,7 +488,7 @@ class MetricsCache:
     @property
     def current(self) -> WorldOverlayMetrics:
         """The table for the density in force right now."""
-        scale = self._renderer.world_scale  # type: ignore[attr-defined]
+        scale = self._renderer.world_scale
         if scale != self._scale:
             self._scale = scale
             self._table = WorldOverlayMetrics(scale)

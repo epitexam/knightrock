@@ -43,7 +43,7 @@ class MenuView(MenuLayoutPainter, MenuTextPainter):
         self._description_width = 0
         # The widest the panel has been for the rows it is showing, so it only
         # ever grows while the same screen is up. See ``draw``.
-        self._width_key = None  # type: ignore[assignment]
+        self._width_key = None
         self._sticky_width = 0
         # Rendered-text cache. One .render() per frame per item allocates a
         # Surface and triggers GC, which shows up as micro-freezes at 60fps.

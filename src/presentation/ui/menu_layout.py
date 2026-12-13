@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 import pygame
 
 from src.presentation.ui.menu_model import MenuItem, MenuModel
+from src.presentation.ui.metrics import Metrics
 from src.presentation.ui.pixel import line_step
 from src.presentation.ui.styles import SELECTION_BG, SELECTION_FLASH, TEXT_MUTED
 
@@ -86,6 +87,10 @@ class _Content:
 
 
 class MenuLayoutPainter:
+    # Assigned by the painter and read back on the next draw.
+    _metrics: Metrics
+    _width_key: tuple[tuple[str, ...], str, tuple[int, int], float] | None
+    _sticky_width: int
     _text_cache_key: tuple[tuple[str, ...], tuple[str, ...], int, float, str, int] | None
 
     def _bands(
@@ -344,11 +349,11 @@ class MenuLayoutPainter:
         metrics = self._metrics
         natural = max(natural, metrics.panel_min_width)
         key = (tuple(item.action for item in model.items), title, surface.get_size(), self._scale)
-        if key == self._width_key:  # type: ignore[has-type]
-            natural = max(natural, self._sticky_width)  # type: ignore[has-type]
+        if key == self._width_key:
+            natural = max(natural, self._sticky_width)
         self._width_key = key
         self._sticky_width = natural
-        return min(natural, max(1, surface.get_width() - metrics.margin * 2))  # type: ignore[no-any-return]
+        return min(natural, max(1, surface.get_width() - metrics.margin * 2))
 
     def _cut_rows_to_fit(
         self,
