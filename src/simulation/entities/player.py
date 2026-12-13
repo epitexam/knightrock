@@ -1,7 +1,9 @@
 """The player: movement, dodge, guard, the blade and the body, and what they earn."""
 
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
+
+from src.shared.contracts import AssetPort
 
 if TYPE_CHECKING:
     from src.simulation.sprites import MovingPlatform
@@ -59,7 +61,7 @@ from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Fury as FurySettings
 from src.simulation.settings import Guard as GuardSettings
-from src.simulation.settings import Physics, Rush
+from src.simulation.settings import Physics, Rush, Tuning
 from src.simulation.settings import Slot as SlotSettings
 from src.simulation.settings import Throw as ThrowSettings
 from src.simulation.states.player_states import (
@@ -111,15 +113,15 @@ class Player(Entity):
     def __init__(
         self,
         pos: tuple[float, float] | pygame.math.Vector2,
-        groups: Group[Any] | Sequence[Group[Any]],
-        collision_sprites: Group[Any],
-        moving_platforms: Iterable[Any],
+        groups: Group[pygame.sprite.Sprite] | Sequence[Group[pygame.sprite.Sprite]],
+        collision_sprites: Group[pygame.sprite.Sprite],
+        moving_platforms: Iterable[MovingPlatform],
         input_manager: InputManager,
         config: PlayerConfig | None = None,
         spatial_hash: SpatialHash | None = None,
         id_factory: IdFactory | None = None,
-        tuning: Any = None,
-        asset_port: Any = None,
+        tuning: Tuning | None = None,
+        asset_port: AssetPort | None = None,
     ) -> None:
         """Initialise the player.
 

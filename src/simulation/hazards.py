@@ -107,7 +107,7 @@ class OrbitingHazard(Sprite):
         start_angle: float,
         end_angle: float,
         speed: float,
-        groups: pygame.sprite.AbstractGroup[Any] | None = None,
+        groups: pygame.sprite.AbstractGroup[pygame.sprite.Sprite] | None = None,
         damage: float = HazardDamageSystem.DEFAULT_DAMAGE,
         animator: Animator | None = None,
     ):

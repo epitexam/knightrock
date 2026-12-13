@@ -5,7 +5,8 @@ each ``Entity.update``; this stage is where the tick hands it the clock. The
 dust and shake that follow a move are :class:`FeedbackSystem`'s.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from typing import cast
 
 from src.simulation.entities.entity import Entity
 from src.simulation.physics.movement import apply_moving_platform
@@ -46,7 +47,7 @@ class PhysicsSystem:
             fighters = (
                 tuple(table.iter_entities())
                 if table is not None
-                else tuple(self.groups.entity_sprites)
+                else tuple(cast(Iterable[Entity], self.groups.entity_sprites))
             )
         for entity in fighters:
             apply_moving_platform(entity, self.groups.moving_platforms)

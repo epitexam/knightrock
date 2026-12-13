@@ -21,11 +21,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import cast
 
 import pygame
 
-from src.simulation.combat.combatant_protocol import Combatant, DamageResult
+from src.simulation.combat.combatant_protocol import AttackerPort, Combatant, DamageResult
 from src.simulation.combat.frame_data import HitProperties
 from src.simulation.combat.hit_resolver import HitResolver
 from src.simulation.combat.shapes import (
@@ -82,7 +82,7 @@ class OffensiveBox:
     can_contact: Callable[[str], bool]
     swept_shapes: tuple[SweptShape, ...] = ()
     kind: str = "melee"
-    attacker: Any = None
+    attacker: AttackerPort | Combatant | None = None
     charge_mult: float = 1.0
     interrupt: bool = True
     stop_after_first: bool = False
@@ -517,8 +517,11 @@ class ContactSystem:
         """Melee hit: shared resolver, per-zone damage, global hit-stop."""
         # Decide and apply as two explicit stages: a caller that needs the
         # outcome before the world reacts reads `DamageOutcome` directly.
+        attacker = box.attacker
+        if attacker is None:
+            return
         outcome = HitResolver.decide(
-            attacker=box.attacker,
+            attacker=cast(AttackerPort, attacker),
             target=target,
             hit=box.hit,
             charge_multiplier=box.charge_mult,
@@ -545,7 +548,7 @@ class ContactSystem:
             self.guard_events.append(GuardEvent("guard", target, _contact_point(box, target)))
             self.hit_stop = max(self.hit_stop, GuardSettings.GUARD_HITSTOP)
             if box.attacker is not None:
-                box.attacker.on_deflected(target.hitbox.centerx)
+                cast(Combatant, box.attacker).on_deflected(target.hitbox.centerx)
             return
         magnitude = pygame.math.Vector2(box.hit.knockback.power).length() * box.charge_mult
         self.impact = max(self.impact, magnitude)
@@ -563,7 +566,9 @@ class ContactSystem:
         configured damage and knockback directly.
         """
         if box.attacker is not None:
-            result = HitResolver.resolve(attacker=box.attacker, target=target, hit=box.hit)
+            result = HitResolver.resolve(
+                attacker=cast(AttackerPort, box.attacker), target=target, hit=box.hit
+            )
             if result.evaded:
                 self._record_perfect_dodge(target)
             if not (result.applied or result.guarded):

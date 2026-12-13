@@ -3,7 +3,7 @@ from collections import deque
 from collections.abc import Callable, Iterable
 from itertools import chain
 from time import perf_counter
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 import pygame
 
@@ -79,6 +79,12 @@ from src.presentation.rendering.sprite_transforms import (
 # Scale/flash cache bounds stay with the Renderer that owns those caches.
 SCALE_CACHE_MAX = 512
 FLASH_CACHE_MAX = 512
+
+
+class _FxLike(Protocol):
+    """The extra flag an FX sprite carries beyond pygame's base."""
+
+    behind: bool
 
 
 class Renderer:
@@ -520,7 +526,7 @@ class Renderer:
             image_source = sprite.image
             if rect is None or image_source is None or not colliderect(rect):
                 continue
-            target = behind if sprite.behind else front
+            target = behind if cast(_FxLike, sprite).behind else front
             target.append((self._scaled_image_once(image_source), self.camera.apply_snapped(rect)))
         return behind, front
 
@@ -630,6 +636,8 @@ class Renderer:
         """
         flashes: list[tuple[pygame.Surface, pygame.Rect]] = []
         for sprite in groups.entity_sprites:
+            if sprite.rect is None or sprite.image is None:
+                continue
             fighter = self._entity_of(sprite)
             hints = fighter.render_hints
             hurt = hints.flash_timer
@@ -713,6 +721,8 @@ class Renderer:
             if not is_player_dashing(self._entity_of(sprite)):
                 continue
             dashing.add(id(sprite))
+            if sprite.rect is None or sprite.image is None:
+                continue
             if not self.camera.is_visible(sprite.rect):
                 continue
             # Spaced by the distance covered, not by the clock: stamps a frame

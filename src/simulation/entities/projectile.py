@@ -9,7 +9,6 @@ ranged hits share armor, stagger and finisher rules.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 
 import pygame
 from pygame.math import Vector2
@@ -196,7 +195,7 @@ class Projectile(Sprite):
         """One shared contact per target (no double damage, even on pierce)."""
         return target_id not in self.targets_hit
 
-    def save_state(self) -> dict[str, Any]:
+    def save_state(self) -> dict[str, object]:
         """Minimal snapshot for tests/debug (not part of rollback yet)."""
         return {
             "id": self.id,

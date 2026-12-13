@@ -8,7 +8,7 @@ fields the renderer and the debug overlay read.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pygame
 
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class PresentationSprite(pygame.sprite.Sprite):
     """The drawable face of one dense entity."""
 
-    def __init__(self, entity: Entity, *groups: pygame.sprite.Group[Any]) -> None:
+    def __init__(self, entity: Entity, *groups: pygame.sprite.Group[pygame.sprite.Sprite]) -> None:
         super().__init__(*groups)
         self.entity = entity
         self._image: pygame.Surface | None = None

@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+import pygame
 from pygame.math import Vector2
 from pygame.sprite import Group
 
@@ -16,8 +17,8 @@ from src.simulation.physics.spatial_hash import SpatialHash
 def create_enemy(
     name: str,
     pos: Sequence[float] | Vector2,
-    groups: Group[Any] | Sequence[Group[Any]],
-    collision_sprites: Group[Any],
+    groups: Group[pygame.sprite.Sprite] | Sequence[Group[pygame.sprite.Sprite]],
+    collision_sprites: Group[pygame.sprite.Sprite],
     player_reference: PlayerReference | None = None,
     config: EnemyConfig | None = None,
     spatial_hash: SpatialHash | None = None,

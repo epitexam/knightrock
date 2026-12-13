@@ -52,7 +52,7 @@ from src.simulation.level.world_builder import WorldBuilder
 from src.simulation.perception.model import Noise
 from src.simulation.perception.system import PerceptionSystem
 from src.simulation.physics.platform_graph import PlatformGraph
-from src.simulation.physics.spatial_hash import SpatialHash
+from src.simulation.physics.spatial_hash import SpatialHash, SpatialHashMember
 from src.simulation.rollback import (
     LevelSnapshot,
     PlatformSnapshot,
@@ -249,7 +249,7 @@ class Level:
         # Bucket the static collidables once; entities query the grid every
         # tick, so each one must know it (moving platforms are re-bucketed
         # each tick by PlatformSystem).
-        self.spatial_hash.add_all(self.groups.collision_sprites)
+        self.spatial_hash.add_all(cast(Iterable[SpatialHashMember], self.groups.collision_sprites))
         # Static terrain as a graph of walkable surfaces: derived once, like
         # the hash, so a rollback has nothing to restore.
         self.platform_graph = PlatformGraph.build(self.groups.collision_sprites)
@@ -399,7 +399,9 @@ class Level:
             fighter.hide_zones = self.hide_zones
             fighter.summon_reserve = self._release_reserve
             fighter.exit_points = tuple(
-                (sprite.rect.centerx, sprite.rect.centery) for sprite in self.groups.exit_sprites
+                (rect.centerx, rect.centery)
+                for sprite in self.groups.exit_sprites
+                if (rect := sprite.rect) is not None
             )
 
     def _release_reserve(self) -> None:

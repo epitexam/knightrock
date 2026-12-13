@@ -22,7 +22,7 @@ from src.simulation.level.systems.combat_system import CombatSystem, GuardEvent
 from src.simulation.level.systems.contact_damage import ContactDamageSystem
 from src.simulation.level.systems.contact_system import ContactSystem, ImpactEvent
 from src.simulation.level.systems.feedback_system import FeedbackSystem
-from src.simulation.level.systems.hazard_damage import HazardDamageSystem
+from src.simulation.level.systems.hazard_damage import Hazard, HazardDamageSystem
 from src.simulation.level.systems.hazard_system import HazardSystem
 from src.simulation.level.systems.notification_system import NotificationSystem
 from src.simulation.level.systems.physics_system import PhysicsSystem
@@ -207,7 +207,7 @@ class CombatLoop:
         """
         table = groups.movement_table
         if table is None:
-            return tuple(groups.entity_sprites)
+            return tuple(cast(Iterable[Entity], groups.entity_sprites))
         bound = tuple(table.iter_entities())
         bound_ids = {id(entity) for entity in bound}
         extra = tuple(
@@ -391,7 +391,8 @@ class GameplayLoop(CombatLoop):
         results, which is why the order is listed here in one place.
         """
         for fighter in groups.entity_sprites:
-            fighter.render_hints.previous_center = fighter.hitbox.center
+            entity = cast(Entity, fighter)
+            entity.render_hints.previous_center = entity.hitbox.center
         self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
         effective_delta = self.begin_tick(raw_delta)
         fighters = self._fighters(groups)
@@ -415,7 +416,7 @@ class GameplayLoop(CombatLoop):
                 if isinstance(sprite, Entity):
                     sprite.capture_sweep_origin()
             for combatant in groups.combat_sprites:
-                combatant.combat.capture_attack_origin()
+                cast(Combatant, combatant).combat.capture_attack_origin()
             # A perfect dodge slows the world and not the player: everything
             # but the player runs on ``world_delta`` until the rush is over.
             world_delta = effective_delta * player.world_time_scale
@@ -456,10 +457,14 @@ class GameplayLoop(CombatLoop):
             self.physics_system.process(effective_delta, world_delta, player, fighters)
             self._throw_stone(player, effective_delta)
             self.feedback_system.after_movement(effective_delta, fighters)
-            self._launch_shots(groups.combat_sprites)
+            self._launch_shots(cast(Iterable[Combatant], groups.combat_sprites))
 
             self.process_combat_and_separation(
-                effective_delta, groups.combat_sprites, groups.entity_sprites, groups, fighters
+                effective_delta,
+                cast(Iterable[Combatant], groups.combat_sprites),
+                groups.entity_sprites,
+                groups,
+                fighters,
             )
             self.projectile_system.process(world_delta, self.entity_grid, fighters)
             self.feedback_system.after_combat(
@@ -470,7 +475,9 @@ class GameplayLoop(CombatLoop):
                 self._collect_impact_events(),
             )
             self.contact_damage_system.process(fighters, self.entity_grid)
-            self.hazard_damage_system.process(fighters, groups.hazard_sprites, self.entity_grid)
+            self.hazard_damage_system.process(
+                fighters, cast(Iterable[Hazard], groups.hazard_sprites), self.entity_grid
+            )
             self.remove_dead_entities(fighters, player, effective_delta)
 
             self.respawn_system.process(effective_delta, fighters)

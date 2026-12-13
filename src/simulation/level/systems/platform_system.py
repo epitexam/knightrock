@@ -4,6 +4,10 @@ Extracted from ``Level.update`` so the level becomes a facade over its
 systems.
 """
 
+from collections.abc import Iterable
+from typing import cast
+
+from src.simulation.entities.entity import Entity
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.sprite_groups import SpriteGroups
 
@@ -42,7 +46,11 @@ class PlatformSystem:
             if dx == 0 and dy == 0:
                 continue
             table = self.groups.movement_table
-            riders = table.iter_entities() if table is not None else self.groups.entity_sprites
+            riders = (
+                table.iter_entities()
+                if table is not None
+                else cast(Iterable[Entity], self.groups.entity_sprites)
+            )
             for entity in riders:
                 if not entity.hitbox.colliderect(platform.hitbox):
                     continue

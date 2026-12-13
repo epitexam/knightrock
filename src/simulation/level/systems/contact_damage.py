@@ -1,7 +1,6 @@
 """Momentum-based contact damage between opposing entities (P4.1 pipeline)."""
 
 from collections.abc import Callable, Iterable
-from typing import Any
 
 from src.simulation.combat.combatant_protocol import Combatant
 from src.simulation.combat.frame_data import HitProperties
@@ -65,7 +64,7 @@ class ContactDamageSystem:
         #: One live :class:`OffensiveBox` per entity, keyed by ``id()`` and
         #: holding the entity itself so the key cannot be recycled onto a
         #: different object while the entry lives. See :meth:`produce_boxes`.
-        self._boxes: dict[int, tuple[Any, OffensiveBox]] = {}
+        self._boxes: dict[int, tuple[Combatant, OffensiveBox]] = {}
         #: Shared by every contact box: the amount and the knockback are
         #: constants of the rule, not of the entity, so there is nothing to
         #: make per-entity. Built once because a frozen ``HitProperties`` is

@@ -12,11 +12,11 @@ stagger and finisher rules with melee.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import pygame
 
-from src.simulation.combat.combatant_protocol import Combatant
+from src.simulation.combat.combatant_protocol import AttackerPort, Combatant
 from src.simulation.combat.shapes import (
     ShapeKind,
     SweptShape,
@@ -217,7 +217,7 @@ class ProjectileSystem:
             owner_id=table.column("owner_id")[slot],
             can_contact=lambda target_id: target_id not in targets,
             kind="projectile",
-            attacker=proxy,
+            attacker=cast(AttackerPort, proxy),
             stop_after_first=not config.pierce,
             record_contact=_record_target(targets, proxy),
         )

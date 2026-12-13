@@ -3,13 +3,14 @@
 import math
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any, Protocol
+from typing import Protocol
 
 import pygame
 from pygame.math import Vector2
 from pygame.sprite import Group
 
 from src.platform.assets import shared_library
+from src.shared.contracts import AssetPort
 from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.roles import RoleCoordinator
@@ -55,7 +56,7 @@ from src.simulation.perception.model import PerceptionState, Stimulus, best_stim
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
-from src.simulation.settings import AI, Bark, GuardReaction, Locomotion, Simulation
+from src.simulation.settings import AI, Bark, GuardReaction, Locomotion, Simulation, Tuning
 from src.simulation.settings import Animation as AnimationSettings
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
@@ -264,16 +265,16 @@ class Enemy(Entity):
     def __init__(
         self,
         pos: Sequence[float] | Vector2,
-        groups: Group[Any] | Sequence[Group[Any]],
-        collision_sprites: Group[Any],
+        groups: Group[pygame.sprite.Sprite] | Sequence[Group[pygame.sprite.Sprite]],
+        collision_sprites: Group[pygame.sprite.Sprite],
         player_reference: PlayerReference | None,
         config: EnemyConfig,
         rng: random.Random | None = None,
         enemy_type: str | None = None,
         spatial_hash: SpatialHash | None = None,
         id_factory: IdFactory | None = None,
-        tuning: Any = None,
-        asset_port: Any = None,
+        tuning: Tuning | None = None,
+        asset_port: AssetPort | None = None,
     ) -> None:
         """Initialize an enemy from its configuration.
 

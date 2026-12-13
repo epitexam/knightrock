@@ -5,7 +5,6 @@ Builds game objects from parsed level data using registries for extensibility.
 import functools
 import logging
 from collections.abc import Sequence
-from typing import Any
 
 import pygame
 from pygame.sprite import Group
@@ -344,7 +343,7 @@ def _build_exit(obj: ObjectData, groups: SpriteGroups, asset_port: AssetPort | N
 BACKGROUND_LAYER_PREFIX = "BG"
 
 
-def _decor_group(layer: ObjectLayerData, groups: SpriteGroups) -> Group[Any]:
+def _decor_group(layer: ObjectLayerData, groups: SpriteGroups) -> Group[pygame.sprite.Sprite]:
     """Where an unnamed decorative object's sprite belongs.
 
     A background layer's props are scenery, and scenery that never moves

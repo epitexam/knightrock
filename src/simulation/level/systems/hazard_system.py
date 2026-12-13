@@ -7,6 +7,9 @@ Damage application is deliberately *not* part of this stage:
 in the pipeline, once the entities have moved.
 """
 
+from typing import cast
+
+from src.simulation.level.systems.hazard_damage import Hazard
 from src.simulation.sprite_groups import SpriteGroups
 
 __all__ = ["HazardSystem"]
@@ -21,5 +24,5 @@ class HazardSystem:
     def process(self, delta_time: float) -> None:
         """Advance every hazard sprite."""
         for hazard in self.groups.hazard_sprites:
-            hazard.capture_contact_origin()
+            cast(Hazard, hazard).capture_contact_origin()
         self.groups.hazard_sprites.update(delta_time)
