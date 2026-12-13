@@ -207,7 +207,7 @@ class CombatLoop:
         """
         table = groups.movement_table
         if table is None:
-            return tuple(groups.entity_sprites)  # type: ignore[arg-type]
+            return tuple(groups.entity_sprites)
         bound = tuple(table.iter_entities())
         bound_ids = {id(entity) for entity in bound}
         extra = tuple(
@@ -391,7 +391,7 @@ class GameplayLoop(CombatLoop):
         results, which is why the order is listed here in one place.
         """
         for fighter in groups.entity_sprites:
-            fighter.render_hints.previous_center = fighter.hitbox.center  # type: ignore[attr-defined]
+            fighter.render_hints.previous_center = fighter.hitbox.center
         self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
         effective_delta = self.begin_tick(raw_delta)
         fighters = self._fighters(groups)

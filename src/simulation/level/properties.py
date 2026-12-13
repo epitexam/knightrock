@@ -16,6 +16,7 @@ saying out loud rather than guessing at.
 """
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 
@@ -27,7 +28,7 @@ class LevelPropertyError(ValueError):
     """
 
 
-def number(properties: dict, key: str, default: float, *, where: str) -> float:
+def number(properties: Mapping[str, object], key: str, default: float, *, where: str) -> float:
     """``key`` as a float, or ``default`` when the property is absent."""
     value = properties.get(key, default)
     if isinstance(value, bool):
@@ -48,7 +49,7 @@ def number(properties: dict, key: str, default: float, *, where: str) -> float:
     raise _bad(key, value, "a number", where)
 
 
-def flag(properties: dict, key: str, default: bool, *, where: str) -> bool:
+def flag(properties: Mapping[str, object], key: str, default: bool, *, where: str) -> bool:
     """``key`` as a bool.
 
     Tiled stores booleans as booleans, so the only strings that should ever

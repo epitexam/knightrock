@@ -264,8 +264,8 @@ class Enemy(Entity):
     def __init__(
         self,
         pos: Sequence[float] | Vector2,
-        groups: Group | Sequence[Group],
-        collision_sprites: Group,
+        groups: Group[Any] | Sequence[Group[Any]],
+        collision_sprites: Group[Any],
         player_reference: PlayerReference | None,
         config: EnemyConfig,
         rng: random.Random | None = None,

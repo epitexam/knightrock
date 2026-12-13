@@ -7,7 +7,7 @@ from src.simulation.combat.combatant_protocol import Combatant
 from src.simulation.combat.frame_data import HitProperties
 from src.simulation.combat.knockback import NULL_KNOCKBACK
 from src.simulation.combat.pair_cooldown import PairCooldown
-from src.simulation.combat.shapes import ShapeKind
+from src.simulation.combat.shapes import ShapeKind, SweptShape
 from src.simulation.level.systems.contact_system import ContactSystem, OffensiveBox
 from src.simulation.physics.entity_grid import EntityGrid
 from src.simulation.settings import Combat as CombatSettings
@@ -188,7 +188,7 @@ class ContactDamageSystem:
             gate.speed = entity.velocity.length()
 
     @staticmethod
-    def _swept_shapes(entity: Combatant) -> tuple:
+    def _swept_shapes(entity: Combatant) -> tuple[SweptShape, ...]:
         """The shape sweep for an entity, or nothing for a plain AABB one."""
         if entity.contact_shape.kind is ShapeKind.AABB:
             return ()

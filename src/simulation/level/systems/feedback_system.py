@@ -15,7 +15,7 @@ player sees moved: :meth:`after_movement` right after the entities moved,
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pygame
 
@@ -256,7 +256,7 @@ class FeedbackSystem:
             fighters = (
                 tuple(table.iter_entities())
                 if table is not None
-                else tuple(self.groups.entity_sprites)  # type: ignore[arg-type]
+                else tuple(self.groups.entity_sprites)
             )
         for entity in fighters:
             self._process_entity_fx(
@@ -462,7 +462,7 @@ def _trauma_for(event: GuardEvent) -> float:
 
 
 def _spawn_guard_fx(
-    event: GuardEvent, fx_group: pygame.sprite.Group, fx: FxPort | None = None
+    event: GuardEvent, fx_group: pygame.sprite.Group[Any], fx: FxPort | None = None
 ) -> None:
     """The ring of a guard that stopped a blow; a stun has its own swirl, drawn while it lasts."""
     if fx is None:

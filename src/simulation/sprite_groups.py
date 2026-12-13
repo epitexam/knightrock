@@ -13,9 +13,11 @@ if TYPE_CHECKING:
     from src.simulation.ecs.movement_table import MovementTable
     from src.simulation.ecs.vitals_table import VitalsTable
     from src.simulation.entities.entity import Entity
+    from src.simulation.entities.projectile import Projectile
+    from src.simulation.sprites import MovingPlatform
 
 
-class _RegisteringGroup(pygame.sprite.Group):
+class _RegisteringGroup(pygame.sprite.Group[Any]):
     """A proxy group that also files fighters through the one registration seam."""
 
     def __init__(self, owner: SpriteGroups) -> None:
@@ -66,20 +68,30 @@ class SpriteGroups:
     partition is total so a sprite cannot go missing from a frame.
     """
 
-    all_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    collision_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    moving_platforms: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    combat_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    entity_sprites: pygame.sprite.Group[PresentationSprite] = field(
+    # Homogeneous planes say what they hold, so a consumer gets the real type.
+    all_sprites: pygame.sprite.Group[pygame.sprite.Sprite] = field(
         default_factory=pygame.sprite.Group
     )
+    # Tiles and platforms mixed: the physics protocols narrow each use.
+    collision_sprites: pygame.sprite.Group[Any] = field(default_factory=pygame.sprite.Group)
+    moving_platforms: pygame.sprite.Group[MovingPlatform] = field(
+        default_factory=pygame.sprite.Group
+    )
+    # FX sprites carry their own flags (behind, image) beyond pygame's base.
+    fx_sprites: pygame.sprite.Group[Any] = field(default_factory=pygame.sprite.Group)
+    projectile_sprites: pygame.sprite.Group[Projectile] = field(default_factory=pygame.sprite.Group)
+    fg_sprites: pygame.sprite.Group[pygame.sprite.Sprite] = field(
+        default_factory=pygame.sprite.Group
+    )
+    exit_sprites: pygame.sprite.Group[Any] = field(default_factory=pygame.sprite.Group)
+    # Heterogeneous by nature: proxies, entities and stand-ins mixed. Each
+    # consumer narrows to the protocol it needs, so the element type is Any --
+    # written, not bare, which is what this phase asks for.
+    combat_sprites: pygame.sprite.Group[Any] = field(default_factory=pygame.sprite.Group)
+    entity_sprites: pygame.sprite.Group[Any] = field(default_factory=pygame.sprite.Group)
     """The fighters' draw proxies -- the player and the enemies -- and nothing
     else. Simulation code reads ``fighters`` or the dense tables instead."""
-    fx_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    hazard_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    projectile_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    fg_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
-    exit_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
+    hazard_sprites: pygame.sprite.Group[Any] = field(default_factory=pygame.sprite.Group)
 
     #: Set by the level before the world is built; fighters filed through
     #: ``add_fighter`` then get their kinematic row in one place.
@@ -105,7 +117,9 @@ class SpriteGroups:
         """
         self.entity_sprites = _RegisteringGroup(self)
 
-    static_sprites: pygame.sprite.Group = field(default_factory=pygame.sprite.Group)
+    static_sprites: pygame.sprite.Group[pygame.sprite.Sprite] = field(
+        default_factory=pygame.sprite.Group
+    )
     """The frozen tile layers that draw *under* the world (``Terrain``,
     ``BG``, ``Platforms``), in Tiled layer order. Excluded from
     ``all_sprites``; see the class docstring."""

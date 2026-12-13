@@ -3,7 +3,7 @@
 import random
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pygame
 
@@ -107,7 +107,7 @@ class EntitySnapshot:
     vitals: VitalsSnapshot
     combat: CombatSnapshot
     state_machine: StateMachineSnapshot
-    groups: list[pygame.sprite.AbstractGroup] = field(default_factory=list)
+    groups: list[pygame.sprite.AbstractGroup[Any]] = field(default_factory=list)
     extra: Snapshot = field(default_factory=dict)
 
 
@@ -246,8 +246,8 @@ class Entity:
         pos: Sequence[float] | Vector2,
         size: Sequence[float],
         color: Sequence[int],
-        groups: Group | Sequence[Group],
-        collision_sprites: Group,
+        groups: Group[Any] | Sequence[Group[Any]],
+        collision_sprites: Group[Any],
         hitbox_inflate: Sequence[float] = (0.0, 0.0),
         hurtbox_inflate: Sequence[float] = (0.0, 0.0),
         hurtbox_zones: Sequence[HurtboxZoneDef] | None = None,

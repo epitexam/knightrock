@@ -7,6 +7,8 @@ The system owns the mutable ``exit_reached`` flag that used to live on
 rollback snapshots and the tests keep their access path.
 """
 
+from typing import Any
+
 import pygame
 
 from src.simulation.entities.player import Player
@@ -22,7 +24,7 @@ class ProgressionSystem:
     it and observe the exit probe.
     """
 
-    def __init__(self, exit_sprites: pygame.sprite.Group) -> None:
+    def __init__(self, exit_sprites: pygame.sprite.Group[Any]) -> None:
         self.exit_sprites = exit_sprites
         self.exit_reached = False
 

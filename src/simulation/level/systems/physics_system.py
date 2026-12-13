@@ -46,7 +46,7 @@ class PhysicsSystem:
             fighters = (
                 tuple(table.iter_entities())
                 if table is not None
-                else tuple(self.groups.entity_sprites)  # type: ignore[arg-type]
+                else tuple(self.groups.entity_sprites)
             )
         for entity in fighters:
             apply_moving_platform(entity, self.groups.moving_platforms)

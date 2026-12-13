@@ -16,8 +16,8 @@ from src.simulation.physics.spatial_hash import SpatialHash
 def create_enemy(
     name: str,
     pos: Sequence[float] | Vector2,
-    groups: Group | Sequence[Group],
-    collision_sprites: Group,
+    groups: Group[Any] | Sequence[Group[Any]],
+    collision_sprites: Group[Any],
     player_reference: PlayerReference | None = None,
     config: EnemyConfig | None = None,
     spatial_hash: SpatialHash | None = None,

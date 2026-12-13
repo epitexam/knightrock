@@ -3,6 +3,7 @@ Data structures for parsed TMX level data.
 """
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -54,7 +55,7 @@ class ObjectData:
     gid: int | None
     image: pygame.Surface | None
     points: list[tuple[float, float]] | None
-    properties: dict
+    properties: dict[str, object]
     flip_x: bool = False
     flip_y: bool = False
     """The tile object was mirrored in Tiled. PyTMX records the flags but hands
@@ -198,7 +199,7 @@ def _object_from_tmx(obj: Any, adapter: TmxAdapter | None = None) -> ObjectData:
     )
 
 
-def _config_from_properties(props: dict) -> LevelConfig:
+def _config_from_properties(props: Mapping[str, object]) -> LevelConfig:
     """Extract LevelConfig from the properties of the first Data object."""
     # pytmx reads an empty ``<property value=""/>`` as None, so a designer who
     # clears the background gets ``str(None)`` -- the literal string "None" --

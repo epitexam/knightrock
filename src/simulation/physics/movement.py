@@ -1,5 +1,5 @@
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any, Protocol
 
 import pygame
@@ -311,7 +311,7 @@ def move_entity(entity: MovableEntity, delta_time: float, apply_gravity: bool = 
     update_contact_state(entity, nearby_sprites)
 
 
-def _snap_to_ground(entity: MovableEntity, nearby_sprites: list) -> None:
+def _snap_to_ground(entity: MovableEntity, nearby_sprites: Sequence[object]) -> None:
     """Stick to ground within a few pixels instead of floating off edges.
 
     Neutral at the default distance (0.0): nothing is probed.

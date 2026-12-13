@@ -6,7 +6,7 @@ concrete shapes the real spawners expect, at the only place they are known.
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, cast
 
 import pygame
 
@@ -27,7 +27,7 @@ from src.presentation.fx import (
 from src.presentation.fx.spawners import FxBody, FxSubject
 from src.simulation.fx_tuning import FootstepTier
 
-_Group = pygame.sprite.Group
+_Group = pygame.sprite.Group[Any]
 
 
 class PresentationFx:

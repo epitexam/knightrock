@@ -8,7 +8,7 @@ their historical paths.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pygame
 
@@ -236,7 +236,7 @@ SCALE_CACHE_MAX = 512
 FLASH_CACHE_MAX = 512
 
 
-def _evict_half(cache: dict) -> None:
+def _evict_half(cache: dict[Any, Any]) -> None:
     """Drop the oldest half of a cache rather than all of it.
 
     Wiping the lot is what a cache full of entries you are still using does to

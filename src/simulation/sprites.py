@@ -8,6 +8,9 @@ from src.simulation.physics.platforms import update_moving_platform
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import World
 
+#: pygame's abstract group is generic in the stubs; name the parameter once.
+AnySpriteGroup = pygame.sprite.AbstractGroup[pygame.sprite.Sprite]
+
 
 class Sprite(pygame.sprite.Sprite):
     one_way: bool = False
@@ -17,7 +20,7 @@ class Sprite(pygame.sprite.Sprite):
         pos: tuple[float, float],
         color: tuple[int, int, int] | None = None,
         surf: pygame.Surface | None = None,
-        groups: pygame.sprite.AbstractGroup | Iterable[pygame.sprite.AbstractGroup] | None = None,
+        groups: AnySpriteGroup | Iterable[AnySpriteGroup] | None = None,
     ) -> None:
         super().__init__()
 
@@ -94,7 +97,7 @@ class MovingPlatform(Sprite):
         surf: pygame.Surface,
         waypoints: Sequence[tuple[float, float]],
         speed: float,
-        groups: pygame.sprite.AbstractGroup | Iterable[pygame.sprite.AbstractGroup] | None = None,
+        groups: AnySpriteGroup | Iterable[AnySpriteGroup] | None = None,
         collision_sprites: Iterable[pygame.sprite.Sprite] | None = None,
     ):
         super().__init__(pos, color=None, surf=surf, groups=groups)
@@ -122,7 +125,7 @@ class LevelExit(Sprite):
     def __init__(
         self,
         pos: tuple[float, float],
-        groups: pygame.sprite.AbstractGroup | None = None,
+        groups: AnySpriteGroup | None = None,
         size: tuple[float, float] | None = None,
     ) -> None:
         # The object's own rectangle, so the trigger is as tall and wide as the

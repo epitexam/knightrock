@@ -5,6 +5,7 @@ Builds game objects from parsed level data using registries for extensibility.
 import functools
 import logging
 from collections.abc import Sequence
+from typing import Any
 
 import pygame
 from pygame.sprite import Group
@@ -35,8 +36,8 @@ from src.simulation.sprites import LevelExit, MovingPlatform, Sprite
 
 logger = logging.getLogger(__name__)
 
-TILE_LAYER_HANDLERS: Registry = Registry("tile layer")
-OBJECT_FACTORIES: Registry = Registry("object")
+TILE_LAYER_HANDLERS: Registry[Any] = Registry("tile layer")
+OBJECT_FACTORIES: Registry[Any] = Registry("object")
 
 #: Object names the level reads as plain geometry. They carry no sprite, so the
 #: builder must skip them instead of warning "no factory or image".
@@ -341,7 +342,7 @@ def _build_exit(obj: ObjectData, groups: SpriteGroups, asset_port: AssetPort | N
 BACKGROUND_LAYER_PREFIX = "BG"
 
 
-def _decor_group(layer: ObjectLayerData, groups: SpriteGroups) -> Group:
+def _decor_group(layer: ObjectLayerData, groups: SpriteGroups) -> Group[Any]:
     """Where an unnamed decorative object's sprite belongs.
 
     A background layer's props are scenery, and scenery that never moves

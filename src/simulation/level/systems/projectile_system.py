@@ -123,8 +123,6 @@ class ProjectileSystem:
         self._slot_of_proxy.clear()
         self._handle_of_proxy.clear()
         for shot in self.groups.projectile_sprites:
-            if not isinstance(shot, Projectile):
-                continue
             handle = (shot.id, 0) if handles is None else handles[id(shot)]
             slot = self.table.acquire(handle)
             self.table.write(slot, shot)
@@ -143,8 +141,6 @@ class ProjectileSystem:
         if delta_time <= 0.0:
             return
         for projectile in list(self.groups.projectile_sprites):
-            if not isinstance(projectile, Projectile):
-                continue
             projectile.capture_contact_origin()
             projectile.update(delta_time)
             slot = self._slot_of_proxy[id(projectile)]

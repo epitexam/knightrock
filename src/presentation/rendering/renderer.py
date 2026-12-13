@@ -411,14 +411,14 @@ class Renderer:
         """
         for sprite in groups.entity_sprites:
             if is_player_dashing(self._entity_of(sprite)):
-                return sprite
+                return cast(PresentationSprite, sprite)
         return None
 
     def _find_turning_proxy(self, groups: SpriteGroups) -> PresentationSprite | None:
         """The draw proxy of the fighter mid-pivot, or None."""
         for sprite in groups.entity_sprites:
             if self._entity_of(sprite).render_hints.turn_ratio > 0.0:
-                return sprite
+                return cast(PresentationSprite, sprite)
         return None
 
     def _collect_visible_blits(

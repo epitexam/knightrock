@@ -7,7 +7,7 @@ import os
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from src.application.fatal_screen import show_fatal_error
 from src.application.game import Game
@@ -24,7 +24,7 @@ from src.simulation.settings import Debug
 install_default_fx(PresentationFx)
 install_default_renderer(build_presentation_renderer)
 
-LOGGING_CONFIG: dict = {
+LOGGING_CONFIG: dict[str, Any] = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {

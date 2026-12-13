@@ -108,8 +108,8 @@ class Player(Entity):
     def __init__(
         self,
         pos: tuple[float, float] | pygame.math.Vector2,
-        groups: Group | Sequence[Group],
-        collision_sprites: Group,
+        groups: Group[Any] | Sequence[Group[Any]],
+        collision_sprites: Group[Any],
         moving_platforms: Iterable[Any],
         input_manager: InputManager,
         config: PlayerConfig | None = None,

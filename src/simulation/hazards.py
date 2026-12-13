@@ -1,6 +1,6 @@
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Protocol
+from typing import Any, Protocol
 
 import pygame
 
@@ -107,7 +107,7 @@ class OrbitingHazard(Sprite):
         start_angle: float,
         end_angle: float,
         speed: float,
-        groups: pygame.sprite.AbstractGroup | None = None,
+        groups: pygame.sprite.AbstractGroup[Any] | None = None,
         damage: float = HazardDamageSystem.DEFAULT_DAMAGE,
         animator: Animator | None = None,
     ):
@@ -161,7 +161,7 @@ class SpanHazard(Sprite):
         surf: pygame.Surface,
         speed: float,
         flip: bool,
-        groups: pygame.sprite.AbstractGroup | None = None,
+        groups: pygame.sprite.AbstractGroup[Any] | None = None,
         damage: float = HazardDamageSystem.DEFAULT_DAMAGE,
         animator: Animator | None = None,
         span: Sequence[Sequence[float]] | None = None,

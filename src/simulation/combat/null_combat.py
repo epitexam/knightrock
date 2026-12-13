@@ -188,9 +188,9 @@ class NullCombatComponent:
 
 class _NullHitboxManager:
     rect = None
-    rects: tuple = ()
-    prev_rects: tuple = ()
-    swept_rects: tuple = ()
+    rects: tuple[pygame.FRect, ...] = ()
+    prev_rects: tuple[pygame.FRect, ...] = ()
+    swept_rects: tuple[pygame.FRect, ...] = ()
 
     def clear(self) -> None:
         """No-op."""

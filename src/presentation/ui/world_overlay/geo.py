@@ -17,6 +17,7 @@ callers, not a relay between its layers."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import pygame
@@ -133,7 +134,7 @@ class GeoLayer:
         return scaled_world_px(world_px, self.renderer.world_scale)
 
     @staticmethod
-    def offensive_boxes(combat: object) -> tuple:
+    def offensive_boxes(combat: object) -> tuple[pygame.FRect, ...]:
         boxes = getattr(combat, "attack_boxes", None)
         if boxes is None:
             legacy_box = getattr(combat, "attack_box", None)
@@ -458,8 +459,8 @@ class GeoLayer:
         sprite: pygame.sprite.Sprite,
         collider: pygame.FRect | None,
         combat: object,
-        attack_boxes: tuple,
-        swept_boxes: tuple,
+        attack_boxes: Sequence[pygame.FRect],
+        swept_boxes: Sequence[pygame.FRect | None],
         camera: Camera,
         obstacles: list[pygame.Rect] | None = None,
     ) -> list[pygame.Rect]:
@@ -649,7 +650,7 @@ class GeoLayer:
         return values + ((),) * (count - len(values))
 
     @staticmethod
-    def swept_boxes(combat: object, count: int) -> tuple:
+    def swept_boxes(combat: object, count: int) -> tuple[pygame.FRect | None, ...]:
         swept = getattr(combat, "swept_attack_boxes", None)
         if callable(swept):
             swept = swept()
