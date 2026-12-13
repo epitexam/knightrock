@@ -2,8 +2,8 @@
 
 Usage::
 
-    uv run python tools/check_levels.py                 # assets/data/levels/*.tmx
-    uv run python tools/check_levels.py path/to/a.tmx
+    uv run python -m tools.check_levels                 # assets/data/levels/*.tmx
+    uv run python -m tools.check_levels path/to/a.tmx
 
 Exits 1 when any level has a problem. Needs no window: it parses the maps
 headless, exactly as the game loads them.

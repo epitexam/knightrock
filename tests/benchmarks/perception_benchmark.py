@@ -22,7 +22,9 @@ import pygame
 from src.shared.render_hints import RenderHints
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import BoxIndex, ray_hit_distance
-from src.simulation.perception.model import Noise, PerceptionConfig, PerceptionState
+from src.simulation.perception.model import Noise, Perceiver, PerceptionConfig, PerceptionState
+from src.simulation.perception.senses import Sense, SenseOutput, SenseWorld
+from src.simulation.perception.signal import Modality
 from src.simulation.perception.system import PerceptionSystem
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
@@ -58,6 +60,21 @@ def _median(runs: int, action: object) -> float:
     return statistics.median(samples)
 
 
+@dataclass
+class CountingSense:
+    sense: Sense
+    rays: int = 0
+
+    @property
+    def modality(self) -> Modality:
+        return self.sense.modality
+
+    def perceive(self, perceiver: Perceiver, world: SenseWorld, budget: int) -> SenseOutput:
+        result = self.sense.perceive(perceiver, world, budget)
+        self.rays += result.rays
+        return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--iterations", type=int, default=200)
@@ -78,7 +95,11 @@ def main() -> None:
         system.process(1 / 60, guards, target, grid, ())
 
     print(f"perception median_us={_median(runs, tick):.1f} guards={len(guards)}")
-    print(f"rays_per_tick={len(guards) + 1}")
+    counters = tuple(CountingSense(sense) for sense in system.senses)
+    system.senses = counters
+    tick()
+    details = " ".join(f"{c.modality.value}={c.rays}" for c in counters)
+    print(f"rays_per_tick={sum(c.rays for c in counters)} {details}")
 
     belief = BeliefMap(cell_size=64.0)
     for index in range(512):

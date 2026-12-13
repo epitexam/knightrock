@@ -24,7 +24,7 @@ uv run python tests/benchmarks/render_benchmark.py
 uv run python tests/benchmarks/contact_benchmark.py
 uv run python tests/benchmarks/combat_feel.py      # how the combat plays
 uv run python tests/benchmarks/native_benchmark.py # after tools/build_native.py
-uv run python tests/benchmarks/perception_benchmark.py
+uv run python -m tests.benchmarks.perception_benchmark
 ```
 
 > **Interpreting numbers.** These are medians from short, unprofiled runs on the

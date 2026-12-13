@@ -18,3 +18,8 @@ Les cartes et graphismes non suivis sont absents au départ. Les tests synthéti
 
 Empreinte SHA-256 du parcours de 160 ticks (repr de squad_run sous Python 3.14.10) c015d63de27a30ab8f77d42a544dc70a012e4d5070ed825d6e65efb283ee4293. Les sondes B1 à B9 ont été reproduites pendant l’audit. Les sept niveaux de campagne restent absents.
 Contrôles communs réussis. Normal 4246/32 · DEBUG 4243/35 · couverture 94.22 %.
+
+## Lot 1 · fix(tools): count perception rays and test module entry points
+
+B7 et B8. La passe hors chrono donne rays_per_tick=39 sight=31 hearing=8. Une carte TMX de test passe dans le sous-processus. Sans les assets, le module annonce no .tmx under assets/data/levels et quitte avec le code 1.
+Contrôles communs réussis. Normal 4249/32 · DEBUG 4246/35 · couverture 94.22 %.
