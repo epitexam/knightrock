@@ -12,7 +12,6 @@ the death hook, timer decay -- stays here: the table holds data, not rules.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 from pygame.math import Vector2
 
@@ -104,13 +103,25 @@ class Vitals:
         self._table = None
         self._slot = None
 
-    def _get(self, name: str) -> Any:
+    def _get(self, name: str) -> object:
         if self._table is not None and self._slot is not None:
             return self._table.column(name)[self._slot]
         key = f"_{name}" if name in ("health", "max_health") else name
         return self.__dict__.get(key)
 
-    def _set(self, name: str, value: Any) -> None:
+    def _get_float(self, name: str) -> float:
+        value = self._get(name)
+        return float(value) if isinstance(value, (int, float)) else 0.0
+
+    def _get_bool(self, name: str) -> bool:
+        value = self._get(name)
+        return value if isinstance(value, bool) else False
+
+    def _get_int(self, name: str) -> int:
+        value = self._get(name)
+        return value if isinstance(value, int) else 0
+
+    def _set(self, name: str, value: object) -> None:
         if self._table is not None and self._slot is not None:
             self._table.column(name)[self._slot] = value
             return
@@ -120,14 +131,14 @@ class Vitals:
     @property
     def health(self) -> float:
         """Current health, clamped to ``[0, max_health]``."""
-        return float(self._get("health"))
+        return self._get_float("health")
 
     @health.setter
     def health(self, value: float) -> None:
-        old = float(self._get("health"))
-        capped = max(0.0, min(value, float(self._get("max_health"))))
+        old = self._get_float("health")
+        capped = max(0.0, min(value, self._get_float("max_health")))
         self._set("health", capped)
-        if old > 0 and capped == 0 and not bool(self._get("is_dead")):
+        if old > 0 and capped == 0 and not self._get_bool("is_dead"):
             self._set("is_dead", True)
             if self._on_death is not None:
                 self._on_death()
@@ -135,7 +146,7 @@ class Vitals:
     @property
     def max_health(self) -> float:
         """Maximum health cap (never below 1.0)."""
-        return float(self._get("max_health"))
+        return self._get_float("max_health")
 
     @max_health.setter
     def max_health(self, value: float) -> None:
@@ -143,7 +154,7 @@ class Vitals:
 
     @property
     def is_dead(self) -> bool:
-        return bool(self._get("is_dead"))
+        return self._get_bool("is_dead")
 
     @is_dead.setter
     def is_dead(self, value: bool) -> None:
@@ -151,7 +162,7 @@ class Vitals:
 
     @property
     def invincibility_timer(self) -> float:
-        return float(self._get("invincibility_timer"))
+        return self._get_float("invincibility_timer")
 
     @invincibility_timer.setter
     def invincibility_timer(self, value: float) -> None:
@@ -159,7 +170,7 @@ class Vitals:
 
     @property
     def invincibility_duration(self) -> float:
-        return float(self._get("invincibility_duration"))
+        return self._get_float("invincibility_duration")
 
     @invincibility_duration.setter
     def invincibility_duration(self, value: float) -> None:
@@ -167,7 +178,7 @@ class Vitals:
 
     @property
     def stagger_timer(self) -> float:
-        return float(self._get("stagger_timer"))
+        return self._get_float("stagger_timer")
 
     @stagger_timer.setter
     def stagger_timer(self, value: float) -> None:
@@ -175,7 +186,7 @@ class Vitals:
 
     @property
     def super_armor(self) -> bool:
-        return bool(self._get("super_armor"))
+        return self._get_bool("super_armor")
 
     @super_armor.setter
     def super_armor(self, value: bool) -> None:
@@ -183,7 +194,7 @@ class Vitals:
 
     @property
     def super_armor_count(self) -> int:
-        return int(self._get("super_armor_count"))
+        return self._get_int("super_armor_count")
 
     @super_armor_count.setter
     def super_armor_count(self, value: int) -> None:
@@ -191,26 +202,26 @@ class Vitals:
 
     def can_receive_damage(self) -> bool:
         """Whether the owner can currently take damage."""
-        return not bool(self._get("is_dead")) and float(self._get("invincibility_timer")) <= 0
+        return not self._get_bool("is_dead") and self._get_float("invincibility_timer") <= 0
 
     def apply_damage(self, amount: float) -> float:
         """Subtract health and return the actual damage dealt."""
-        old_health = float(self._get("health"))
+        old_health = self._get_float("health")
         self.health -= amount
-        return old_health - float(self._get("health"))
+        return old_health - self._get_float("health")
 
     def set_invincibility(self) -> None:
         """Grant i-frames when an invincibility duration is configured."""
-        duration = float(self._get("invincibility_duration"))
+        duration = self._get_float("invincibility_duration")
         if duration > 0:
             self._set("invincibility_timer", duration)
 
     def tick_timers(self, delta_time: float) -> None:
         """Decay stagger and invincibility timers (never below zero)."""
-        stagger = float(self._get("stagger_timer"))
+        stagger = self._get_float("stagger_timer")
         if stagger > 0:
             self._set("stagger_timer", max(0.0, stagger - delta_time))
-        invincible = float(self._get("invincibility_timer"))
+        invincible = self._get_float("invincibility_timer")
         if invincible > 0:
             self._set("invincibility_timer", max(0.0, invincible - delta_time))
 
@@ -221,19 +232,19 @@ class Vitals:
         self._set("super_armor", False)
         self._set("super_armor_count", 0)
         self._set("invincibility_timer", 0.0)
-        self.health = float(self._get("max_health"))
+        self.health = self._get_float("max_health")
 
     def save_state(self) -> VitalsSnapshot:
         """Capture every field for rollback."""
         return VitalsSnapshot(
-            health=float(self._get("health")),
-            max_health=float(self._get("max_health")),
-            is_dead=bool(self._get("is_dead")),
-            invincibility_timer=float(self._get("invincibility_timer")),
-            invincibility_duration=float(self._get("invincibility_duration")),
-            stagger_timer=float(self._get("stagger_timer")),
-            super_armor=bool(self._get("super_armor")),
-            super_armor_count=int(self._get("super_armor_count")),
+            health=self._get_float("health"),
+            max_health=self._get_float("max_health"),
+            is_dead=self._get_bool("is_dead"),
+            invincibility_timer=self._get_float("invincibility_timer"),
+            invincibility_duration=self._get_float("invincibility_duration"),
+            stagger_timer=self._get_float("stagger_timer"),
+            super_armor=self._get_bool("super_armor"),
+            super_armor_count=self._get_int("super_armor_count"),
             spawn_pos=(self.spawn_pos.x, self.spawn_pos.y),
         )
 

@@ -26,7 +26,9 @@ both name the state through it.
 """
 
 from collections.abc import Callable
-from typing import Any, Final
+from typing import Final, Protocol
+
+from pygame.math import Vector2
 
 from src.simulation.physics import apply_slide_friction, apply_velocity_friction
 from src.simulation.settings import Combat, Physics
@@ -45,7 +47,14 @@ KNOCKBACK_STOP_SPEED = 20.0
 KNOCKBACK_STOP_VERTICAL = 1.0
 
 
-def is_sliding(entity: Any) -> bool:
+class ReactionBody(Protocol):
+    """What a hit reaction needs: a velocity and ground contact."""
+
+    velocity: Vector2
+    on_surface: dict[str, bool]
+
+
+def is_sliding(entity: ReactionBody) -> bool:
     """Whether a hit fighter is on the ground, as opposed to leaving it.
 
     The floor flag alone is one tick late: it is refreshed by the move, which
@@ -56,7 +65,7 @@ def is_sliding(entity: Any) -> bool:
     return bool(entity.on_surface["floor"]) and entity.velocity.y >= 0.0
 
 
-def apply_reaction_drag(entity: Any, delta_time: float) -> None:
+def apply_reaction_drag(entity: ReactionBody, delta_time: float) -> None:
     """Bleed off the horizontal speed of a fighter reacting to a hit.
 
     Sliding, the ground grips it (:func:`apply_slide_friction`); airborne, the

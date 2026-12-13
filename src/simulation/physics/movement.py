@@ -1,6 +1,6 @@
 import math
 from collections.abc import Iterable, Sequence
-from typing import Any, Protocol
+from typing import Protocol
 
 import pygame
 from pygame.math import Vector2
@@ -13,6 +13,7 @@ from src.simulation.physics.collisions import (
 )
 from src.simulation.physics.gravity import apply_entity_gravity
 from src.simulation.physics.spatial_hash import SpatialHash, collider_box, is_one_way
+from src.simulation.physics.velocity import FrictionBody
 from src.simulation.settings import (
     Collision,
     GameFeel,
@@ -248,7 +249,7 @@ def resolve_jump(entity: JumpEntity) -> None:
         jump.jump_buffer_timer = 0.0
 
 
-def apply_jump_cut(entity: Any, divisor: float = GameFeel.JUMP_CUT_DIVISOR) -> None:
+def apply_jump_cut(entity: FrictionBody, divisor: float = GameFeel.JUMP_CUT_DIVISOR) -> None:
     """Cut a rising jump short on button release (variable jump height).
 
     Neutral at the default divisor (1.0): the velocity is untouched.
