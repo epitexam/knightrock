@@ -23,3 +23,8 @@ Contrôles communs réussis. Normal 4246/32 · DEBUG 4243/35 · couverture 94.22
 
 B7 et B8. La passe hors chrono donne rays_per_tick=39 sight=31 hearing=8. Une carte TMX de test passe dans le sous-processus. Sans les assets, le module annonce no .tmx under assets/data/levels et quitte avec le code 1.
 Contrôles communs réussis. Normal 4249/32 · DEBUG 4246/35 · couverture 94.22 %.
+
+## Lot 2 · fix(rollback): restore logical ticks, reserves, roles and pooled identities
+
+B1 à B3. Quatre nouveaux cas en échec avant correction, puis 33 tests ciblés réussis. Une copie par état distinct, au plus capacity copies et capacity alias récents. Capture des compteurs et des générations des projectiles libres. Vérifier la radio en campagne lors de la recette.
+Contrôles communs réussis. Normal 4253/32 · DEBUG 4250/35 · couverture 94.22 %.

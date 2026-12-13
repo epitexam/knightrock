@@ -7,6 +7,7 @@ hit-stop timer itself advances every tick), so ``rollback_to(tick)``
 restores the exact end-of-tick world state.
 """
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from src.simulation.rollback.snapshots import LevelSnapshot
@@ -29,8 +30,13 @@ class TickOwner(Protocol):
 class TickSystem:
     """Record the rollback snapshot, then advance the tick counter."""
 
+    def __init__(self, before_record: Callable[[], None] | None = None) -> None:
+        self.before_record = before_record
+
     def process(self, level: TickOwner, rollback: RollbackSystem) -> None:
         """Capture the tick, then advance the level's counter by one."""
+        if self.before_record is not None:
+            self.before_record()
         if level.rollback_enabled:
             # ``Level`` satisfies ``TickOwner`` structurally (tick counter,
             # opt-in flag, snapshot hook); the protocol keeps the stage

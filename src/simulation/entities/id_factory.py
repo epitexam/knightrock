@@ -8,8 +8,6 @@ pass its own factory and get ids isolated from other worlds.
 
 from __future__ import annotations
 
-from itertools import count
-
 from src.simulation.ecs.table import Handle
 
 
@@ -17,14 +15,28 @@ class IdFactory:
     """Allocates entity and projectile ids with separate sequences."""
 
     def __init__(self, start: int = 0) -> None:
-        self._entities = count(start)
-        self._projectiles = count(start)
+        self._entities = start
+        self._projectiles = start
 
     def entity_id(self) -> str:
-        return f"e{next(self._entities)}"
+        value = self._entities
+        self._entities += 1
+        return f"e{value}"
 
     def projectile_id(self) -> str:
-        return f"p{next(self._projectiles)}"
+        value = self._projectiles
+        self._projectiles += 1
+        return f"p{value}"
+
+    def save_state(self) -> tuple[int, int]:
+        return self._entities, self._projectiles
+
+    def load_state(self, state: object) -> None:
+        match state:
+            case (int(entities), int(projectiles)):
+                self._entities, self._projectiles = entities, projectiles
+            case _:
+                raise ValueError("Invalid id counters")
 
     def entity_handle(self) -> Handle:
         """A fresh entity identity, with the generation the table will track."""

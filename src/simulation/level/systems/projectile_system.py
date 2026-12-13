@@ -117,6 +117,17 @@ class ProjectileSystem:
         """The generation-checked identity of a live projectile's dense row."""
         return self.table.handle_of(self._slot_of_proxy[id(projectile)])
 
+    def parked_state(self) -> tuple[tuple[Projectile, Handle], ...]:
+        return tuple(
+            (shot, self._handle_of_proxy.get(id(shot), (shot.id, 0))) for shot in self.pool.parked()
+        )
+
+    def restore_parked(self, parked: tuple[tuple[Projectile, Handle], ...]) -> None:
+        self.pool.clear()
+        for shot, handle in parked:
+            self.pool.release(shot)
+            self._handle_of_proxy[id(shot)] = handle
+
     def rebuild_table_from_groups(self, handles: Mapping[int, Handle] | None = None) -> None:
         """Re-seed dense rows after a rollback restored the sprite groups."""
         self.table = ProjectileTable()

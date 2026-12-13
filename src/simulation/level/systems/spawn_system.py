@@ -13,7 +13,7 @@ without polling hardware keys.
 """
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pygame
 
@@ -118,9 +118,6 @@ class SpawnSystem:
         self.projectile_system = projectile_system
         self.id_factory = id_factory if id_factory is not None else IdFactory()
         self.noise_sink = noise_sink
-        #: Authored guards held off-stage until an alert calls them in. Not a
-        #: snapshot provider: like the debug spawner, a rewind does not undo a
-        #: spawn (the spawned entity itself is snapshotted).
         self.reserve_enemies: list[tuple[str, tuple[float, float]]] = list(reserve_enemies)
         self.spawn_cooldowns = dict.fromkeys(DEBUG_SPAWNS.values(), 0.0)
         self.debug_cooldowns: dict[str, float] = {}
@@ -291,6 +288,12 @@ class SpawnSystem:
             velocity=(DEBUG_SHOT_SPEED * direction, -50.0),
             faction=player.faction,
         )
+
+    def save_state(self) -> tuple[tuple[str, tuple[float, float]], ...]:
+        return tuple(self.reserve_enemies)
+
+    def load_state(self, state: object) -> None:
+        self.reserve_enemies[:] = cast(tuple[tuple[str, tuple[float, float]], ...], state)
 
     def release_reserve(self, player: Player) -> Enemy | None:
         """Bring one reserve guard in at the place the level authored."""

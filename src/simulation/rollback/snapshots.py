@@ -83,3 +83,4 @@ class LevelSnapshot:
     projectiles: list[ProjectileSnapshot] = field(default_factory=list)
     #: State contributed by subsystems registered through ``SnapshotPort``.
     parts: dict[str, object] = field(default_factory=dict)
+    parked: tuple[tuple[Projectile, Handle], ...] = ()

@@ -289,7 +289,7 @@ class Level:
         self.progression_system = ProgressionSystem(self.groups.exit_sprites)
         self.camera_system = CameraSystem(self.camera)
         self.notification_system = NotificationSystem(events, level_id, level_data)
-        self.tick_system = TickSystem()
+        self.tick_system = TickSystem(self._purge_roles)
         self.perception_system = PerceptionSystem()
         # Pacing of the fight, read from the alert board and the crowd. Its own
         # snapshot provider keeps the intensity honest across a rewind.
@@ -332,6 +332,8 @@ class Level:
             reserve_enemies=tuple(self.world_builder.reserve_objects),
         )
 
+        self.register_snapshot_provider("id_counters", self.id_factory)
+        self.register_snapshot_provider("reserve", self.spawn_system)
         self.gameplay_loop = GameplayLoop(
             platform_system=self.platform_system,
             physics_system=self.physics_system,
@@ -578,12 +580,14 @@ class Level:
             # the press latched in the provider until the world moves again.
             self.input_manager.update()
         self.gameplay_loop.update(delta_time, self.groups, self.player, self, self.rollback)
+        if Debug.is_enabled():
+            self.renderer.update_metrics(self.gameplay_loop.contact_system.tick_metrics)
+
+    def _purge_roles(self) -> None:
         # A dead holder must not keep its role: purge against the living.
         self.role_coordinator.purge(
             frozenset(fighter.id for fighter in self.groups.fighters if not fighter.is_dead)
         )
-        if Debug.is_enabled():
-            self.renderer.update_metrics(self.gameplay_loop.contact_system.tick_metrics)
 
     def register_snapshot_provider(self, name: str, provider: SnapshotPort) -> None:
         """Add a subsystem to rollback without editing the snapshot dataclass."""
@@ -646,6 +650,7 @@ class Level:
             entities=entities,
             platforms=platforms,
             projectiles=projectiles,
+            parked=self.projectile_system.parked_state(),
             parts={
                 name: provider.save_state() for name, provider in self.snapshot_providers.items()
             },
@@ -742,6 +747,7 @@ class Level:
             shot.targets_hit = set(shot_snapshot.targets_hit)
             shot.sync_rects()
         self.projectile_system.rebuild_table_from_groups(captured_handles)
+        self.projectile_system.restore_parked(snapshot.parked)
 
     def draw(
         self,

@@ -66,30 +66,37 @@ class RollbackSystem:
     @property
     def latest_tick(self) -> int | None:
         """Most recent bufferable tick, or ``None`` when empty."""
-        return self._buffer[-1].tick if self._buffer else None
+        return (
+            max(self._buffer[-1].tick, next(reversed(self._aliases), -1)) if self._buffer else None
+        )
 
     def record(self, level: SnapshotCapable) -> None:
         """Capture the level's current state and push it onto the buffer."""
         snapshot = level.save_state()
         token = _state_token(snapshot)
+        latest = self.latest_tick
+        if latest is not None and snapshot.tick <= latest:
+            self._truncate(snapshot.tick - 1)
         if token == self._last_token and self._buffer:
-            # Nothing observable changed: alias this tick to the last real
-            # snapshot so rollback to it still works, without storing a copy.
             self._aliases[snapshot.tick] = self._buffer[-1].tick
+            if len(self._aliases) > self.capacity:
+                del self._aliases[next(iter(self._aliases))]
             return
         self._last_token = token
         self._buffer.append(snapshot)
         self._by_tick[snapshot.tick] = snapshot
         if len(self._buffer) > self.capacity:
             evicted = self._buffer.popleft()
-            self._by_tick.pop(evicted.tick, None)
+            del self._by_tick[evicted.tick]
             self._aliases = {
                 tick: target for tick, target in self._aliases.items() if target != evicted.tick
             }
-            if self._buffer:
-                for tick, target in list(self._aliases.items()):
-                    if target not in self._by_tick:
-                        self._aliases[tick] = self._buffer[0].tick
+
+    def _truncate(self, tick: int) -> None:
+        while self._buffer and self._buffer[-1].tick > tick:
+            del self._by_tick[self._buffer.pop().tick]
+        self._aliases = {key: value for key, value in self._aliases.items() if key <= tick}
+        self._last_token = _state_token(self._buffer[-1]) if self._buffer else None
 
     def can_rollback_to(self, tick: int) -> bool:
         """Whether ``tick`` has a snapshot (real or aliased to an unchanged one)."""
@@ -106,13 +113,8 @@ class RollbackSystem:
             return False
 
         level.load_state(snapshot)
-
-        while self._buffer and self._buffer[-1].tick > tick:
-            dropped = self._buffer.pop()
-            self._by_tick.pop(dropped.tick, None)
-            self._aliases = {
-                tick: target for tick, target in self._aliases.items() if target <= tick
-            }
+        level.tick = tick
+        self._truncate(tick)
         return True
 
     def clear(self) -> None:
@@ -143,6 +145,7 @@ def _state_token(snapshot: LevelSnapshot) -> object:
             (key, repr(value)) for key, value in sorted(getattr(snapshot, "entities", {}).items())
         ),
         tuple(repr(platform) for platform in getattr(snapshot, "platforms", ())),
+        tuple(handle for _, handle in getattr(snapshot, "parked", ())),
         tuple(repr(projectile) for projectile in getattr(snapshot, "projectiles", ())),
         tuple((key, repr(value)) for key, value in sorted(getattr(snapshot, "parts", {}).items())),
     )

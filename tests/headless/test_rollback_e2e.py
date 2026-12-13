@@ -295,3 +295,70 @@ def test_rollback_restores_contact_and_hazard_cooldowns(build_level) -> None:
 
     assert contact.cooldowns == before_contact
     assert hazard.cooldowns == before_hazard
+
+
+def test_aliased_rewind_restores_logical_tick_and_discards_the_future(scripted_level):
+    level = scripted_level
+    for tick in range(3):
+        level.tick = tick
+        level.rollback.record(level)
+    assert level.rollback._find(1) is level.rollback._find(0)
+    assert level.rollback.rollback_to(level, 1)
+    assert level.tick == level.rollback.latest_tick == 1
+    assert not level.rollback.can_rollback_to(2)
+    assert level.rollback.rollback_to(level, 0)
+    assert level.tick == 0
+
+
+def test_replaying_discarded_state_does_not_alias_its_parent(scripted_level):
+    level = scripted_level
+    level.rollback.record(level)
+    for _ in range(2):
+        level.deaths = 1
+        level.tick = 1
+        level.rollback.record(level)
+        if _ == 0:
+            assert level.rollback.rollback_to(level, 0)
+    assert level.rollback.rollback_to(level, 1)
+    assert (level.tick, level.deaths) == (1, 1)
+
+
+def test_restored_reserve_has_same_identity_and_releases_dead_roles(scripted_level):
+    level = scripted_level
+    queue = level.spawn_system.reserve_enemies
+    queue.extend([("goblin", (300.0, 300.0)), ("slime", (500.0, 300.0))])
+    state = level.save_state()
+    level._release_reserve()
+    original = level.groups.fighters[-1]
+    level.load_state(state)
+    assert [name for name, _ in queue] == ["goblin", "slime"]
+    level._release_reserve()
+    guard = level.groups.fighters[-1]
+    assert guard.id == original.id and guard is not original
+    assert len(queue) == 1
+    level.role_coordinator.claim("flank", guard.id)
+    guard.die()
+    level.update(1 / 60)
+    assert level.rollback.rollback_to(level, 0)
+    assert level.role_coordinator.holder("flank") is None
+
+
+def test_replay_preserves_free_and_flying_projectile_generations(scripted_level):
+    level = scripted_level
+    shots = level.projectile_system
+
+    def spawn():
+        return shots.spawn(FIREBOLT_CONFIG, (200.0, 200.0), (1.0, 0.0), "player")
+
+    live = spawn()
+    free = spawn()
+    shots._release(free)
+    state = level.save_state()
+    expected = [shots.handle_for(spawn()) for _ in range(2)]
+    shots._release(live)
+    level.load_state(state)
+    assert shots.handle_for(live) == (live.id, 0)
+    replayed = [spawn(), spawn()]
+    assert live not in replayed
+    assert [shots.handle_for(s) for s in replayed] == expected
+    assert len({s.id for s in [live, *replayed]}) == 3

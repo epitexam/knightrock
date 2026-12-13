@@ -62,6 +62,9 @@ class ObjectPool(Generic[T]):
         if len(self._free) < self._max_free:
             self._free.append(instance)
 
+    def parked(self) -> tuple[T, ...]:
+        return tuple(self._free)
+
     def clear(self) -> None:
         """Drop every parked instance (they become garbage-collectable)."""
         self._free.clear()
