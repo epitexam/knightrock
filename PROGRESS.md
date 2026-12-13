@@ -94,3 +94,11 @@ Contrôles communs réussis. Normal 4278/32 · DEBUG 4275/35 · couverture 94.19
 
 Complément de relecture approuvé. Le test de commande sur une carte TMX temporaire aboutissait à « typo.tmx: ok ». Il vérifie désormais le code de sortie 1, le nom gobln inconnu et la zone hide_zone de surface nulle (tests/unit/test_tool_entrypoints.py:50-63). Le validateur traite zéro et None comme des absences de tuile (src/simulation/level/level_check.py:56). Une décoration avec un identifiant de tuile reste acceptée. Série ciblée 38 réussites, 1 cas ignoré faute de graphismes. Couverture des branches 5 656 sur 6 690. Le démarrage de l’exécutable Linux reconstruit termine --check.
 Contrôles communs réussis. Normal 4279/32 · DEBUG 4276/35 · couverture 94.18 %.
+
+## Seconde relecture indépendante
+
+Comparaison du diff depuis 5d8918c avec les lots 0 à 9 et les compléments des lots 10 et 11. Le relecteur confirme la correction des cas signalés initialement, y compris les services de l’arène et le validateur sur TMX réel. Trois autres écarts ont été reproduits séparément en restauration locale sous SDL factice. Les références ci-dessous se rapportent à 6e4413d.
+
+- Après retrait du premier de deux gardes superposés puis restauration, l’ordre de mouvement devient e0, e2, e1. Le même contact laisse respectivement 0 et 80 PV au premier passage, puis 80 et 0 PV au second (src/simulation/level/world_snapshot.py:93-100,133-134).
+- Après un demi-tour et un retour à la capture, la patrouille d’un garde placé en x=2000 aboutit à x=1913,53 au lieu de 2086,47 après 120 ticks (src/simulation/entities/enemies/snapshot.py:41-138).
+- En debug, G maintenu crée e1 au premier passage. À la restauration, le délai de 0,5 s empêche cette apparition (src/simulation/level/systems/spawn_system.py:299-303,356).
