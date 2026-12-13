@@ -8,7 +8,6 @@ the pixel-level work lives here. The public API is unchanged.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 
 import pygame
 
@@ -87,7 +86,7 @@ class _Content:
 
 
 class MenuLayoutPainter:
-    _text_cache_key: tuple[tuple[str, ...], tuple[str, ...], int, Any, str, int] | None
+    _text_cache_key: tuple[tuple[str, ...], tuple[str, ...], int, float, str, int] | None
 
     def _bands(
         self,

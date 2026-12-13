@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
 
 from src.simulation.data.errors import GameplayDataError
 
@@ -51,13 +50,13 @@ class HurtboxZoneDef:
     offset_y: float = 0.0
 
 
-def _string_list(raw: Any, where: str) -> tuple[str, ...]:
+def _string_list(raw: object, where: str) -> tuple[str, ...]:
     if not isinstance(raw, list) or not all(isinstance(value, str) for value in raw):
         raise GameplayDataError(f"{where}: must be a list of strings")
     return tuple(raw)
 
 
-def read_hurtbox_zones(raw: Any, where: str) -> tuple[HurtboxZoneDef, ...] | None:
+def read_hurtbox_zones(raw: object, where: str) -> tuple[HurtboxZoneDef, ...] | None:
     """Parse the optional ``hurtbox_zones`` list.
 
     ``None`` (field absent) keeps the legacy fallback on
@@ -110,7 +109,7 @@ def read_hurtbox_zones(raw: Any, where: str) -> tuple[HurtboxZoneDef, ...] | Non
 
 def hurtbox_zones_to_dict(
     zones: Sequence[HurtboxZoneDef] | None,
-) -> list[dict[str, Any]] | None:
+) -> list[dict[str, object]] | None:
     """Serialize zones back to their JSON shape (``None`` stays ``None``)."""
     if zones is None:
         return None

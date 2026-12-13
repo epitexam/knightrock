@@ -22,7 +22,7 @@ from src.simulation.settings import Debug
 # The application bootstrap is the composition root for these seams too: a
 # Level built without explicit ports still uses the shipped producers.
 install_default_fx(PresentationFx)
-install_default_renderer(build_presentation_renderer)
+install_default_renderer(build_presentation_renderer)  # type: ignore[arg-type]  # the composition root hands the real Camera
 
 LOGGING_CONFIG: dict[str, object] = {
     "version": 1,

@@ -365,7 +365,7 @@ class Entity:
             self._combat: CombatComponent | NullCombatComponent = combat
         elif attacks:
             self.combat = CombatComponent(
-                self,
+                cast(Combatant, self),
                 combo_window=CombatSettings.COMBO_WINDOW,
                 hurt_duration=hurt_duration or CombatSettings.HURT_DURATION,
             )

@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 from time import perf_counter
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pygame
 
@@ -51,7 +51,8 @@ class Game:
         from src.application.coordination.runtime import RuntimeCoordinator
         from src.application.coordination.settings import SettingsCoordinator
 
-        def __getattr__(self, name: str) -> Any: ...
+        def __getattr__(self, name: str) -> Any:  # the dynamic back-compat surface tests use
+            ...
 
         _loop: LoopCoordinator
         _input_coordinator: InputCoordinator

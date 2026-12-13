@@ -5,7 +5,7 @@ Centralized game configuration and constants.
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 
 class Display:
@@ -991,7 +991,7 @@ def resolve_turn_profile(name: str, tuning: Tuning | None = None) -> TurnProfile
         cursor = profile.inherits
     chain.reverse()
 
-    merged: dict[str, Any] = {
+    merged: dict[str, bool | float] = {
         "enabled": False,
         "delay_s": Turn.DELAY_S,
         "brake_control": Turn.BRAKE_CONTROL,
@@ -1013,7 +1013,15 @@ def resolve_turn_profile(name: str, tuning: Tuning | None = None) -> TurnProfile
             value = getattr(profile, field_name)
             if value is not None:
                 merged[field_name] = value
-    return TurnProfile(**merged)
+    return TurnProfile(
+        enabled=bool(merged["enabled"]),
+        delay_s=float(merged["delay_s"]),
+        brake_control=float(merged["brake_control"]),
+        plant_px_s=float(merged["plant_px_s"]),
+        min_speed_px_s=float(merged["min_speed_px_s"]),
+        lead_px=float(merged["lead_px"]),
+        skew_px=float(merged["skew_px"]),
+    )
 
 
 #: Named tuning layers, from the most general to the most specific.

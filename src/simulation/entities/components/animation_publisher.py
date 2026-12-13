@@ -7,18 +7,30 @@ copies its scaled surface to the entity; it owns no game state.
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Protocol
 
 import pygame
 
 from src.simulation.animation.animator import Animator
+from src.simulation.combat.combat_component import CombatComponent, NullCombatComponent
 from src.simulation.combat.frame_data import PhaseState
+
+
+class AttackReadout(Protocol):
+    """What the publisher needs from an attack state, real or null."""
+
+    @property
+    def is_attacking(self) -> bool: ...
+
+    @property
+    def sub_state(self) -> PhaseState: ...
+
 
 #: Clips whose pose belongs to the frame data, not to a wall-clock timer.
 ATTACK_ANIMATIONS = frozenset({"attack", "air_attack"})
 
 
-def _attack_frame(state: Any) -> int | None:
+def _attack_frame(state: AttackReadout) -> int | None:
     """Phase-driven pose: windup / impact / follow-through."""
     if not state.is_attacking:
         return None
@@ -39,7 +51,7 @@ class AnimationOwner(Protocol):
     rect: pygame.FRect
     facing_right: bool
     image: pygame.Surface
-    combat: Any
+    combat: CombatComponent | NullCombatComponent
     _phase_driven_attack_art: bool
 
     def _animation_name(self) -> str | None: ...

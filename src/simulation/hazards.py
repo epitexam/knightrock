@@ -1,6 +1,6 @@
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Protocol
+from typing import Protocol
 
 import pygame
 
@@ -161,7 +161,7 @@ class SpanHazard(Sprite):
         surf: pygame.Surface,
         speed: float,
         flip: bool,
-        groups: pygame.sprite.AbstractGroup[Any] | None = None,
+        groups: pygame.sprite.AbstractGroup[pygame.sprite.Sprite] | None = None,
         damage: float = HazardDamageSystem.DEFAULT_DAMAGE,
         animator: Animator | None = None,
         span: Sequence[Sequence[float]] | None = None,

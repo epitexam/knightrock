@@ -8,11 +8,12 @@ the combat facade with one less responsibility, without changing a call site --
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from collections.abc import Iterable
+from typing import Protocol
 
 import pygame
 
-from src.simulation.physics.collisions import get_nearby_sprites
+from src.simulation.physics.collisions import CollisionSprite, get_nearby_sprites
 from src.simulation.physics.spatial_hash import SpatialHash, collider_box
 from src.simulation.settings import EnemyJump, Ledge
 
@@ -23,7 +24,7 @@ class EnvironmentOwner(Protocol):
     hitbox: pygame.FRect
     on_surface: dict[str, bool]
     spatial_hash: SpatialHash | None
-    collision_sprites: Any
+    collision_sprites: Iterable[CollisionSprite]
 
     def _walk_direction(self) -> float: ...
 
@@ -84,7 +85,7 @@ class EnvironmentScanner:
             return None
         direction = owner._walk_direction()
         front = owner.hitbox.right if direction > 0.0 else owner.hitbox.left
-        boxes: list[Any] = []
+        boxes: list[pygame.Rect | pygame.FRect] = []
         for sprite in get_nearby_sprites(
             owner,  # type: ignore[arg-type]
             spatial_hash=owner.spatial_hash,

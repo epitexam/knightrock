@@ -31,7 +31,7 @@ from src.simulation.entities.entity import Entity, EntitySnapshot
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player import Player
 from src.simulation.entities.projectile import Projectile
-from src.simulation.level.level_data import LevelData
+from src.simulation.level.level_data import LevelConfig, LevelData
 from src.simulation.level.scene_host import SceneHost
 from src.simulation.level.systems.camera_system import CameraSystem
 from src.simulation.level.systems.contact_damage import ContactDamageSystem
@@ -65,10 +65,14 @@ from src.simulation.sprite_groups import SpriteGroups
 #: Renderer factory installed by the composition root. A headless caller may
 #: inject its own port; the default is built by presentation, which simulation
 #: must not import from inside a tick or a constructor.
-_renderer_factory: Callable[..., WorldRendererPort] | None = None
+RendererFactory = Callable[
+    [pygame.Surface, LevelConfig, object | None, CameraPort | None], WorldRendererPort
+]
+
+_renderer_factory: RendererFactory | None = None
 
 
-def install_default_renderer(factory: Callable[..., WorldRendererPort]) -> None:
+def install_default_renderer(factory: RendererFactory) -> None:
     """Install the renderer used when a caller supplies none."""
     global _renderer_factory  # noqa: PLW0603 - one composition-root hook
     _renderer_factory = factory
@@ -76,8 +80,8 @@ def install_default_renderer(factory: Callable[..., WorldRendererPort]) -> None:
 
 def _default_renderer(
     surface: pygame.Surface,
-    config: object,
-    overlay: object,
+    config: LevelConfig,
+    overlay: object | None,
     camera: CameraPort | None = None,
 ) -> WorldRendererPort:
     if _renderer_factory is None:

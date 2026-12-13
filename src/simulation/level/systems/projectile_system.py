@@ -11,8 +11,8 @@ stagger and finisher rules with melee.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from typing import Any, cast
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import cast
 
 import pygame
 
@@ -221,16 +221,16 @@ class ProjectileSystem:
             stop_after_first=not config.pierce,
             record_contact=_record_target(targets, proxy),
         )
-        target_list: Any
+        target_list: Iterable[Combatant]
         if fighters is None:
             movement = self.groups.movement_table
             target_list = (
-                tuple(movement.iter_entities())
+                cast(Iterable[Combatant], tuple(movement.iter_entities()))
                 if movement is not None
-                else self.groups.entity_sprites
+                else cast(Iterable[Combatant], self.groups.entity_sprites)
             )
         else:
-            target_list = fighters
+            target_list = cast(Iterable[Combatant], fighters)
         outcome = self.contact_system.resolve((box,), target_list, entity_grid)
         self.guard_events.extend(outcome.guard_events)
         self.impact_events.extend(outcome.impact_events)

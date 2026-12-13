@@ -2,16 +2,17 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
-from typing import Any
 
 import pygame
 from pygame.math import Vector2
 from pygame.sprite import Group
 
+from src.shared.contracts import AssetPort
 from src.simulation.entities.enemies.enemy import Enemy, PlayerReference
 from src.simulation.entities.enemies.schema import EnemyConfig
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.physics.spatial_hash import SpatialHash
+from src.simulation.settings import Tuning
 
 
 def create_enemy(
@@ -24,8 +25,8 @@ def create_enemy(
     spatial_hash: SpatialHash | None = None,
     reverse: bool | None = None,
     id_factory: IdFactory | None = None,
-    tuning: Any = None,
-    asset_port: Any = None,
+    tuning: Tuning | None = None,
+    asset_port: AssetPort | None = None,
 ) -> Enemy:
     """Create the enemy called ``name``.
 

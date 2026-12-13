@@ -79,6 +79,12 @@ def apply_reaction_drag(entity: ReactionBody, delta_time: float) -> None:
         apply_velocity_friction(entity, Physics.REACTION_AIR_DRAG, delta_time)
 
 
+class EnterHook(Protocol):
+    """A state entry callback fed the transition's keyword data."""
+
+    def __call__(self, **kwargs: object) -> None: ...
+
+
 class HurtState(State[EntityT]):
     snapshot_fields: tuple[str, ...] = ()
 
@@ -90,7 +96,7 @@ class HurtState(State[EntityT]):
         exit_resolver: Callable[[], str | None],
         *,
         tags: list[str] | None = None,
-        on_enter: Callable[..., None] | None = None,
+        on_enter: EnterHook | None = None,
     ) -> None:
         super().__init__(entity, tags or ["hurt", "busy"])
         self.exit_resolver = exit_resolver
@@ -121,7 +127,7 @@ class KnockbackState(State[EntityT]):
         *,
         max_duration: float = Combat.KNOCKBACK_MAX_DURATION,
         tags: list[str] | None = None,
-        on_enter: Callable[..., None] | None = None,
+        on_enter: EnterHook | None = None,
     ) -> None:
         super().__init__(entity, tags or ["knockback", "busy"])
         self.exit_resolver = exit_resolver

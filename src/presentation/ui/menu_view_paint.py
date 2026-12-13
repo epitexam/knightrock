@@ -7,7 +7,7 @@ the pixel-level work lives here. The public API is unchanged.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import cast
 
 import pygame
 
@@ -36,7 +36,7 @@ DESIGN_SMALL = 12
 class MenuTextPainter:
     # Shared with MenuLayoutPainter: both mixins touch these, and mypy compares
     # their inferred types, so one explicit annotation keeps them in agreement.
-    _text_cache_key: tuple[tuple[str, ...], tuple[str, ...], int, Any, str, int] | None
+    _text_cache_key: tuple[tuple[str, ...], tuple[str, ...], int, float, str, int] | None
     _scroll_rail: pygame.Rect | None
     _scroll_thumb: pygame.Rect | None
     _item_rects: list[pygame.Rect]

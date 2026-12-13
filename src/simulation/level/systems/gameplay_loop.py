@@ -11,9 +11,10 @@ rollback bookkeeping — to :meth:`update` below.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 import pygame
+from pygame.sprite import Group
 
 from src.simulation.combat.combatant_protocol import Combatant
 from src.simulation.entities.entity import Entity
@@ -221,7 +222,7 @@ class CombatLoop:
         self,
         effective_delta: float,
         combat_sprites: Iterable[Combatant],
-        entity_sprites: pygame.sprite.Group[Any],
+        entity_sprites: Group[pygame.sprite.Sprite],
         groups: SpriteGroups | None = None,
         fighters: tuple[Entity, ...] | None = None,
     ) -> None:
@@ -229,17 +230,25 @@ class CombatLoop:
             return
 
         if fighters is None:
-            fighters = self._fighters(groups) if groups is not None else tuple(entity_sprites)
+            fighters = (
+                self._fighters(groups)
+                if groups is not None
+                else tuple(cast(Iterable[Entity], entity_sprites))
+            )
         self.entity_grid.rebuild(fighters)
         displaced = self.separation_system.process(fighters, self.entity_grid)
         combat_table = groups.combat_table if groups is not None else None
-        combatants = fighters if combat_table is not None else tuple(combat_sprites)
+        combatants = (
+            fighters
+            if combat_table is not None
+            else tuple(cast(Iterable[Combatant], combat_sprites))
+        )
         # Only the fighters separation actually pushed need their attack box
         # re-positioned: it is derived from the hitbox, and separation moved
         # that after ``Entity.update`` had already synced it.
         for combatant in displaced:
             combatant.combat.sync_attack_box()
-        self.combat_system.process_attacks(combatants, self.entity_grid)
+        self.combat_system.process_attacks(cast(Iterable[Combatant], combatants), self.entity_grid)
 
     def remove_dead_entities(
         self,
@@ -474,9 +483,13 @@ class GameplayLoop(CombatLoop):
                 self.camera_system,
                 self._collect_impact_events(),
             )
-            self.contact_damage_system.process(fighters, self.entity_grid)
+            self.contact_damage_system.process(
+                cast(Iterable[Combatant], fighters), self.entity_grid
+            )
             self.hazard_damage_system.process(
-                fighters, cast(Iterable[Hazard], groups.hazard_sprites), self.entity_grid
+                cast(Iterable[Combatant], fighters),
+                cast(Iterable[Hazard], groups.hazard_sprites),
+                self.entity_grid,
             )
             self.remove_dead_entities(fighters, player, effective_delta)
 

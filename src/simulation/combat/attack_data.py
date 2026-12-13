@@ -25,8 +25,9 @@ booting.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from functools import cache
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from src.simulation.combat.frame_data import MoveId, move_id
 
@@ -53,7 +54,7 @@ def _attack_sets() -> dict[str, dict[MoveId, AttackDefinition]]:
     return read_attacks_file(gameplay_data_root() / ATTACKS_FILENAME)
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> Mapping[MoveId, AttackDefinition]:
     """Resolve a shipped table on first access (:pep:`562`).
 
     Raises for anything that is not one of the three tables, so a typo here is

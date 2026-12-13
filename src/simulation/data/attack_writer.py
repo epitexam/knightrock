@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from src.simulation.combat.frame_data import AttackDefinition, HitboxKeyframe, HitboxSpec, MoveId
 from src.simulation.combat.shapes import AnchorKind, EasingKind, ShapeKind
@@ -20,8 +20,8 @@ from src.simulation.combat.shapes import AnchorKind, EasingKind, ShapeKind
 ATTACKS_VERSION = 2
 
 
-def _keyframe_to_dict(keyframe: HitboxKeyframe) -> dict[str, Any]:
-    result: dict[str, Any] = {
+def _keyframe_to_dict(keyframe: HitboxKeyframe) -> dict[str, object]:
+    result: dict[str, object] = {
         "frame": keyframe.frame,
         "size": list(keyframe.size),
         "offset": list(keyframe.offset),
@@ -31,8 +31,8 @@ def _keyframe_to_dict(keyframe: HitboxKeyframe) -> dict[str, Any]:
     return result
 
 
-def _hitbox_spec_to_dict(spec: HitboxSpec) -> dict[str, Any]:
-    result: dict[str, Any] = {
+def _hitbox_spec_to_dict(spec: HitboxSpec) -> dict[str, object]:
+    result: dict[str, object] = {
         "size": list(spec.size),
         "offset": list(spec.offset),
         "keyframes": [_keyframe_to_dict(keyframe) for keyframe in spec.keyframes],
@@ -50,7 +50,7 @@ def _hitbox_spec_to_dict(spec: HitboxSpec) -> dict[str, Any]:
     return result
 
 
-def attack_definition_to_dict(definition: AttackDefinition) -> dict[str, Any]:
+def attack_definition_to_dict(definition: AttackDefinition) -> dict[str, object]:
     """Serialize an :class:`AttackDefinition` back to its JSON shape."""
     return {
         "phases": [
@@ -137,10 +137,11 @@ def attack_definition_to_dict(definition: AttackDefinition) -> dict[str, Any]:
     }
 
 
-def attack_definition_to_v2_dict(definition: AttackDefinition) -> dict[str, Any]:
+def attack_definition_to_v2_dict(definition: AttackDefinition) -> dict[str, object]:
     """Serialize an attack with the canonical ``hitboxes`` list."""
     raw = attack_definition_to_dict(definition)
-    for phase, phase_data in zip(definition.phases, raw["phases"], strict=True):
+    phases_data = cast("list[dict[str, object]]", raw["phases"])
+    for phase, phase_data in zip(definition.phases, phases_data, strict=True):
         hitboxes = [_hitbox_spec_to_dict(spec) for spec in phase.boxes]
         for key in (
             "hitbox_size",
@@ -161,7 +162,7 @@ def attack_definition_to_v2_dict(definition: AttackDefinition) -> dict[str, Any]
 def attacks_document(
     attack_sets: Mapping[str, Mapping[MoveId, AttackDefinition]],
     version: int = ATTACKS_VERSION,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Serialize a complete attack bundle into the loadable JSON document shape."""
     serializer = attack_definition_to_dict if version == 1 else attack_definition_to_v2_dict
     return {

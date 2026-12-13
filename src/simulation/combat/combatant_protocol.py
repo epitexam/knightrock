@@ -8,7 +8,7 @@ class.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Protocol
+from typing import Protocol
 
 import pygame
 
@@ -170,6 +170,13 @@ class CombatPort(AttackComboPort, Protocol):
     def reset(self) -> None: ...
 
 
+class StateMachineLike(Protocol):
+    """The slice of a state machine combat reads."""
+
+    @property
+    def current_state_name(self) -> str | None: ...
+
+
 class Combatant(Protocol):
     """Protocol defining the minimal interface an entity must expose for combat.
 
@@ -209,7 +216,7 @@ class Combatant(Protocol):
     facing_right: bool
     on_surface: dict[str, bool]
     otg_timer: float
-    state_machine: Any
+    state_machine: StateMachineLike
 
     @property
     def is_dead(self) -> bool:

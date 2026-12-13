@@ -9,13 +9,12 @@ still works, and so the parity runner can keep its two-process comparison.
 from __future__ import annotations
 
 import os
-from typing import Any
 
 LEGACY = "legacy"
 NEW = "new"
 
 
-def game_class(legacy: type[Any], arch: str | None = None) -> type[Any]:
+def game_class[T](legacy: type[T], arch: str | None = None) -> type[T]:
     """Return the Game implementation for ``arch`` (both spellings work)."""
     chosen = arch if arch is not None else os.environ.get("KNIGHTROCK_ARCH", NEW)
     if chosen not in (LEGACY, NEW):
