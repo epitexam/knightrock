@@ -13,7 +13,7 @@ without polling hardware keys.
 """
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pygame
 
@@ -314,7 +314,7 @@ class SpawnSystem:
         self._wire_noise(enemy)
         return enemy
 
-    def spawn_juggle_dummy(self, player: Player) -> Any | None:
+    def spawn_juggle_dummy(self, player: Player) -> Enemy | None:
         """Pop an airborne dummy ahead of the player to juggle."""
         hitbox = player.hitbox
         offset_x = 140 if player.facing_right else -140

@@ -36,8 +36,6 @@ from src.simulation.sprites import LevelExit, MovingPlatform, Sprite
 
 logger = logging.getLogger(__name__)
 
-TILE_LAYER_HANDLERS: Registry[Any] = Registry("tile layer")
-OBJECT_FACTORIES: Registry[Any] = Registry("object")
 
 #: Object names the level reads as plain geometry. They carry no sprite, so the
 #: builder must skip them instead of warning "no factory or image".
@@ -45,6 +43,10 @@ ZONE_OBJECT_NAMES = frozenset({"hide_zone", "boss_zone"})
 
 #: Tiled tile layer as ``(x, y, surface)`` triples.
 TileList = Sequence[tuple[int, int, pygame.Surface]]
+
+#: Each registry fixes the signature of its handlers once, here.
+TILE_LAYER_HANDLERS: Registry[[TileList, SpriteGroups], None] = Registry("tile layer")
+OBJECT_FACTORIES: Registry[[ObjectData, SpriteGroups, AssetPort | None], None] = Registry("object")
 
 
 def _build_terrain(tiles: TileList, groups: SpriteGroups) -> None:
@@ -507,7 +509,7 @@ class WorldBuilder:
             )
             groups.add_fighter(entity)
         elif OBJECT_FACTORIES.has(obj.name):
-            OBJECT_FACTORIES.dispatch(obj.name, obj, groups, asset_port=self.asset_port)
+            OBJECT_FACTORIES.dispatch(obj.name, obj, groups, self.asset_port)
         elif obj.image is not None:
             layer = self.level_data.object_layers.get(layer_name)
             target = _decor_group(layer, groups) if layer else groups.all_sprites

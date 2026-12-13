@@ -1,7 +1,10 @@
 """The player: movement, dodge, guard, the blade and the body, and what they earn."""
 
 from collections.abc import Iterable, Sequence
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from src.simulation.sprites import MovingPlatform
 
 import pygame
 from pygame.sprite import Group
@@ -100,7 +103,7 @@ class Player(Entity):
     #: not as a three-pose swing.
     _phase_driven_attack_art = True
 
-    moving_platforms: Iterable[Any]
+    moving_platforms: Iterable[MovingPlatform]
 
     left_held: bool
     right_held: bool

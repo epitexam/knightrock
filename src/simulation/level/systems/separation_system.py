@@ -1,5 +1,4 @@
 from collections.abc import Iterable
-from typing import Any
 
 from src.simulation.entities.entity import Entity
 from src.simulation.physics.entity_grid import EntityGrid, overlapping_pairs
@@ -92,7 +91,7 @@ class SeparationSystem:
         return moved
 
     @staticmethod
-    def _push(ent_a: Any, ent_b: Any, delta_a: float, delta_b: float, axis: str) -> None:
+    def _push(ent_a: Entity, ent_b: Entity, delta_a: float, delta_b: float, axis: str) -> None:
         if ent_a.pushable and ent_b.pushable:
             setattr(ent_a.hitbox, axis, getattr(ent_a.hitbox, axis) + delta_a)
             setattr(ent_b.hitbox, axis, getattr(ent_b.hitbox, axis) + delta_b)

@@ -4,14 +4,15 @@ Generic registry for extensible dispatch of handlers by name.
 
 import logging
 from collections.abc import Callable
-from typing import Any, Generic, TypeVar
+from typing import Generic, ParamSpec, TypeVar
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar("T")
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
-class Registry(Generic[T]):
+class Registry(Generic[P, R]):
     """
     A registry that maps string names to callable handlers.
 
@@ -28,9 +29,9 @@ class Registry(Generic[T]):
                   (used in log messages).
         """
         self._kind = kind
-        self._handlers: dict[str, Callable[..., T]] = {}
+        self._handlers: dict[str, Callable[P, R]] = {}
 
-    def register(self, name: str) -> Callable[[Callable[..., T]], Callable[..., T]]:
+    def register(self, name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
         """
         Decorator to register a function for a given name.
 
@@ -40,7 +41,7 @@ class Registry(Generic[T]):
                 ...
         """
 
-        def decorator(func: Callable[..., T]) -> Callable[..., T]:
+        def decorator(func: Callable[P, R]) -> Callable[P, R]:
             self._handlers[name] = func
             return func
 
@@ -50,7 +51,7 @@ class Registry(Generic[T]):
         """Return True if a handler is registered for the given name."""
         return name in self._handlers
 
-    def dispatch(self, name: str, *args: Any, **kwargs: Any) -> T | None:
+    def dispatch(self, name: str, *args: P.args, **kwargs: P.kwargs) -> R | None:
         """
         Invoke the handler for the given name with the provided arguments.
 
