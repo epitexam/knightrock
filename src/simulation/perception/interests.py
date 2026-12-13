@@ -56,13 +56,7 @@ class InterestBoard:
         )
         # The shared board holds sounds too, so the interest bound is enforced
         # here rather than by the board's own limit.
-        interests = [item for item in self._signals.signals if item.modality is Modality.INTEREST]
-        if len(interests) > self.limit:
-            victim = min(interests, key=lambda item: (item.priority, -item.age))
-            for index, item in enumerate(self._signals.signals):
-                if item is victim:
-                    del self._signals.signals[index]
-                    break
+        self._signals.limit_channel(Modality.INTEREST, self.limit)
 
     def age(self, delta_time: float) -> None:
         """Grow every interest's age and drop the expired ones."""

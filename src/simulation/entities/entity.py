@@ -315,7 +315,7 @@ class Entity:
         self.id: str = entity_id if entity_id is not None else factory.entity_id()
         self.pushable: bool = True
         self.faction: str = faction
-        self.rng = rng or random.Random()
+        self.rng = rng or random.Random(factory.seed_for(self.id))
         # Instance field, not just the class default: the rollback walker reads
         # ``vars()`` and a field that only exists on the class is invisible to
         # it until the first write.

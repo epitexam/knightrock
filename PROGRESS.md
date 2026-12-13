@@ -33,3 +33,8 @@ Contrôles communs réussis. Normal 4253/32 · DEBUG 4250/35 · couverture 94.22
 
 B5. Création commune pour carte, renfort, arène et debug. Le mannequin reste distinct. La gravité agit dès le tick du garde de debug et au suivant pour le renfort radio. Empreinte du lot 0 inchangée.
 Contrôles communs réussis. Normal 4255/32 · DEBUG 4252/35 · couverture 94.23 %.
+
+## Lot 4 · refactor(ai): separate guard decisions, navigation and snapshot conversion
+
+Empreinte du lot 0 inchangée. Un renfort recréé avec replay_seed rejoue 90 ticks identiques. Les égalités de priorité et la séparation des canaux sont testées. La graine reste facultative.
+Contrôles communs réussis. Normal 4257/32 · DEBUG 4254/35 · couverture 94.24 %.

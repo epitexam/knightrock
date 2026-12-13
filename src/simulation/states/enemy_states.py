@@ -1,10 +1,7 @@
 """State machine states for enemies (AI)."""
 
-import math
 from enum import StrEnum
 from typing import TYPE_CHECKING, cast
-
-import pygame
 
 from src.shared.state_names import StateName
 from src.simulation.boss.state import BossAction
@@ -14,10 +11,10 @@ from src.simulation.perception.alerts import AlertPhase
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
 from src.simulation.physics.platform_graph import RouteStep, Step
-from src.simulation.physics.spatial_hash import collider_box
 from src.simulation.settings import AI, Bark, CombatBrain, EnemyJump
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
+from src.simulation.states.chase_navigation import approach_offset, landing_is_safe, route_to_player
 from src.simulation.states.reaction_states import (
     HurtState,
     KnockbackState,
@@ -361,12 +358,7 @@ class EnemyChaseState(State["Enemy"]):
             return True
         # The ring decides where to stand; flanking mirrors it to the far side.
         # Before the first think there is no ring point, so the side is a seed.
-        desired = entity.tactical_x
-        if not math.isfinite(desired):
-            desired = player_x + entity.engagement_side * AI.ENGAGEMENT_OFFSET_PX
-        elif entity.thought == "flank":
-            desired = 2.0 * player_x - desired
-        to_desired = desired - entity.hitbox.centerx
+        to_desired = approach_offset(entity, player_x)
         if abs(to_desired) < AI.CHASE_STOP_DISTANCE_PX:
             entity.move_axis = 0.0
             entity.facing_right = toward > 0.0
@@ -462,44 +454,10 @@ class EnemyChaseState(State["Enemy"]):
         return True
 
     def _landing_is_safe(self, x: float, landing_y: float | None = None) -> bool:
-        """Whether the move at ``x`` avoids a hazard on the way to its landing.
-
-        A chute onto spikes is not a route, it is a death. With a landing height
-        the band is exactly the travel; without one it is the whole drop reach.
-        The hazard bodies are wired in by the level; an empty set means
-        "nothing known to avoid".
-        """
-        feet = self.entity.hitbox.bottom
-        if landing_y is None:
-            top, bottom = feet, feet + AI.MAX_LEDGE_DROP_PX
-        else:
-            # A margin past the landing: a floor spike whose top is exactly the
-            # landing surface would otherwise be touched only edge to edge.
-            top, bottom = min(feet, landing_y), max(feet, landing_y) + 8.0
-        probe = pygame.FRect(x - 10.0, top, 20.0, max(1.0, bottom - top))
-        for hazard in self.entity.hazard_sprites:
-            box = collider_box(hazard)
-            if box is not None and probe.colliderect(box):
-                return False
-        return True
+        return landing_is_safe(self.entity, x, landing_y)
 
     def _route_to_player(self) -> tuple[RouteStep, ...] | None:
-        """The platform graph's route from here to the player, if any.
-
-        No graph -- a stub, a bare arena -- means "unknown", answered as no
-        route so the old wait-and-turn behaviour is unchanged.
-        """
-        graph = self.entity.platform_graph
-        player = self.entity.player
-        if graph is None or player is None:
-            return None
-        return graph.route(
-            (self.entity.hitbox.centerx, self.entity.hitbox.bottom),
-            (player.hitbox.centerx, player.hitbox.bottom),
-            self.entity.jump_range(),
-            self.entity.jump_apex(),
-            AI.MAX_LEDGE_DROP_PX,
-        )
+        return route_to_player(self.entity)
 
     def _player_ahead(self, player_x: float) -> bool:
         """Whether the target is on the side this enemy is heading to."""

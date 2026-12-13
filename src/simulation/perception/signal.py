@@ -82,6 +82,15 @@ class SignalBoard:
             self.signals.sort(key=lambda item: (-item.priority, item.age))
             del self.signals[self.limit :]
 
+    def limit_channel(self, modality: Modality, limit: int) -> None:
+        items = [item for item in self.signals if item.modality is modality]
+        if len(items) > limit:
+            victim = min(items, key=lambda item: (item.priority, -item.age))
+            for index, item in enumerate(self.signals):
+                if item is victim:
+                    del self.signals[index]
+                    break
+
     def age(self, delta_time: float) -> None:
         """Grow every signal's age and drop the expired ones."""
         if delta_time <= 0.0 or not self.signals:

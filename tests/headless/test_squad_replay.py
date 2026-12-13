@@ -81,3 +81,36 @@ def test_reserve_appears_then_leaves_a_single_interest():
         level.update(DT)
     assert guard in level.groups.fighters
     assert [i.kind for i in level.perception_system.interest_board.interests] == ["corpse"]
+
+
+def test_seeded_reinforcement_replays_from_before_creation():
+    from src.platform.input.input_manager import InputManager
+    from src.simulation.level.level import Level
+
+    level = Level(
+        pygame.Surface((1152, 648)), make_programmatic_level_data(), InputManager(), replay_seed=503
+    )
+    level.spawn_system.reserve_enemies.append(("goblin", (300.0, 100.0)))
+    state = level.save_state()
+
+    def replay():
+        level._release_reserve()
+        guard = level.groups.fighters[-1]
+        history = []
+        for _ in range(90):
+            level.update(DT)
+            history.append(
+                (
+                    guard.patrol_direction,
+                    guard.thought,
+                    guard.state_machine.current_state_name,
+                    guard.save_state().extra,
+                    guard.rng.getstate(),
+                    level.role_coordinator.save_state(),
+                )
+            )
+        return history
+
+    baseline = replay()
+    level.load_state(state)
+    assert replay() == baseline

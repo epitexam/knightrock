@@ -11,7 +11,9 @@ from pygame.sprite import Group
 
 from src.platform.assets import shared_library
 from src.shared.contracts import AssetPort
+from src.simulation.ai.decision_inputs import decision_inputs
 from src.simulation.ai.director import CombatDirector
+from src.simulation.ai.move_selection import best_move
 from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.roles import RoleCoordinator
 from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
@@ -36,23 +38,18 @@ from src.simulation.combat.matchup import (
     remaining_startup,
     timing_of,
 )
+from src.simulation.entities.enemies import snapshot as enemy_snapshot
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import (
     Entity,
     EntitySnapshot,
-    read_as,
-    read_bool,
-    read_float,
-    read_int,
-    read_optional_str,
-    read_str,
 )
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.perception.alerts import AlertBoard
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.belief_map import BeliefMap
 from src.simulation.perception.geometry import eye_point
-from src.simulation.perception.model import PerceptionState, Stimulus, best_stimulus
+from src.simulation.perception.model import PerceptionState, best_stimulus
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
@@ -107,23 +104,6 @@ _FREE_STATES = (
     # It is investigating, not committing: guard up, as a wary person would.
     EnemyState.SUSPICIOUS,
 )
-
-
-def _restore_stimuli(raw: object) -> tuple[Stimulus, ...]:
-    """Rebuild the stimulus tuple from its snapshot, dropping any wrong shape.
-
-    A snapshot may come from an older save or a corrupted file; a stimulus
-    that does not have the six plain fields is skipped rather than trusted.
-    """
-    if not isinstance(raw, tuple):
-        return ()
-    restored: list[Stimulus] = []
-    for entry in raw:
-        # Six fields is the shape before modality and source were added; a
-        # snapshot from that build still restores, without identity.
-        if isinstance(entry, tuple) and len(entry) in (6, 8):
-            restored.append(Stimulus(*entry))
-    return tuple(restored)
 
 
 class PlayerReference(Protocol):
@@ -587,79 +567,15 @@ class Enemy(Entity):
         self.gaze_pitch += max(-step, min(step, desired - self.gaze_pitch))
 
     def _think_inputs(self) -> dict[str, float]:
-        """Everything the decision layer is allowed to weigh, normalised."""
-        player = self.player
-        distance = abs(player.hitbox.centerx - self.hitbox.centerx) if player is not None else 1e9
-        reach = self.vision_range if self.vision_range > 0.0 else 1.0
-        in_reach = 1.0 if self.is_player_in_range(self.attack_range) else 0.0
-        health = self.health / self.max_health if self.max_health > 0.0 else 1.0
-        allies = sum(
-            1
-            for other in self.roster
-            if isinstance(other, Enemy)
-            and other is not self
-            and other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK)
-        )
-        swinging = player is not None and player.combat.is_attacking
-        recovery = (
-            1.0
-            if swinging
-            and player is not None
-            and player.combat.state.sub_state is PhaseState.RECOVERY
-            else 0.0
-        )
-        # A recovering swing is no longer a threat: it is an invitation.
-        attacking = 0.0 if recovery else (1.0 if swinging else 0.0)
-        ally = self.nearest_ally()
-        ally_far = (
-            1.0
-            if ally is None
-            else max(
-                0.0,
-                1.0
-                - min(1.0, abs(ally.hitbox.centerx - self.hitbox.centerx) / AI.REGROUP_RADIUS_PX),
-            )
-        )
-        facing_away = 0.0
-        if player is not None:
-            away = (player.facing_right and player.hitbox.centerx < self.hitbox.centerx) or (
-                not player.facing_right and player.hitbox.centerx > self.hitbox.centerx
-            )
-            facing_away = 1.0 if away else 0.0
-        ally_engaged = any(
-            isinstance(other, Enemy)
-            and other is not self
-            and other.player is player
-            and other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK)
-            for other in self.roster
-        )
-        busy_with_ally = 1.0 if swinging and ally_engaged else 0.0
-        inputs = {
-            "visible": 1.0 if self.perception.visible else 0.0,
-            "player_attacking": attacking,
-            "player_recovery": recovery,
-            "player_facing_away": facing_away,
-            "ally_far": ally_far,
-            "in_reach": in_reach,
-            "not_in_reach": 1.0 - in_reach,
-            "closeness": max(0.0, 1.0 - min(1.0, distance / reach)),
-            "ally_pressure": min(1.0, allies / max(1, AI.MAX_ATTACKERS)),
-            "health": max(0.0, min(1.0, health)),
-            "danger": 1.0 - max(0.0, min(1.0, health)),
-            "pressure": self.pressure,
-            "player_busy_with_ally": busy_with_ally,
-            "incoming_low": 1.0
-            if (incoming := self._incoming_phase()) is not None
-            and incoming.hit.height is Height.LOW
-            else 0.0,
-        }
-        # The type's own bias: a rusher underweights the player's swing, a
-        # skirmisher overweights it. Unknown keys are ignored, not an error,
-        # so a weight can be left in the data after an input is renamed.
-        for key, weight in self.think_weights.items():
-            if key in inputs:
-                inputs[key] = max(0.0, min(1.0, inputs[key] * weight))
-        return inputs
+        allies = 0
+        engaged = False
+        for other in self.roster:
+            if other is self or not isinstance(other, Enemy):
+                continue
+            if other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK):
+                allies += 1
+                engaged |= other.player is self.player
+        return decision_inputs(self, allies, engaged)
 
     def _think(self, delta_time: float) -> None:
         """Run the decision layer with a reaction delay and a commitment.
@@ -1007,28 +923,7 @@ class Enemy(Entity):
         # One matchup summary for the whole choice, not one per candidate.
         interrupt = self.interrupting_move(distance)
         self.render_hints.interrupt_move = interrupt or ""
-        scored: list[tuple[float, str]] = []
-        for move in candidates:
-            if (
-                len(self.recent_moves) >= 2
-                and self.recent_moves[-1] == self.recent_moves[-2] == move.name
-            ):
-                continue  # never three in a row, whatever the table says
-            fit = 1.0 - min(1.0, abs(move.range - distance) / max(move.range, 1.0))
-            reach = 1.0 if distance <= move.range else 0.0
-            repeats = self.recent_moves.count(move.name)
-            blocked = self.blocked_moves.count(move.name)
-            beats_swing = 1.0 if move.name == interrupt else 0.0
-            scored.append(
-                (
-                    reach * 2.0 + fit * move.weight - repeats * 0.5 - blocked * 0.75 + beats_swing,
-                    move.name,
-                )
-            )
-        if not scored:
-            return candidates[0].name
-        scored.sort(key=lambda pair: (-pair[0], pair[1]))
-        return scored[0][1]
+        return best_move(candidates, distance, interrupt, self.recent_moves, self.blocked_moves)
 
     def _tick_guard(self, delta_time: float) -> None:
         """Hold a guard while free to, and switch its height now and then."""
@@ -1254,104 +1149,11 @@ class Enemy(Entity):
         return self.faces(source_center_x)
 
     def save_state(self) -> EntitySnapshot:
-        snapshot = super().save_state()
-        snapshot.extra |= {
-            "guard": None if self.guard is None else self.guard.value,
-            "guard_timer": self.guard_timer,
-            "guard_broken_timer": self.guard_broken_timer,
-            "guard_read": self.guard_read,
-            "guard_reaction_timer": self.guard_reaction_timer,
-            "guard_answered": self.guard_answered,
-            "hit_streak": self.hit_streak,
-            "streak_timer": self.streak_timer,
-            "counter_timer": self.counter_timer,
-            "countering": self.countering,
-            # Perception is a plain scalar record so the rollback dedup token
-            # can see it; an object with a repr of its address could not.
-            "perception_visible": self.perception.visible,
-            "perception_awareness": self.perception.awareness,
-            "perception_phase": self.perception.phase.value,
-            "perception_last_known_x": self.perception.last_known_x,
-            "perception_last_known_y": self.perception.last_known_y,
-            "perception_has_last_known": self.perception.has_last_known,
-            "perception_since_seen": self.perception.since_seen,
-            "perception_last_known_dir": self.perception.last_known_dir,
-            "perception_stimuli": self.perception.stimuli,
-            "gaze_pitch": self.gaze_pitch,
-            "thought": self.thought,
-            "think_timer": self.think_timer,
-            "think_pending": self.think_pending,
-            "think_reaction": self.think_reaction,
-            "think_commit": self.think_commit,
-            "dismissed_timer": self.dismissed_timer,
-            "pressure": self.pressure,
-            "last_heights": self.last_heights,
-            "blocked_moves": self.blocked_moves,
-            "tactical_x": self.tactical_x,
-            "perception_caution_timer": self.perception.caution_timer,
-            "perception_memory_confidence": self.perception.memory_confidence,
-            "boss_phase": self.boss_phase,
-            "boss_introduced": self.boss_introduced,
-            "boss_enraged": self.boss_enraged,
-            "summon_timer": self.summon_timer,
-            "recent_moves": self.recent_moves,
-            "boss_action": self.boss_action,
-            "boss_action_timer": self.boss_action_timer,
-            "boss_resume": self.boss_resume,
-            "support_boost_timer": self.support_boost_timer,
-        }
-        return snapshot
+        return enemy_snapshot.capture(self, super().save_state())
 
     def load_state(self, snapshot: EntitySnapshot) -> None:
         super().load_state(snapshot)
-        extra = snapshot.extra
-        guard = read_optional_str(extra, "guard")
-        self.guard = None if guard is None else Height(guard)
-        self.guard_timer = read_float(extra, "guard_timer", 0.0)
-        self.guard_broken_timer = read_float(extra, "guard_broken_timer", 0.0)
-        self.guard_read = read_str(extra, "guard_read", "")
-        self.guard_reaction_timer = read_float(extra, "guard_reaction_timer", 0.0)
-        self.guard_answered = read_bool(extra, "guard_answered", False)
-        self.hit_streak = read_int(extra, "hit_streak", 0)
-        self.streak_timer = read_float(extra, "streak_timer", 0.0)
-        self.counter_timer = read_float(extra, "counter_timer", 0.0)
-        self.countering = read_bool(extra, "countering", False)
-        self.perception = PerceptionState(
-            visible=read_bool(extra, "perception_visible", False),
-            awareness=read_float(extra, "perception_awareness", 0.0),
-            phase=Phase(read_str(extra, "perception_phase", Phase.UNAWARE.value)),
-            last_known_x=read_float(extra, "perception_last_known_x", 0.0),
-            last_known_y=read_float(extra, "perception_last_known_y", 0.0),
-            has_last_known=read_bool(extra, "perception_has_last_known", False),
-            since_seen=read_float(extra, "perception_since_seen", -1.0),
-            last_known_dir=read_float(extra, "perception_last_known_dir", 0.0),
-            stimuli=_restore_stimuli(extra.get("perception_stimuli", ())),
-            caution_timer=read_float(extra, "perception_caution_timer", 0.0),
-            memory_confidence=read_float(extra, "perception_memory_confidence", 0.0),
-        )
-        self.gaze_pitch = read_float(extra, "gaze_pitch", 0.0)
-        self.thought = read_str(extra, "thought", "")
-        self.think_timer = read_float(extra, "think_timer", 0.0)
-        self.think_pending = read_str(extra, "think_pending", "")
-        self.think_reaction = read_float(extra, "think_reaction", 0.0)
-        self.think_commit = read_float(extra, "think_commit", 0.0)
-        self.dismissed_timer = read_float(extra, "dismissed_timer", 0.0)
-        self.pressure = read_float(extra, "pressure", 0.5)
-        heights = extra.get("last_heights", ())
-        self.last_heights = tuple(str(h) for h in heights) if isinstance(heights, tuple) else ()
-        blocked = extra.get("blocked_moves", ())
-        self.blocked_moves = tuple(str(m) for m in blocked) if isinstance(blocked, tuple) else ()
-        self.tactical_x = read_float(extra, "tactical_x", math.inf)
-        self.boss_phase = read_int(extra, "boss_phase", 0)
-        self.boss_introduced = read_bool(extra, "boss_introduced", False)
-        self.boss_enraged = read_bool(extra, "boss_enraged", False)
-        self.summon_timer = read_float(extra, "summon_timer", 0.0)
-        raw_moves = read_as(extra, "recent_moves", tuple) if "recent_moves" in extra else ()
-        self.recent_moves = tuple(str(name) for name in raw_moves)
-        self.boss_action = read_str(extra, "boss_action", BossAction.ENGAGE.value)
-        self.boss_action_timer = read_float(extra, "boss_action_timer", 0.0)
-        self.boss_resume = read_str(extra, "boss_resume", "")
-        self.support_boost_timer = read_float(extra, "support_boost_timer", 0.0)
+        enemy_snapshot.restore(self, snapshot)
 
     def _on_reset(self) -> None:
         """Forget everything a previous life perceived."""

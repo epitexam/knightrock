@@ -146,6 +146,7 @@ class Level:
         tuning: Tuning | None = None,
         fx_port: FxPort | None = None,
         held_keys: Callable[[], Sequence[bool]] | None = None,
+        replay_seed: int | None = None,
     ) -> None:
         """
         Initialize the level from parsed TMX data and build the world.
@@ -227,7 +228,7 @@ class Level:
         # grid, so that every entity it creates is wired into it from the start.
         self.spatial_hash = SpatialHash(cell_size=World.HASH_CELL_SIZE)
 
-        self.id_factory = IdFactory()
+        self.id_factory = IdFactory(replay_seed=replay_seed)
         self.world_builder = WorldBuilder(
             level_data,
             gameplay_data,

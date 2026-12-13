@@ -429,3 +429,16 @@ def test_the_interest_cap_holds_on_a_shared_board() -> None:
     assert {item.priority for item in board.interests} == {2, 3}
     # Evicting interests never touches the sounds sharing the board.
     assert [s.kind for s in shared.take(Modality.HEARING)] == ["footstep"]
+
+
+def test_equal_priority_and_age_evict_the_first_interest_but_keep_the_noise():
+    from src.simulation.perception.interests import InterestBoard
+    from src.simulation.perception.signal import Modality, Signal, SignalBoard
+
+    signals = SignalBoard(limit=8)
+    board = InterestBoard(signals, limit=2)
+    signals.emit(Signal(Modality.HEARING, "footstep", 0.0, 0.0, 1.0))
+    for x in range(3):
+        board.emit("corpse", float(x), 0.0)
+    assert [s.x for s in board.interests] == [1.0, 2.0]
+    assert [s.kind for s in signals.of(Modality.HEARING)] == ["footstep"]

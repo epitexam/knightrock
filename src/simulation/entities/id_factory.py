@@ -14,9 +14,13 @@ from src.simulation.ecs.table import Handle
 class IdFactory:
     """Allocates entity and projectile ids with separate sequences."""
 
-    def __init__(self, start: int = 0) -> None:
+    def __init__(self, start: int = 0, *, replay_seed: int | None = None) -> None:
+        self.replay_seed = replay_seed
         self._entities = start
         self._projectiles = start
+
+    def seed_for(self, entity_id: str) -> str | None:
+        return None if self.replay_seed is None else f"{self.replay_seed}:{entity_id}"
 
     def entity_id(self) -> str:
         value = self._entities
