@@ -182,10 +182,24 @@ intentional change and with the cause stated.
 
 ## Traversal
 
-The platform graph (`physics/platform_graph.py`) is navigation, not a sense:
-it answers where a surface connects, not what an enemy can perceive. Its route
-is a breadth-first search over surfaces -- measured at about 15 us for 120
-surfaces by `perception_benchmark.py`, so it is cheap but the chase still caches
-the first step for 0.25 s rather than querying every tick. The chase executes one
-edge at a time: walk to the takeoff, leap when aligned, or drop -- and it refuses
-a jump or a drop whose landing band crosses a hazard or ends in the void.
+Patrol, suspicion, search, pursuit and flight share the enemy's `Navigator`
+in `states/chase_navigation.py`. Each state supplies its movement intent. Search
+keeps the original clue and its height when sight memory fades. It assigns
+distinct leads, records a visit on arrival and sweeps in 128 px steps within
+520 px of the clue. Alert phase and the per-type search timer limit the sweep.
+Suspicion counts actual travel toward its 64 px budget.
+
+The static graph in `physics/platform_graph.py` gives the navigator a candidate
+takeoff and landing. The navigator caches the first step for up to 0.25 s.
+Only Goblin and Tooth can jump in the shipped data. A ground-bound enemy can
+still take a safe descent. To tune another type, set `can_jump`, `jump_height`,
+`jump_cooldown`, `chase_speed` and `leap_speed_mult` in `data/gameplay/enemies.json`.
+
+Before committing, `physics/trajectory.py` runs the fixed-step movement solver
+on a separate body. A crossing needs support under the centre of the feet, a
+clear path through the current hazard bounds, and a landing above the death
+border. The solver uses the current geometry of moving platforms and hazards.
+Their future motion, a shove or a hit can still change the outcome.
+An unreachable edge makes a searcher check its own side. A chaser brakes,
+turns once, then rechecks the route as long as it can see the target.
+Cooldown, flight, route and search progress survive rollback.

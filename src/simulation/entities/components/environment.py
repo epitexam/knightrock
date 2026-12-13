@@ -14,8 +14,9 @@ from typing import Protocol
 import pygame
 
 from src.simulation.physics.collisions import CollisionSprite, get_nearby_sprites
-from src.simulation.physics.spatial_hash import SpatialHash, collider_box
-from src.simulation.settings import EnemyJump, Ledge
+from src.simulation.physics.spatial_hash import SpatialHash, collider_box, is_one_way
+from src.simulation.physics.spatial_query import make_query
+from src.simulation.settings import Collision, EnemyJump, GameFeel, Ledge
 
 
 class EnvironmentOwner(Protocol):
@@ -68,6 +69,24 @@ class EnvironmentScanner:
             if box is not None and probe.colliderect(box):
                 return False
         return True
+
+    def low_obstacle_ahead(self) -> bool:
+        """Check the strip between the automatic step and the torso contact sensor."""
+        owner = self.owner
+        box = owner.hitbox
+        height = box.height / 4 - GameFeel.STEP_UP_PX
+        if height <= 0 or not owner.on_surface.get("floor", False):
+            return False
+        width = Collision.PROBE_WIDTH_PX
+        left = box.right if owner._walk_direction() > 0 else box.left - width
+        probe = pygame.FRect(left, box.bottom - box.height / 4, width, height)
+        nearby = make_query(owner.spatial_hash, owner.collision_sprites).get_nearby(box)
+        return any(
+            not is_one_way(tile)
+            and (surface := collider_box(tile)) is not None
+            and probe.colliderect(surface)
+            for tile in nearby
+        )
 
     def find_landing_ahead(
         self, max_dist: float, max_rise: float, max_drop: float

@@ -15,6 +15,7 @@ from src.simulation.entities.enemies.schema import EnemyConfig
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Ledge, Turn
+from src.simulation.states.chase_navigation import Navigator
 from src.simulation.states.enemy_states import EnemyChaseState, EnemyPatrolState, EnemyState
 from src.simulation.states.ledge_state import LedgeState
 from tests.unit.helpers import card_rows, make_card_layer, make_entity
@@ -150,13 +151,13 @@ def test_ledge_exits_once_turned_and_hold_expired() -> None:
     assert entity.velocity.x < 120.0
 
 
-def test_ledge_waits_while_still_facing_the_void() -> None:
+def test_ledge_gives_control_back_even_on_a_narrow_island() -> None:
     entity = _ledge_stub()
     entity.is_at_ledge = Mock(return_value=True)
     state = LedgeState(entity, exit_resolver=lambda: "idle")
     state.enter()
 
-    assert state.update(10.0) is None
+    assert state.update(10.0) == "idle"
 
 
 # --- Enemy wiring --------------------------------------------------------------
@@ -169,6 +170,9 @@ def _patrol_stub(*, at_ledge: bool) -> SimpleNamespace:
         patrol_direction=1,
         patrol_speed=60.0,
         speed=120.0,
+        hazard_sprites=(),
+        navigation=Navigator(),
+        velocity=Vector2(),
         can_jump=False,
         jump_height=0.0,
         facing_right=True,
@@ -176,6 +180,7 @@ def _patrol_stub(*, at_ledge: bool) -> SimpleNamespace:
         on_surface={"floor": True},
         perception=PerceptionState(),
         is_at_ledge=Mock(return_value=at_ledge),
+        low_obstacle_ahead=Mock(return_value=False),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity
         # opts in, and these stubs are fighters that do not.
@@ -242,6 +247,8 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         combat=SimpleNamespace(),
         chase_speed=120.0,
         speed=120.0,
+        navigation=Navigator(),
+        velocity=Vector2(),
         can_jump=False,
         jump_height=0.0,
         face_player=Mock(),
@@ -267,6 +274,7 @@ def _chase_stub(*, at_ledge: bool) -> SimpleNamespace:
         health=10.0,
         max_health=10.0,
         is_at_ledge=Mock(return_value=at_ledge),
+        low_obstacle_ahead=Mock(return_value=False),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity
         # opts in, and these stubs are fighters that do not.

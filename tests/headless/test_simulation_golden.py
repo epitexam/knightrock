@@ -274,7 +274,7 @@ PHYSICS_DIGEST = "79b173a1fa57d86d8c37172635973b8e6dc7c8d2925ae183ecaf6edf6b250d
 # Re-captured 2026-12-12 for the search rework: searchers now pick the
 # likeliest reachable belief cell, mark it checked and inspect hiding spots,
 # which changes what the goblin on the carried platform does.
-RIDE_DIGEST = "b36946a1392a92e2ca994c0f43fb1f93ff39d1e6ce29acd753db5df153482d4f"
+RIDE_DIGEST = "2773440a2171a67bb1e0ea9c6b5b60fd61d687a1d059b4b70c835b7745d96c76"
 RESPAWN_DIGEST = "ecdda9921a050ffb59cc508b060d146c6c7293ec08a1e448c6f3ecb7acc44999"
 
 

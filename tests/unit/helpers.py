@@ -426,3 +426,25 @@ def card_rows(card: CardLayer, sprite: Any) -> list[str] | None:
 SHOWCASE = read_attacks_file(
     Path(__file__).resolve().parents[1] / "data" / "showcase_attacks.json"
 )["showcase"]
+
+
+def navigation_body(bottom: float) -> dict[str, object]:
+    from src.simulation.settings import Physics
+    from src.simulation.states.chase_navigation import Navigator
+
+    floor = pygame.FRect(0, bottom, 800, 64)
+    return {
+        "navigation": Navigator(),
+        "normal_gravity": Physics.GRAVITY,
+        "fall_gravity": Physics.FALL_GRAVITY,
+        "slide_gravity": Physics.GRAVITY * 0.15,
+        "max_slide_speed": Physics.MAX_SLIDE_SPEED,
+        "max_fall_speed": Physics.MAX_FALL_SPEED,
+        "drag_coefficient": Physics.DRAG_COEFFICIENT,
+        "fall_drag_coefficient": Physics.FALL_DRAG_COEFFICIENT,
+        "gravity_scale": 1.0,
+        "fast_fall": False,
+        "death_border_bottom": 0.0,
+        "spatial_hash": None,
+        "collision_sprites": [SimpleNamespace(hitbox=floor, rect=floor, old_hitbox=floor.copy())],
+    }

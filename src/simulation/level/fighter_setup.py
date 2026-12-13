@@ -58,6 +58,7 @@ def wire_fighter(level: Level, fighter: Entity) -> None:
         fighter.attack_director = level.combat_director
         fighter.role_coordinator = level.role_coordinator
         fighter.platform_graph = level.platform_graph
+        fighter.death_border_bottom = level.level_data.config.death_border_bottom
         fighter.hazard_sprites = level.groups.hazard_sprites
         fighter.hide_zones = level.hide_zones
         fighter.summon_reserve = level._release_reserve

@@ -67,6 +67,29 @@ Dans [enemies.json](data/gameplay/enemies.json), copier `enemies.goblin` vers `e
 
 Dans Tiled, donner à l’objet le nom exact `scout`. La propriété booléenne `reserve` diffère son arrivée. Pour un garde placé, `reverse` fixe sa direction initiale. En son absence, le jeu conserve le choix habituel. [WorldBuilder](src/simulation/level/world_builder.py) lit le nom et [fighter_setup](src/simulation/level/fighter_setup.py) centralise la création et les services du niveau.
 
+### Déplacements des adversaires
+
+```mermaid
+flowchart TD
+    Patrol[Patrouille et fuite] -->|Direction| Nav[Navigator]
+    Search[Recherche et suspicion] -->|Dernier indice| Nav
+    Chase[Poursuite] -->|Cible visible et placement| Nav
+    Profile[Capacités de enemies.json] --> Nav
+    Nav -->|Trajet vers un point| Graph[PlatformGraph]
+    Graph -->|Première étape| Nav
+    Nav -->|Saut ou descente envisagé| Probe[predict_landing]
+    Probe -->|Corps de simulation| Motion[move_entity]
+    Motion -->|Trajectoire et appui| Probe
+    Probe -->|Réception vérifiée ou refus| Nav
+    Nav --> Act[Marcher, franchir, attendre ou se replier]
+```
+
+[Les états](src/simulation/states/enemy_states.py) choisissent un objectif. [Le navigateur](src/simulation/states/chase_navigation.py) évalue le trajet avec les capacités du type. `can_jump` autorise le saut. `jump_height` règle la vitesse verticale initiale en px/s, `jump_cooldown` le délai entre deux sauts en secondes et `leap_speed_mult` la vitesse horizontale par rapport à la course. Le gobelin et Tooth sautent. Slime, Shell, Warden et Seer peuvent descendre quand le trajet et l’arrivée sont sûrs.
+
+La recherche conserve le dernier indice jusqu’à la fin du temps alloué au garde. Les points du balayage sont espacés de 128 px, dans un rayon horizontal maximal de 520 px. Le groupe se répartit les destinations et une case est marquée à l’arrivée. La suspicion limite l’approche à 64 px. Ces valeurs se règlent dans [Perception](src/simulation/settings.py).
+
+Lancer `uv run --frozen pytest -q tests/headless/test_enemy_navigation.py` pour contrôler les trajets, les changements d’état et le rejeu. Sur les cartes Tiled, vérifier en plus les plateformes et dangers mobiles. [La projection](src/simulation/physics/trajectory.py) utilise leur géométrie au moment de la décision.
+
 ## Ajouter une carte de campagne
 
 1. Créer une carte orthogonale avec des tuiles de 64 × 64 px dans `assets/data/levels/`. Conserver les chemins relatifs des TSX et des images. Donner à chaque calque un nom unique. `Terrain` porte les collisions et `Platforms` les surfaces franchissables par le dessous.

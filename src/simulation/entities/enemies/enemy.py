@@ -60,6 +60,7 @@ from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Guard as GuardSettings
 from src.simulation.settings import Perception as PerceptionSettings
+from src.simulation.states.chase_navigation import Navigator
 from src.simulation.states.enemy_states import (
     EnemyAmbushState,
     EnemyAttackState,
@@ -213,6 +214,7 @@ class Enemy(Entity):
     platform_graph: PlatformGraph | None = None
     #: Hazard bodies, wired by the level, so a drop can be refused over spikes.
     hazard_sprites: Iterable[pygame.sprite.Sprite] = ()
+    death_border_bottom: float = 0.0
     #: Hiding places of the level: the first thing a search should check.
     hide_zones: tuple[pygame.FRect, ...] = ()
     #: Level exits, wired by the level: where a watcher should stand.
@@ -304,6 +306,7 @@ class Enemy(Entity):
         )
 
         self.config = config
+        self.navigation = Navigator()
         self.player = player_reference
         self.enemy_type = enemy_type
         self.chase_speed = config.chase_speed
@@ -485,15 +488,18 @@ class Enemy(Entity):
         super().turn_around()
         self.patrol_direction *= -1
 
+    def low_obstacle_ahead(self) -> bool:
+        return self._environment.low_obstacle_ahead()
+
     def jump_apex(self) -> float:
         """Reachable height above the feet for the configured hop."""
-        if self.jump_height <= 0.0 or self.normal_gravity <= 0.0:
+        if not self.can_jump or self.jump_height <= 0.0 or self.normal_gravity <= 0.0:
             return 0.0
         return self.jump_height * self.jump_height / (2.0 * self.normal_gravity)
 
     def leap_air_time(self) -> float:
         """Flight seconds of the configured leap back to takeoff height."""
-        if self.jump_height <= 0.0 or self.normal_gravity <= 0.0:
+        if not self.can_jump or self.jump_height <= 0.0 or self.normal_gravity <= 0.0:
             return 0.0
         rise_time = self.jump_height / self.normal_gravity
         if self.fall_gravity <= 0.0:
@@ -501,16 +507,12 @@ class Enemy(Entity):
         return float(rise_time + (2.0 * self.jump_apex() / self.fall_gravity) ** 0.5)
 
     def jump_range(self) -> float:
-        """Horizontal reach of the configured leap at sprint speed.
-
-        Closed-form flight (rise on ``normal_gravity``, fall on
-        ``fall_gravity``) times the boosted leap speed — and the leap
-        glides ballistically (no air steering, see the chase state), so
-        the estimate matches the flight instead of guessing.
-        """
-        if self.jump_height <= 0.0 or self.normal_gravity <= 0.0:
+        """Estimate sprint reach for the graph. The navigator tests the actual flight."""
+        if not self.can_jump or self.jump_height <= 0.0 or self.normal_gravity <= 0.0:
             return 0.0
-        return float(self.speed * self.leap_speed_mult * self.leap_air_time())
+        return float(
+            max(self.speed, self.chase_speed) * self.leap_speed_mult * self.leap_air_time()
+        )
 
     def _animation_name(self) -> str | None:
         """Map the current EnemyState to the config-provided animation."""
@@ -534,6 +536,7 @@ class Enemy(Entity):
             and self.player is not None
             and self.perception.visible
             and self.perception.phase is Phase.ALERT
+            and self.state_machine.current_state_name != EnemyState.LEDGE
             and self.state_machine.current_state_name in _FREE_STATES
         ):
             self.face_player()
@@ -1138,6 +1141,7 @@ class Enemy(Entity):
     def _on_reset(self) -> None:
         """Forget everything a previous life perceived."""
         super()._on_reset()
+        self.navigation = Navigator()
         self.perception = PerceptionState()
         self.gaze_pitch = 0.0
         self._cancel_thought()
@@ -1156,6 +1160,15 @@ class Enemy(Entity):
     def _update_state_machine(self, delta_time: float) -> None:
         """Update AI state machine or apply passive friction if AI is disabled."""
         if self.config.has_ai:
+            if self.state_machine.current_state_name not in (
+                EnemyState.CHASE,
+                EnemyState.PATROL,
+                EnemyState.SEARCH,
+                EnemyState.SUSPICIOUS,
+                EnemyState.FLEE,
+            ):
+                self.navigation.flight_ticks = 0
+                self.navigation.elapse(delta_time)
             self.state_machine.update(delta_time)
         elif self.on_surface["floor"]:
             # No AI means no KnockbackState: passive friction is the only

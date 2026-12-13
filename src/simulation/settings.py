@@ -731,23 +731,13 @@ class Ledge:
 
 
 class EnemyJump:
-    """Chase-hop triggers for jump-capable enemy types (Goblin)."""
+    """Limits on predicting a landing before a grounded takeoff."""
 
-    # Player feet this far above the enemy head count as "above".
     PLAYER_ABOVE_MARGIN_PX = 16.0
-    # Horizontal window inside which the enemy hops toward the player.
     SEEK_RANGE_PX = 220.0
-    # Gap jumps: scan step, level tolerance with the player, deepest
-    # landing below the feet, and safety margins on the physics range.
     GAP_SCAN_STEP_PX = 8.0
-    GAP_LEVEL_PX = 80.0
-    MAX_LANDING_DROP_PX = 160.0
-    RANGE_SAFETY = 0.8
-    RISE_SAFETY = 0.7
-    # Bold moves (jumpers only): drop after a player below when a floor
-    # catches the fall, or leap a slightly-too-wide/too-deep gap.
     DROP_SEEK_PX = 320.0
-    RISK_DROP_PX = 320.0
+    MAX_FLIGHT_TICKS = 120
 
 
 class Separation:
@@ -1009,10 +999,7 @@ class AI:
     #: A search tests body points nearest this, in world px, before it trusts
     #: one sighting: farther away, one clear point is enough evidence.
     DETAIL_DISTANCE_PX = 260.0
-    #: How long a chaser waits at a ledge it cannot cross before turning away,
-    #: and how deep a drop the platform graph is allowed to route through.
     LEDGE_WAIT_S = 1.5
-    MAX_LEDGE_DROP_PX = 400.0
     #: Waiting attackers keep this far from the player, so the fight has a
     #: readable front line instead of a pile of overlapping bodies.
     QUEUE_DISTANCE_PX = 120.0
@@ -1114,10 +1101,7 @@ class Perception:
     #: anchor a hiding spot is worth walking to.
     SEARCHED_MEMORY_S = 20.0
     SEARCH_RADIUS_PX = 520.0
-    #: Points a searching guard sweeps around the last known position, in
-    #: order: the spot itself, then one stride each way. Deterministic, never
-    #: drawn from the entity's random stream.
-    SEARCH_OFFSETS_PX = (0.0, 48.0, -48.0)
+    SEARCH_STRIDE_PX = 128.0
     SUSPICION_DURATION_S = 1.5
     #: The investigation beat: how far a guard dares step toward what it
     #: noticed, how long a scan side lasts, how far it looks, how much a renewed

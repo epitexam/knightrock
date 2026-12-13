@@ -43,16 +43,10 @@ class LedgeState(State[EntityT]):
         self.entity.turn_around()
 
     def update(self, delta_time: float) -> str | None:
-        """Brake while grounded, then leave once the edge is behind us.
-
-        Turning flips the directional probe, so a turned entity normally
-        clears on the first beat: lingering here means it is still facing
-        the void (shoved back, turning into a wall) and it keeps waiting
-        instead of walking off.
-        """
+        """Give control back after the hold, even on a narrow island."""
         if self.entity.on_surface.get("floor", False):
             lerp_velocity(self.entity, 0.0, self.friction, delta_time)
         self.hold_timer -= delta_time
-        if self.hold_timer <= 0.0 and not self.entity.is_at_ledge():
+        if self.hold_timer <= 0.0:
             return self.exit_resolver()
         return None

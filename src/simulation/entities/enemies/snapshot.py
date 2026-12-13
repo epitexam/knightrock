@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from src.simulation.boss.state import BossAction
@@ -16,6 +17,7 @@ from src.simulation.entities.entity import (
 )
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState, Stimulus
+from src.simulation.states.chase_navigation import Navigator
 
 if TYPE_CHECKING:
     from src.simulation.entities.enemies.enemy import Enemy
@@ -41,6 +43,8 @@ def _restore_stimuli(raw: object) -> tuple[Stimulus, ...]:
 def capture(enemy: Enemy, snapshot: EntitySnapshot) -> EntitySnapshot:
     snapshot.extra |= {
         "patrol_direction": enemy.patrol_direction,
+        "navigation": replace(enemy.navigation),
+        "speed": enemy.speed,
         "guard": None if enemy.guard is None else enemy.guard.value,
         "guard_timer": enemy.guard_timer,
         "guard_broken_timer": enemy.guard_broken_timer,
@@ -90,6 +94,8 @@ def capture(enemy: Enemy, snapshot: EntitySnapshot) -> EntitySnapshot:
 
 def restore(enemy: Enemy, snapshot: EntitySnapshot) -> None:
     extra = snapshot.extra
+    enemy.navigation = replace(read_as(extra, "navigation", Navigator))
+    enemy.speed = read_float(extra, "speed", enemy.speed)
     enemy.patrol_direction = read_int(extra, "patrol_direction", enemy.patrol_direction)
     guard = read_optional_str(extra, "guard")
     enemy.guard = None if guard is None else Height(guard)

@@ -58,6 +58,7 @@ class RouteStep:
     kind: Step
     x: float
     landing_y: float
+    landing_x: float | None = None
 
 
 @dataclass(frozen=True)
@@ -134,7 +135,7 @@ class PlatformGraph:
             return None
         if origin == goal:
             return (RouteStep(Step.WALK, target[0], self.surfaces[origin].y),)
-        parents = self._search(origin, goal, jump_range, jump_apex, max_drop)
+        parents = self._search(origin, goal, jump_range, jump_apex, max_drop, target[0])
         if parents is None:
             return None
         return self._steps(parents, origin, goal)
@@ -146,6 +147,7 @@ class PlatformGraph:
         jump_range: float,
         jump_apex: float,
         max_drop: float,
+        target_x: float,
     ) -> dict[int, tuple[int, _Edge]] | None:
         """Breadth-first over surfaces; None when the goal is never reached."""
         parents: dict[int, tuple[int, _Edge]] = {}
@@ -155,7 +157,7 @@ class PlatformGraph:
             current = frontier.popleft()
             if current == goal:
                 return parents
-            for edge in self._edges(current, jump_range, jump_apex, max_drop):
+            for edge in self._edges(current, jump_range, jump_apex, max_drop, target_x):
                 if edge.target in seen:
                     continue
                 seen.add(edge.target)
@@ -171,7 +173,9 @@ class PlatformGraph:
         node = goal
         while node != origin:
             parent, edge = parents[node]
-            chain.append(RouteStep(edge.kind, edge.x, self.surfaces[node].y))
+            landing = self.surfaces[node]
+            landing_x = min(max(edge.x, landing.left), landing.right)
+            chain.append(RouteStep(edge.kind, edge.x, landing.y, landing_x))
             node = parent
         chain.reverse()
         return tuple(chain)
@@ -182,6 +186,7 @@ class PlatformGraph:
         jump_range: float,
         jump_apex: float,
         max_drop: float,
+        target_x: float | None = None,
     ) -> Iterator[_Edge]:
         """Every connection out of one surface for these movement limits."""
         surface = self.surfaces[index]
@@ -189,10 +194,20 @@ class PlatformGraph:
         # dropped through anywhere. Emitting a drop at every sample of a solid
         # floor was a lie: there is nothing to fall through in the middle.
         drop_points = self._samples(surface) if surface.one_way else (surface.left, surface.right)
+        if target_x is not None and abs(surface.right - target_x) < abs(surface.left - target_x):
+            drop_points = drop_points[::-1]
         for x in drop_points:
             below = self._first_below(x, surface.y + 1.0, max_drop)
             if below is not None:
                 yield _Edge(below, Step.DROP, x)
+        if jump_range <= 0 or jump_apex <= 0:
+            return
+        for target, other in enumerate(self.surfaces):
+            if not other.one_way or not 0 < surface.y - other.y <= jump_apex:
+                continue
+            left, right = max(surface.left, other.left), min(surface.right, other.right)
+            if left < right:
+                yield _Edge(target, Step.JUMP, (left + right) * 0.5)
         for edge_x in (surface.left, surface.right):
             yield from self._jumps(index, edge_x, jump_range, jump_apex, max_drop)
 

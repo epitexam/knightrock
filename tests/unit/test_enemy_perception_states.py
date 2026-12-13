@@ -10,6 +10,7 @@ from src.shared.render_hints import RenderHints
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState, Stimulus
 from src.simulation.settings import Turn
+from src.simulation.states.chase_navigation import Navigator
 from src.simulation.states.enemy_states import (
     EnemyChaseState,
     EnemyHurtState,
@@ -30,6 +31,10 @@ def _stub(
     search: float = 1.0,
 ) -> SimpleNamespace:
     return SimpleNamespace(
+        navigation=Navigator(),
+        on_surface={"floor": True},
+        velocity=pygame.Vector2(),
+        can_jump=False,
         render_hints=RenderHints(),
         id="enemy",
         hitbox=pygame.FRect(100.0, 150.0, 40.0, 48.0),
@@ -85,6 +90,7 @@ def _stub(
         plan_move=Mock(return_value="claw_swipe"),
         apply_horizontal_movement=Mock(),
         is_at_ledge=Mock(return_value=False),
+        low_obstacle_ahead=Mock(return_value=False),
         turn_enabled=False,
         turn_delay_s=Turn.DELAY_S,
         turn_min_speed_px_s=Turn.MIN_SPEED_PX_S,
@@ -208,7 +214,7 @@ def test_a_third_searcher_stays_on_patrol_and_the_second_takes_the_next_point() 
     second = EnemySearchState(first)
     second.enter()
     assert second.stalled is False
-    assert second.point_index == 1
+    assert second.point_index == 0
 
     third = _stub(last_known_x=100.0)
     third.roster = (_searcher(), _searcher())
@@ -229,17 +235,23 @@ def test_idle_investigates_a_stimulus_without_a_memory() -> None:
 
 def test_search_picks_the_likeliest_reachable_belief_cell() -> None:
     from src.simulation.perception.belief_map import BeliefMap
+    from src.simulation.physics.platform_graph import RouteStep, Step
 
-    entity = _stub(search=5.0)
+    entity = _stub(last_known_x=304.0, search=5.0)
     belief = BeliefMap(cell_size=32.0)
     belief.seed(100.0, 0.0, 0.5)
     belief.seed(300.0, 0.0, 0.9)
     entity.belief_map = belief
-    entity.platform_graph = SimpleNamespace(route=lambda *args, **kwargs: ("step",))
+    entity.platform_graph = SimpleNamespace(
+        route=lambda *args, **kwargs: (RouteStep(Step.WALK, 304.0, 198.0),)
+    )
     state = EnemySearchState(entity)
     state.enter()
 
     assert state.search_target_x == pytest.approx(304.0)
+    assert (9, 0) not in belief.searched
+    entity.hitbox.centerx = 304.0
+    state.update(1 / 60)
     assert (9, 0) in belief.searched
 
 
@@ -345,6 +357,9 @@ def test_search_reacquires_the_target_and_refuses_to_walk_off_a_ledge() -> None:
     walker.is_at_ledge.return_value = True
     state = EnemySearchState(walker)
     state.enter()
+    state.update(1 / 60)
+    assert walker.move_axis == 0.0
+    walker.is_at_ledge.return_value = False
     state.update(1 / 60)
     assert walker.move_axis == -1.0
 
@@ -452,7 +467,7 @@ def test_evasion_lifts_the_cap_even_after_enter() -> None:
     board.phase = AlertPhase.EVASION
     entity.alert_board = board
     state = EnemySearchState(entity)
-    state.point_index = 99
+    entity.roster = (_searcher("a"), _searcher("b"))
     assert state._stalled_now() is False  # noqa: SLF001
     board.phase = AlertPhase.ALERT
     assert state._stalled_now() is True  # noqa: SLF001

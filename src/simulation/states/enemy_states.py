@@ -10,11 +10,11 @@ from src.simulation.combat.frame_data import move_id
 from src.simulation.perception.alerts import AlertPhase
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import best_stimulus
-from src.simulation.physics.platform_graph import RouteStep, Step
-from src.simulation.settings import AI, Bark, CombatBrain, EnemyJump
+from src.simulation.physics.platform_graph import Step
+from src.simulation.settings import AI, Bark, CombatBrain
 from src.simulation.settings import Combat as CombatSettings
 from src.simulation.settings import Perception as PerceptionSettings
-from src.simulation.states.chase_navigation import approach_offset, landing_is_safe, route_to_player
+from src.simulation.states.chase_navigation import Travel, approach_offset, route_to, stop
 from src.simulation.states.reaction_states import (
     HurtState,
     KnockbackState,
@@ -179,11 +179,20 @@ class EnemyPatrolState(State["Enemy"]):
 
     def update(self, delta_time: float) -> str | None:
         """Update the state, move the enemy, and check for player detection."""
-        # The axis leads: the ledge probe reads it, so it is set before
-        # probing (facing may lag a turn behind and must not steer this).
-        self.entity.move_axis = self.direction
-        if self.entity.is_at_ledge():
+        entity = self.entity
+        if entity.navigation.tick(entity, delta_time):
+            return None
+        entity.move_axis = self.direction
+        travel = entity.navigation.steer(entity)
+        if travel == Travel.BLOCKED:
+            stop(entity)
+            entity.patrol_direction = self.direction
             return EnemyState.LEDGE
+        if travel == Travel.WAIT:
+            stop(entity)
+            return None
+        if travel == Travel.CROSSING:
+            return None
         # A patrol reversal -- the enemy reaching the end of its beat -- is the
         # one enemy pivot that reads well: the fighter is already turning, and
         # nothing about it announces the change. Asked here because this is
@@ -212,36 +221,16 @@ class EnemyPatrolState(State["Enemy"]):
 
 class EnemyChaseState(State["Enemy"]):
     snapshot_fields = (
-        "jump_cooldown_timer",
-        "leap_glide_timer",
         "planned_move",
         "plan_timer",
         "support_timer",
         "ledge_wait_timer",
-        "route_kind",
-        "route_x",
-        "route_y",
-        "route_timer",
-        "route_known",
     )
 
-    """Chase state: the enemy moves towards the player."""
-
-    def __init__(self, entity: Enemy, tags: list[str] | None = None):
-        """Initialize the chase with a ready jump cooldown."""
+    def __init__(self, entity: Enemy, tags: list[str] | None = None) -> None:
         super().__init__(entity, tags or [])
-        # Rollback-safe by construction: plain scalars, auto-captured in
-        # StateMachineSnapshot.state_attrs like every other state scalar.
-        self.jump_cooldown_timer = 0.0
-        self.leap_glide_timer = 0.0
         self.support_timer = 0.0
         self.ledge_wait_timer = 0.0
-        # The graph's first step, cached as plain scalars.
-        self.route_kind = ""
-        self.route_x = 0.0
-        self.route_y = 0.0
-        self.route_timer = 0.0
-        self.route_known = False
         self.planned_move = ""
         self.plan_timer = 0.0
 
@@ -258,10 +247,8 @@ class EnemyChaseState(State["Enemy"]):
             * self.entity.support_speed_mult
             * self.entity.zone_alert_mult
         )
-        self.leap_glide_timer = 0.0
-        # The route cache is from the last chase, a different position: drop it.
-        self.route_timer = 0.0
-        self.route_known = False
+        self.ledge_wait_timer = 0.0
+        self.entity.navigation.route_timer = 0.0
         self.planned_move = self.entity.plan_move() or ""
         self.plan_timer = AI.THINK_INTERVAL_S
 
@@ -287,6 +274,8 @@ class EnemyChaseState(State["Enemy"]):
             return EnemyState.FLEE
         if not self.entity.perception.visible:
             return EnemyState.SEARCH
+        if self.entity.navigation.tick(self.entity, delta_time):
+            return None
         self._support_step(delta_time)
         reach = self._planned_reach(delta_time)
         # Respecting the player's swing means not walking into it, so the wait
@@ -298,19 +287,30 @@ class EnemyChaseState(State["Enemy"]):
         if not self._steer(reach):
             return None
 
-        jumped = self._try_jump(delta_time)
-        at_ledge = self.entity.is_at_ledge()
-        leapt = False
-        if not jumped and at_ledge:
-            leapt = self._try_gap_jump() or self._try_risky_jump()
-            jumped = leapt or self._try_drop()
-        if not jumped and at_ledge:
+        return self._advance(delta_time, reach, self.entity.player.hitbox.midbottom)
+
+    def _advance(
+        self, delta_time: float, reach: float, goal: tuple[float, float]
+    ) -> str | tuple[str, dict[str, object]] | None:
+        entity = self.entity
+        if entity.navigation.flight_ticks:
+            return None
+        ahead = self._player_ahead(goal[0])
+        if entity.is_at_ledge() and (not ahead or entity.is_player_in_range(reach)):
             return self._at_unreachable_ledge(delta_time, reach)
+        travel = entity.navigation.steer(entity, goal if ahead else None)
+        if travel == Travel.BLOCKED:
+            return self._at_unreachable_ledge(delta_time, reach)
+        if travel == Travel.WAIT:
+            stop(entity)
+            return None
+        self.ledge_wait_timer = 0.0
+        if travel == Travel.CROSSING:
+            return None
+        entity.navigation.turned = 0.0
+        entity.apply_horizontal_movement(delta_time)
 
-        if not leapt and not self._glide_step(delta_time):
-            self.entity.apply_horizontal_movement(delta_time)
-
-        if not respecting and self.entity.is_player_in_range(reach):
+        if entity.thought != "respect" and entity.is_player_in_range(reach):
             return self._attack_if_ready()
         return None
 
@@ -389,96 +389,22 @@ class EnemyChaseState(State["Enemy"]):
     def _at_unreachable_ledge(
         self, delta_time: float, reach: float
     ) -> str | tuple[str, dict[str, object]] | None:
-        """At a ledge with no leap or drop to take: wait, strike, or turn.
-
-        The old answer was always to turn around, which walked away from a
-        player standing on the other side of a gap the enemy cannot cross.
-        Waiting at the edge keeps the pressure on and never walks into the void;
-        turning is only right when the target really is behind.
-        """
         entity = self.entity
-        player = entity.player
+        direction = entity.move_axis
+        stop(entity)
         if entity.thought == "respect":
-            entity.move_axis = 0.0
-            entity.apply_horizontal_movement(delta_time)
             return None
-        if player is not None and entity.is_player_in_range(reach):
+        if entity.player is not None and entity.is_player_in_range(reach):
             return self._attack_if_ready()
-        if player is not None and self._player_ahead(player.hitbox.centerx):
-            step = self._cached_step(delta_time)
-            if step is None and self.entity.platform_graph is not None:
-                # The platform graph already knows there is no way there from
-                # this edge: turning is not panic, it is the only move.
-                return EnemyState.LEDGE
-            if step is not None and self._follow_step(step, delta_time):
-                return None
-            # Hold the edge long enough to be read as intent, not forever: the
-            # wait expires into the old turn, which is the only way to try
-            # another route without executing the whole graph.
-            if self.ledge_wait_timer <= 0.0:
-                self.ledge_wait_timer = AI.LEDGE_WAIT_S
-            self.ledge_wait_timer -= delta_time
-            if self.ledge_wait_timer > 0.0:
-                entity.move_axis = 0.0
-                entity.face_player()
-                entity.apply_horizontal_movement(delta_time)
-                return None
-        return EnemyState.LEDGE
-
-    def _cached_step(self, delta_time: float) -> RouteStep | None:
-        """The graph's first step, refreshed a few times a second.
-
-        A route query is a breadth-first search over every surface; running it
-        every tick at every ledge is wasteful when the answer barely moves.
-        The cache holds only the first step, as plain scalars, so it snapshots.
-        """
-        self.route_timer = max(0.0, self.route_timer - delta_time)
-        if self.route_timer <= 0.0:
-            route = self._route_to_player()
-            self.route_timer = AI.ROUTE_REFRESH_S
-            self.route_known = True
-            if route is None:
-                self.route_kind = ""
-                self.route_x = 0.0
-                self.route_y = 0.0
-            else:
-                first = route[0]
-                self.route_kind = first.kind.value
-                self.route_x = first.x
-                self.route_y = first.landing_y
-        if not self.route_known or not self.route_kind:
+        if entity.navigation.turned == direction:
             return None
-        return RouteStep(Step(self.route_kind), self.route_x, self.route_y)
-
-    def _follow_step(self, step: RouteStep, delta_time: float) -> bool:
-        """Take the graph's first step: walk to it, then leap or drop.
-
-        The graph already planned the whole route; the local solver only has
-        to execute one edge. A jump waits until it is lined up with the takeoff
-        point; a jump or a drop is only taken when the landing below is clear.
-        """
-        direction = 1.0 if step.x >= self.entity.hitbox.centerx else -1.0
-        aligned = abs(step.x - self.entity.hitbox.centerx) <= AI.CHASE_STOP_DISTANCE_PX
-        if step.kind is Step.JUMP and aligned:
-            if not self._landing_is_safe(step.x, step.landing_y):
-                return False
-            self.entity.move_axis = direction
-            context = self._leap_context()
-            if context is not None:
-                self._leap(self.entity, direction)
-                return True
-        if step.kind is Step.DROP and not self._landing_is_safe(step.x, step.landing_y):
-            return False
-        self.entity.move_axis = direction
-        self.entity.facing_right = direction > 0.0
-        self.entity.apply_horizontal_movement(delta_time)
-        return True
-
-    def _landing_is_safe(self, x: float, landing_y: float | None = None) -> bool:
-        return landing_is_safe(self.entity, x, landing_y)
-
-    def _route_to_player(self) -> tuple[RouteStep, ...] | None:
-        return route_to_player(self.entity)
+        if entity.platform_graph is None:
+            self.ledge_wait_timer += delta_time
+            if self.ledge_wait_timer < AI.LEDGE_WAIT_S:
+                return None
+        entity.navigation.turned = direction
+        entity.patrol_direction = 1 if direction > 0 else -1
+        return EnemyState.LEDGE
 
     def _player_ahead(self, player_x: float) -> bool:
         """Whether the target is on the side this enemy is heading to."""
@@ -495,9 +421,7 @@ class EnemyChaseState(State["Enemy"]):
         branch chain and the complexity stays under the limit.
         """
         entity = self.entity
-        if entity.thought == "hop" and entity.can_jump and entity.on_surface.get("floor", False):
-            # A low sweep is answered by leaving the ground.
-            entity.velocity.y = -entity.jump_height
+        if entity.thought == "hop" and entity.navigation.hop(entity):
             entity.move_axis = 0.0
             return True
         if entity.thought == "respect":
@@ -552,178 +476,6 @@ class EnemyChaseState(State["Enemy"]):
             # knowledge of the receiver's type.
             other.receive_support(AI.SUPPORT_HEAL_PER_S, AI.SUPPORT_BOOST_S)
 
-    def _glide_step(self, delta_time: float) -> bool:
-        """Ballistic leap flight: no air steering while the timer runs.
-
-        The leap's sprint speed is only honest if nothing drags it back
-        to cruise mid-flight, so steering pauses until touchdown (contacts
-        clear the timer) or the computed air time expires.
-        """
-        if self.leap_glide_timer <= 0.0:
-            return False
-        if self.entity.on_surface.get("floor", False):
-            self.leap_glide_timer = 0.0
-            return False
-        self.leap_glide_timer = max(0.0, self.leap_glide_timer - delta_time)
-        return True
-
-    def _try_jump(self, delta_time: float) -> bool:
-        """Hop at a wall or up toward the player (jump-capable types only).
-
-        A plain grounded impulse — no buffer, no coyote, no double jump:
-        the full ``JumpEntity`` protocol stays a player privilege. Jumpers
-        even clear gaps this way: a hop starts before the ledge guard runs,
-        so airborne ledge checks stay quiet.
-        """
-        self.jump_cooldown_timer = max(0.0, self.jump_cooldown_timer - delta_time)
-        entity = self.entity
-        if (
-            not entity.can_jump
-            or entity.jump_height <= 0.0
-            or not entity.on_surface.get("floor", False)
-            or self.jump_cooldown_timer > 0.0
-        ):
-            return False
-        wall_ahead = (entity.move_axis > 0.0 and entity.on_surface.get("right", False)) or (
-            entity.move_axis < 0.0 and entity.on_surface.get("left", False)
-        )
-        player = entity.player
-        player_above = (
-            player is not None
-            and player.hitbox.bottom < entity.hitbox.top - EnemyJump.PLAYER_ABOVE_MARGIN_PX
-            and abs(player.hitbox.centerx - entity.hitbox.centerx) < EnemyJump.SEEK_RANGE_PX
-        )
-        if not (wall_ahead or player_above):
-            return False
-        entity.velocity.y = -entity.jump_height
-        self.jump_cooldown_timer = entity.jump_cooldown
-        return True
-
-    def _try_gap_jump(self) -> bool:
-        """Leap the void when the player waits on a reachable far side.
-
-        Only at a ledge, only level with the player (chasing someone down
-        a pit is suicide — the ledge guard turns instead), and only when a
-        landing sits inside the physics-derived hop range. The horizontal
-        chase axis already points across, so the flight carries over.
-        """
-        context = self._leap_context()
-        player = self.entity.player
-        if context is None or player is None:
-            return False
-        entity, direction, hop_range = context
-        ahead = (player.hitbox.centerx - entity.hitbox.centerx) * direction
-        if ahead <= 0.0 or ahead > self._sight_range(entity):
-            return False
-        if abs(player.hitbox.bottom - entity.hitbox.bottom) > EnemyJump.GAP_LEVEL_PX:
-            return False
-        safe_range = hop_range * EnemyJump.RANGE_SAFETY
-        landing = entity.find_landing_ahead(
-            safe_range,
-            entity.jump_apex() * EnemyJump.RISE_SAFETY,
-            EnemyJump.MAX_LANDING_DROP_PX,
-        )
-        if landing is None or landing[0] > safe_range:
-            return False
-        self._leap(entity, direction)
-        return True
-
-    def _leap_context(self) -> tuple[Enemy, float, float] | None:
-        """Shared preconditions for void leaps: jumper, ready, grounded.
-
-        Returns (entity, direction, hop_range) or None. The cooldown was
-        already ticked by ``_try_jump`` this tick; every leap below honors
-        it without re-ticking.
-        """
-        entity = self.entity
-        if (
-            not entity.can_jump
-            or entity.jump_height <= 0.0
-            or self.jump_cooldown_timer > 0.0
-            or entity.move_axis == 0.0
-            or not entity.on_surface.get("floor", False)
-        ):
-            return None
-        direction = 1.0 if entity.move_axis > 0.0 else -1.0
-        return entity, direction, entity.jump_range()
-
-    @staticmethod
-    def _sight_range(entity: Enemy) -> float:
-        """How far ahead the leap cares about the player: vision, else SEEK."""
-        return entity.vision_range or EnemyJump.SEEK_RANGE_PX
-
-    def _leap(self, entity: Enemy, direction: float) -> None:
-        """Fire the leap: vertical impulse plus a sprint boost forward.
-
-        The boost is what carries running jumps past a standing hop's
-        range — ``jump_range`` already counts it, and the glide timer
-        below keeps air steering from dragging it back to cruise, so the
-        brain only attempts leaps the legs can actually finish.
-        """
-        entity.velocity.y = -entity.jump_height
-        entity.velocity.x = direction * entity.speed * entity.leap_speed_mult
-        self.jump_cooldown_timer = entity.jump_cooldown
-        self.leap_glide_timer = float(entity.leap_air_time())
-
-    def _try_risky_jump(self) -> bool:
-        """Leap a slightly-too-wide or slightly-too-deep gap anyway.
-
-        The safe jump above already declined: the landing sits past the
-        margined range (but inside the raw physics range) or drops deeper
-        than ``MAX_LANDING_DROP_PX`` (but above ``RISK_DROP_PX``). Genuine
-        gamble — drag or a short takeoff can still eat it — so it only
-        fires with the player committed ahead, never blindly.
-        """
-        context = self._leap_context()
-        player = self.entity.player
-        if context is None or player is None:
-            return False
-        entity, direction, hop_range = context
-        ahead = (player.hitbox.centerx - entity.hitbox.centerx) * direction
-        if ahead <= 0.0 or ahead > self._sight_range(entity):
-            return False
-        depth = player.hitbox.bottom - entity.hitbox.bottom
-        if depth < -entity.jump_apex() or depth > EnemyJump.RISK_DROP_PX:
-            return False
-        landing = entity.find_landing_ahead(
-            hop_range,
-            entity.jump_apex(),
-            EnemyJump.RISK_DROP_PX,
-        )
-        if landing is None or landing[0] > hop_range:
-            return False
-        self._leap(entity, direction)
-        return True
-
-    def _try_drop(self) -> bool:
-        """Walk off after a player below when a floor catches the fall.
-
-        No impulse, no cooldown: the chase simply keeps walking and gravity
-        does the rest. A bottomless probe (no landing within ``DROP_SEEK``)
-        declines — that way lies the death border, and the ledge guard
-        turns instead.
-        """
-        entity = self.entity
-        player = entity.player
-        if (
-            player is None
-            or not entity.can_jump
-            or entity.move_axis == 0.0
-            or not entity.on_surface.get("floor", False)
-        ):
-            return False
-        direction = 1.0 if entity.move_axis > 0.0 else -1.0
-        ahead = (player.hitbox.centerx - entity.hitbox.centerx) * direction
-        if ahead <= 0.0 or ahead > self._sight_range(entity):
-            return False
-        depth = player.hitbox.bottom - entity.hitbox.bottom
-        if depth <= 0.0 or depth > EnemyJump.DROP_SEEK_PX:
-            return False
-        return (
-            entity.find_landing_ahead(EnemyJump.SEEK_RANGE_PX, 0.0, EnemyJump.DROP_SEEK_PX)
-            is not None
-        )
-
 
 class EnemySuspiciousState(State["Enemy"]):
     """Something was glimpsed or heard: investigate it, then decide.
@@ -740,6 +492,7 @@ class EnemySuspiciousState(State["Enemy"]):
         "target_x",
         "target_y",
         "approached_px",
+        "last_x",
         "scan_timer",
         "renewed",
     )
@@ -757,6 +510,7 @@ class EnemySuspiciousState(State["Enemy"]):
         self.target_x = 0.0
         self.target_y = 0.0
         self.approached_px = 0.0
+        self.last_x = entity.hitbox.centerx
         self.scan_timer = 0.0
         self.renewed = False
 
@@ -764,6 +518,7 @@ class EnemySuspiciousState(State["Enemy"]):
         entity = self.entity
         self.timer = entity.suspicion_duration
         self.approached_px = 0.0
+        self.last_x = entity.hitbox.centerx
         self.scan_timer = 0.0
         self.renewed = False
         self.target_x, self.target_y = self._source()
@@ -791,23 +546,26 @@ class EnemySuspiciousState(State["Enemy"]):
         self.scan_timer = 0.0
 
     def _step(self, delta_time: float) -> None:
-        """Walk a few steps toward the source, never off an edge."""
         entity = self.entity
+        self.approached_px += abs(entity.hitbox.centerx - self.last_x)
+        self.last_x = entity.hitbox.centerx
+        if entity.navigation.tick(entity, delta_time):
+            return
         offset = self.target_x - entity.hitbox.centerx
-        if (
-            abs(offset) <= AI.CHASE_STOP_DISTANCE_PX
-            or self.approached_px >= PerceptionSettings.SUSPICION_APPROACH_PX
-        ):
-            entity.move_axis = 0.0
+        remaining = PerceptionSettings.SUSPICION_APPROACH_PX - self.approached_px
+        if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX or remaining <= 0.0:
+            stop(entity)
             self._scan(delta_time)
             return
-        before = entity.hitbox.centerx
         entity.move_axis = 1.0 if offset > 0.0 else -1.0
-        if entity.is_at_ledge():
-            entity.move_axis = 0.0
-            return
-        entity.apply_horizontal_movement(delta_time)
-        self.approached_px += abs(entity.hitbox.centerx - before)
+        travel = entity.navigation.steer(entity, (self.target_x, self.target_y), limit=remaining)
+        if travel == Travel.WALK:
+            entity.apply_horizontal_movement(delta_time)
+            if delta_time > 0 and abs(entity.velocity.x) * delta_time > remaining:
+                entity.velocity.x = entity.move_axis * remaining / delta_time
+        elif travel != Travel.CROSSING:
+            stop(entity)
+            self._scan(delta_time)
 
     def _scan(self, delta_time: float) -> None:
         """Look either side of the source, slowly enough to read as looking."""
@@ -848,13 +606,7 @@ class EnemySuspiciousState(State["Enemy"]):
 
 
 class EnemySearchState(State["Enemy"]):
-    """Sweep the last place the target was seen, then give up.
-
-    One point is not a search: the guard walks to the remembered position, then
-    to a few deterministic offsets around it, so a player who slipped one step
-    to the side is still found. The point index is in ``snapshot_fields`` so a
-    rewind resumes the same sweep.
-    """
+    """Sweep from a fixed clue until the encounter's search budget runs out."""
 
     snapshot_fields = (
         "timer",
@@ -862,29 +614,39 @@ class EnemySearchState(State["Enemy"]):
         "point_index",
         "stalled",
         "search_target_x",
+        "search_target_y",
         "phase_at_enter",
+        "anchor_x",
+        "anchor_y",
+        "sweep_sign",
+        "hide_cursor",
+        "watching",
+        "fallback_x",
+        "sweep_distance",
     )
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         entity = self.entity
+        entity.speed = entity.patrol_speed
+        entity.navigation.route_timer = 0.0
         self.phase_at_enter = self._phase_name()
-        # A hunted player gets a long, aggressive search; once the zone falls to
-        # caution, the squad gives up sooner and goes back to patrolling.
         self.timer = entity.search_duration * self._phase_factor(self.phase_at_enter)
         self.direction = float(entity.patrol_direction)
-        # Staggered start: the guards already searching have claimed the first
-        # points around the remembered spot, so this one takes the next.
-        self.point_index = _searchers(entity)
-        self.search_target_x = self._pick_point()
-        # Two searchers are enough. A third would converge on the same spot and
-        # leave the rest of the level unwatched; it stays on patrol instead --
-        # unless it is the one watching an exit, or the zone is in full evasion.
-        self.stalled = (
-            self.point_index >= AI.MAX_SEARCHERS
-            and self.phase_at_enter != AlertPhase.EVASION.value
-            and self._watcher_x() is None
-        )
-        entity.speed = entity.patrol_speed
+        perception = entity.perception
+        self.anchor_x: float | None = None
+        self.anchor_y = entity.hitbox.centery
+        if perception.has_last_known:
+            self.anchor_x, self.anchor_y = perception.last_known_x, perception.last_known_y
+        elif stimulus := best_stimulus(perception.stimuli, PerceptionSettings.INVESTIGABLE_STIMULI):
+            self.anchor_x, self.anchor_y = stimulus.x, stimulus.y
+        self.sweep_sign = -1.0 if perception.last_known_dir < 0 else 1.0
+        self.point_index = 0
+        self.hide_cursor = 0
+        self.sweep_distance = 0.0
+        self.fallback_x: float | None = None
+        self.watching = False
+        self.stalled = self._stalled_now()
+        self._pick_point()
 
     def _phase(self) -> AlertPhase | None:
         """The encounter phase, when the level gave this enemy a board."""
@@ -916,116 +678,125 @@ class EnemySearchState(State["Enemy"]):
             key=lambda other: other.id,
         )
 
-    def _watcher_x(self) -> float | None:
-        """The exit this searcher guards, if it is the squad's watcher.
-
-        The last ranked searcher watches an exit once the squad has two, so one
-        keeps sweeping while another holds the way out. Rank, not reservation,
-        as everywhere else: nothing shared to snapshot.
-        """
+    def _watcher(self) -> tuple[float, float] | None:
         exits = self.entity.exit_points
+        if not exits:
+            return None
         ordered = self._ordered_searchers()
-        if not exits or len(ordered) < 2 or ordered[-1] is not self.entity:
+        if len(ordered) < 2 or ordered[-1] is not self.entity:
             return None
-        nearest = min(exits, key=lambda point: abs(point[0] - self.entity.hitbox.centerx))[0]
-        anchor = self._anchor_x()
-        if anchor is not None and abs(nearest - anchor) > PerceptionSettings.SEARCH_RADIUS_PX:
-            # Too far to be part of this search: better to sweep than to
-            # abandon the area and cross the whole level.
-            return None
-        return nearest
+        nearest = min(exits, key=lambda point: abs(point[0] - self.entity.hitbox.centerx))
+        return nearest if self._in_radius(nearest[0]) else None
 
-    def _stalled_now(self) -> bool:
-        """Whether this searcher should give up now (a hunt keeps everyone)."""
-        if self._phase() is AlertPhase.EVASION:
-            return False
-        if self._watcher_x() is not None:
-            return False  # holding an exit is a job, not a surplus searcher
-        return self.point_index >= AI.MAX_SEARCHERS
-
-    def _pick_point(self) -> float | None:
-        """The next place to check: likeliest belief, then a hiding spot.
-
-        Reachability is asked of the platform graph, so a searcher never heads
-        for a cell it cannot get to. Every chosen cell is marked as searched in
-        the shared belief, which is what turns a squad's orbit into a sweep.
-        """
-        watched = self._watcher_x()
-        if watched is not None:
-            return watched
-        belief = self.entity.belief_map
-        if belief is not None:
-            for key in belief.top_cells(8):
-                x, y = belief.center_of(key)
-                if self._reachable(x, y):
-                    belief.mark_searched(key)
-                    return x
-        anchor = self._anchor_x()
-        if anchor is not None:
-            for zone in self.entity.hide_zones:
-                if abs(zone.centerx - anchor) > PerceptionSettings.SEARCH_RADIUS_PX:
-                    continue
-                if not self._reachable(zone.centerx, zone.centery):
-                    continue
-                if belief is not None:
-                    belief.mark_searched_at(zone.centerx, zone.centery)
-                return zone.centerx
-        return None
-
-    def _reachable(self, x: float, y: float) -> bool:
-        """Whether the terrain graph connects this searcher to (x, y)."""
-        graph = self.entity.platform_graph
-        if graph is None:
-            return True
-        route = graph.route(
-            (self.entity.hitbox.centerx, self.entity.hitbox.bottom),
-            (x, y),
-            self.entity.jump_range(),
-            self.entity.jump_apex(),
-            AI.MAX_LEDGE_DROP_PX,
+    def _in_radius(self, x: float) -> bool:
+        return (
+            self.anchor_x is None or abs(x - self.anchor_x) <= PerceptionSettings.SEARCH_RADIUS_PX
         )
-        return route is not None
 
     def _slot(self) -> int | None:
-        """This searcher's place among the squad, or None when it is alone.
-
-        A rank rather than a reservation: the roster and the ids are stable, so
-        two searchers compute different slots every tick without any shared
-        state to snapshot. It is not a full claim system -- a searcher that
-        leaves frees its slot for the next rank -- but it stops the whole squad
-        from converging on one point.
-        """
-        searchers = [
-            other
-            for other in self.entity.roster
-            if other.state_machine.current_state_name == EnemyState.SEARCH
-        ]
-        if len(searchers) <= 1:
+        ordered = self._ordered_searchers()
+        if len(ordered) <= 1:
             return None
-        ordered = sorted(searchers, key=lambda other: other.id)
-        return next((index for index, other in enumerate(ordered) if other is self.entity), 0)
+        return next((i for i, other in enumerate(ordered) if other is self.entity), len(ordered))
 
-    def _anchor_x(self) -> float | None:
-        """What the sweep is centred on: the remembered player, else a stimulus.
+    def _stalled_now(self) -> bool:
+        if self._phase() is AlertPhase.EVASION or self._watcher() is not None:
+            return False
+        return (self._slot() or 0) >= AI.MAX_SEARCHERS
 
-        A corpse or a shout is a lead even when the player was never seen, and
-        it is investigated without pretending it was the player's position.
-        """
-        perception = self.entity.perception
-        if perception.has_last_known:
-            return perception.last_known_x
-        stimulus = best_stimulus(perception.stimuli, PerceptionSettings.INVESTIGABLE_STIMULI)
-        return None if stimulus is None else stimulus.x
+    def _available(self, x: float, y: float) -> bool:
+        if not self._in_radius(x):
+            return False
+        for other in self._ordered_searchers():
+            if other is self.entity:
+                continue
+            state = getattr(other.state_machine, "current_state", None)
+            if (
+                isinstance(state, EnemySearchState)
+                and state.search_target_x == x
+                and state.search_target_y == y
+            ):
+                return False
+        return self.entity.platform_graph is None or route_to(self.entity, (x, y)) is not None
+
+    def _pick_point(self) -> None:
+        self.search_target_x: float | None = None
+        self.search_target_y = self.anchor_y
+        self.fallback_x = None
+        watched = self._watcher()
+        self.watching = watched is not None
+        if watched is not None:
+            self.search_target_x, self.search_target_y = watched
+            return
+        belief = self.entity.belief_map
+        if belief is not None and self.point_index < 2:
+            for key in belief.top_cells(8):
+                x, y = belief.center_of(key)
+                if self._available(x, y):
+                    self.search_target_x, self.search_target_y = x, y
+                    return
+        zones = self.entity.hide_zones
+        while self.hide_cursor < len(zones):
+            zone = zones[self.hide_cursor]
+            self.hide_cursor += 1
+            if self._available(zone.centerx, zone.centery):
+                self.search_target_x, self.search_target_y = zone.center
+                return
 
     def _target_x(self) -> float:
-        direction = self.entity.perception.last_known_dir
-        offsets = PerceptionSettings.SEARCH_OFFSETS_PX
-        if direction < 0.0:
-            offsets = (offsets[0], -offsets[1], -offsets[2])
-        slot = self._slot()
-        index = self.point_index if slot is None else slot
-        anchor = self._anchor_x() or 0.0
-        return anchor + offsets[index % len(offsets)]
+        if self.search_target_x is not None:
+            return self.search_target_x
+        if self.fallback_x is not None:
+            return self.fallback_x
+        anchor = self.anchor_x or 0.0
+        slot = self._slot() or 0
+        distance = min(
+            PerceptionSettings.SEARCH_RADIUS_PX,
+            self.sweep_distance + slot * PerceptionSettings.SEARCH_STRIDE_PX,
+        )
+        return anchor + (1 if slot % 2 == 0 else -1) * self.sweep_sign * distance
+
+    def _at_destination(self, target_x: float) -> bool:
+        entity = self.entity
+        if not entity.on_surface["floor"]:
+            return False
+        if entity.platform_graph is None:
+            return True
+        route = route_to(entity, (target_x, self.search_target_y))
+        return route is None or route[0].kind == Step.WALK
+
+    def _arrive(self, target_x: float) -> None:
+        entity = self.entity
+        stop(entity)
+        self.point_index += 1
+        if self.watching and self._watcher() is not None:
+            side = 1.0 if self.point_index % 2 == 0 else -1.0
+            entity.face_towards(target_x + side * PerceptionSettings.SUSPICION_SCAN_RANGE_PX)
+            return
+        entity.face_towards(target_x)
+        if self.search_target_x is not None and entity.belief_map is not None and not self.watching:
+            entity.belief_map.mark_searched_at(target_x, self.search_target_y)
+        if self.search_target_x is None:
+            if abs(target_x - (self.anchor_x or 0.0)) >= PerceptionSettings.SEARCH_RADIUS_PX:
+                self.sweep_sign *= -1
+                self.sweep_distance = 0.0
+            else:
+                self.sweep_distance += PerceptionSettings.SEARCH_STRIDE_PX
+        self._pick_point()
+
+    def _divert(self) -> None:
+        entity = self.entity
+        stop(entity)
+        self.watching = False
+        self.search_target_x = None
+        self.search_target_y = entity.hitbox.centery
+        self.sweep_sign = -self.direction
+        self.point_index += 1
+        self.sweep_distance = PerceptionSettings.SEARCH_STRIDE_PX
+        anchor = self.anchor_x or 0.0
+        radius = PerceptionSettings.SEARCH_RADIUS_PX
+        back = entity.hitbox.centerx + self.sweep_sign * self.sweep_distance
+        self.fallback_x = max(anchor - radius, min(anchor + radius, back))
 
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
@@ -1033,50 +804,34 @@ class EnemySearchState(State["Enemy"]):
             return EnemyState.CHASE
         current_phase = self._phase_name()
         if current_phase != self.phase_at_enter:
-            # The zone changed rung mid-search: keep the elapsed proportion by
-            # rescaling what is left to the new phase's pace.
-            old = self._phase_factor(self.phase_at_enter)
-            self.timer *= self._phase_factor(current_phase) / old
+            self.timer *= self._phase_factor(current_phase) / self._phase_factor(
+                self.phase_at_enter
+            )
             self.phase_at_enter = current_phase
-        self.stalled = self._stalled_now()
-        # A watcher has a job even without a lead to sweep from.
-        if self.stalled or (self._anchor_x() is None and self._watcher_x() is None):
-            return EnemyState.PATROL
         self.timer -= delta_time
-        if self.timer <= 0.0:
+        if entity.navigation.tick(entity, delta_time):
+            return None
+        self.stalled = self._stalled_now()
+        if self.stalled or self.timer <= 0.0 or (self.anchor_x is None and not self.watching):
             return EnemyState.PATROL
-        target_x = self.search_target_x
-        if target_x is None:
-            # The belief was refused (nothing reachable) or is empty: fall back
-            # to the plain sweep around the anchor instead of chasing it anyway.
-            target_x = self._target_x()
+        target_x = self._target_x()
         offset = target_x - entity.hitbox.centerx
-        if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX:
-            entity.move_axis = 0.0
-            watched = self._watcher_x()
-            if watched is not None:
-                # A watcher holds its post and looks either side of it.
-                side = (
-                    PerceptionSettings.SUSPICION_SCAN_RANGE_PX
-                    if self.point_index % 2
-                    else -PerceptionSettings.SUSPICION_SCAN_RANGE_PX
-                )
-                entity.face_towards(watched + side)
-            else:
-                entity.face_towards(target_x)
-            # Reached this point: look around from the next one.
-            self.point_index += 1
-            self.search_target_x = self._pick_point()
+        if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX and self._at_destination(target_x):
+            self._arrive(target_x)
             return None
         self.direction = 1.0 if offset > 0.0 else -1.0
         entity.move_axis = self.direction
-        # Reversing at a ledge keeps the search on its side of the gap: chasing
-        # a remembered position into the void is not a search, it is a fall.
-        if entity.is_at_ledge():
-            self.direction *= -1.0
-            entity.move_axis = self.direction
-        entity.facing_right = self.direction > 0.0
-        entity.apply_horizontal_movement(delta_time)
+        limit = PerceptionSettings.SEARCH_RADIUS_PX + self.direction * (
+            (self.anchor_x if self.anchor_x is not None else target_x) - entity.hitbox.centerx
+        )
+        travel = entity.navigation.steer(entity, (target_x, self.search_target_y), limit=limit)
+        if travel == Travel.BLOCKED:
+            self._divert()
+        elif travel == Travel.WAIT:
+            stop(entity)
+        elif travel == Travel.WALK:
+            entity.facing_right = entity.move_axis > 0
+            entity.apply_horizontal_movement(delta_time)
         return None
 
     def exit(self, next_state: str | None = None) -> None:
@@ -1139,6 +894,8 @@ class EnemyFleeState(State["Enemy"]):
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
         self.timer -= delta_time
+        if entity.navigation.tick(entity, delta_time):
+            return None
         if self.timer <= 0.0:
             return EnemyState.IDLE
         player = entity.player
@@ -1146,13 +903,12 @@ class EnemyFleeState(State["Enemy"]):
             self.direction = 1.0 if player.hitbox.centerx > entity.hitbox.centerx else -1.0
             self.direction *= -1.0
             entity.facing_right = self.direction > 0.0
-        # A cornered enemy stops at the edge: running into the void is not
-        # fleeing, and the player would just get the kill for free.
-        if entity.is_at_ledge():
-            entity.move_axis = 0.0
-            return None
         entity.move_axis = self.direction
-        entity.apply_horizontal_movement(delta_time)
+        travel = entity.navigation.steer(entity)
+        if travel == Travel.WALK:
+            entity.apply_horizontal_movement(delta_time)
+        elif travel != Travel.CROSSING:
+            stop(entity)
         return None
 
     def exit(self, next_state: str | None = None) -> None:

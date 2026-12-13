@@ -1,4 +1,4 @@
-"""Per-type enemy jump: only jump-capable types hop, only while chasing."""
+"""Per-type enemy jump: only jump-capable types hop, only with a safe landing."""
 
 import os
 import random
@@ -17,7 +17,7 @@ from src.simulation.perception.awareness import Phase
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Turn
 from src.simulation.states.enemy_states import EnemyChaseState, EnemyState
-from tests.unit.helpers import make_entity
+from tests.unit.helpers import make_entity, navigation_body
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -36,6 +36,10 @@ def _tile(left: float, top: float, width: float = 400.0, height: float = 64.0):
 def _jumper_stub(*, wall: bool = False, above: bool = False) -> SimpleNamespace:
     player_y = 50.0 if above else 160.0
     return SimpleNamespace(
+        **navigation_body(200.0),
+        chase_speed=120.0,
+        speed=120.0,
+        leap_speed_mult=1.0,
         can_jump=True,
         jump_height=500.0,
         jump_cooldown=1.0,
@@ -71,6 +75,7 @@ def _jumper_stub(*, wall: bool = False, above: bool = False) -> SimpleNamespace:
         health=10.0,
         max_health=10.0,
         is_at_ledge=Mock(return_value=False),
+        low_obstacle_ahead=Mock(return_value=False),
         apply_horizontal_movement=Mock(),
         # The pivot is available to every fighter but off unless the entity
         # opts in, and these stubs are fighters that do not.
@@ -94,7 +99,7 @@ def test_chaser_hops_at_a_wall() -> None:
     state.update(1 / 60)
 
     assert entity.velocity.y == pytest.approx(-500.0)
-    assert state.jump_cooldown_timer == pytest.approx(1.0)
+    assert entity.navigation.cooldown == pytest.approx(1.0)
 
 
 def test_chaser_hops_up_toward_the_player() -> None:
@@ -125,6 +130,7 @@ def test_jump_cooldown_blocks_immediate_rehops() -> None:
 
     assert entity.velocity.y == pytest.approx(0.0)
 
+    entity.navigation.airborne = True
     state.update(1.0)
     assert entity.velocity.y == pytest.approx(-500.0)
 
@@ -225,14 +231,13 @@ def test_ground_bound_enemy_stays_stuck_at_its_wall() -> None:
 
 def test_jump_cooldown_round_trips_through_rollback() -> None:
     enemy = _chasing_enemy(can_jump=True)
-    chase = enemy.state_machine.states[EnemyState.CHASE]
-    chase.jump_cooldown_timer = 0.5
-
-    snapshot = enemy.state_machine.save_state()
-    chase.jump_cooldown_timer = 0.0
-    enemy.state_machine.load_state(snapshot)
-
-    assert chase.jump_cooldown_timer == pytest.approx(0.5)
+    enemy.navigation.cooldown = 0.5
+    snapshot = enemy.save_state()
+    enemy.navigation.cooldown = 0.0
+    enemy.state_machine.change_state(EnemyState.PATROL)
+    enemy.load_state(snapshot)
+    assert enemy.navigation.cooldown == pytest.approx(0.5)
+    assert enemy.speed == enemy.chase_speed
 
 
 def _gap_chase_enemy(

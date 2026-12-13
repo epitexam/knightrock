@@ -16,6 +16,7 @@ from src.simulation.states.enemy_states import (
     EnemyFleeState,
     EnemyState,
 )
+from tests.unit.helpers import navigation_body
 
 
 def _player(x: float) -> SimpleNamespace:
@@ -51,6 +52,7 @@ def _stub(
     visible: bool = True,
 ) -> SimpleNamespace:
     return SimpleNamespace(
+        **navigation_body(198.0),
         hitbox=pygame.FRect(enemy_x, 150.0, 40.0, 48.0),
         player=_player(player_x),
         perception=PerceptionState(visible=visible, phase=phase),
@@ -98,6 +100,7 @@ def _stub(
         on_surface={"floor": True, "left": False, "right": False},
         velocity=pygame.math.Vector2(),
         is_at_ledge=Mock(return_value=False),
+        low_obstacle_ahead=Mock(return_value=False),
         apply_horizontal_movement=Mock(),
         face_player=Mock(),
         face_towards=Mock(),
@@ -315,8 +318,7 @@ def test_a_chase_waits_at_an_uncrossable_ledge_before_turning() -> None:
     assert outcome == EnemyState.LEDGE  # the wait expires into the old turn
 
 
-def test_a_chase_walks_off_when_the_graph_says_drop() -> None:
-    """The best move at some edges is to let yourself fall -- deliberately."""
+def test_a_distant_drop_point_does_not_authorize_walking_into_a_void() -> None:
     from src.simulation.physics.platform_graph import RouteStep, Step
 
     entity = _stub(player_x=500.0)
@@ -327,8 +329,8 @@ def test_a_chase_walks_off_when_the_graph_says_drop() -> None:
     )
     state = _chase(entity)
 
-    assert state.update(1 / 60) is None
-    assert entity.move_axis == 1.0  # toward the drop point, not a blind turn
+    assert state.update(1 / 60) == EnemyState.LEDGE
+    assert entity.move_axis == 0.0
 
 
 def test_a_drop_onto_a_hazard_is_refused() -> None:
@@ -343,8 +345,8 @@ def test_a_drop_onto_a_hazard_is_refused() -> None:
     entity.hazard_sprites = (SimpleNamespace(rect=pygame.FRect(690.0, 200.0, 20.0, 20.0)),)
     state = _chase(entity)
 
-    assert state.update(1 / 60) is None
-    assert entity.move_axis == 0.0  # it waits, it does not fall onto the spikes
+    assert state.update(1 / 60) == EnemyState.LEDGE
+    assert entity.move_axis == 0.0
 
 
 def test_a_waiting_attacker_does_not_step_off_a_ledge() -> None:
@@ -363,9 +365,10 @@ def test_a_jump_route_walks_to_the_takeoff_first() -> None:
     from src.simulation.physics.platform_graph import RouteStep, Step
 
     entity = _stub(player_x=900.0)
-    entity.is_at_ledge.return_value = True
+    entity.is_at_ledge.return_value = False
+    entity.player.hitbox.bottom = 280.0
     entity.platform_graph = SimpleNamespace(
-        route=lambda *args, **kwargs: (RouteStep(Step.JUMP, 400.0, 200.0),)
+        route=lambda *args, **kwargs: (RouteStep(Step.JUMP, 400.0, 280.0),)
     )
     state = _chase(entity)
 
