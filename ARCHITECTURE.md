@@ -28,6 +28,25 @@ flowchart LR
 2. Chaque phase exprime `startup_frames`, `active_frames` et `recovery_frames` en ticks. Six ticks durent 100 ms. Vérifier la taille et le décalage de la zone de frappe, les dégâts dans `hit.damage`, les postures `stances` et le délai `cooldown` en secondes. Le test utilise 17 dégâts sur la première phase.
 3. Référencer le groupe dans la variante d’ennemi. [Le lecteur](src/simulation/data/attacks.py) vérifie la définition et [la sélection](src/simulation/ai/move_selection.py) tient compte de la distance, du poids et des derniers coups.
 
+### Catalogue des adversaires
+
+Les distances indiquent quand l’IA peut démarrer un coup, en pixels entre les centres des combattants. Le joueur peut encore esquiver pendant l’annonce. Le seuil est strict et la distance tient compte des deux axes.
+
+| Adversaire | Au contact | À plus grande distance | Choix au début de la rencontre |
+|---|---|---|---|
+| Gobelin | `claw_swipe` · 60 px | `claw_reach` · 80 px | Double coup de griffe de près, attaque en avançant de plus loin |
+| Slime | `body_slam` · 50 px | `slime_spit` · 150 px | Coup de corps de près, tir en cloche à distance |
+| Tooth | `snap` · 50 px | `bite` · 60 px | Morsure basse de près, morsure haute plus rapide et plus longue |
+| Shell | `shell_bash` · 55 px | `shell_roll` · 140 px | Coup de carapace de près, roulade basse imparable à distance |
+| Warden | `shell_bash` · 60 px | `shell_roll` · 180 px | Commence par le coup de carapace et débloque la roulade à 60 % de vie |
+| Seer | `body_slam` · 50 px | `slime_spit` · 220 px | Commence par le tir et débloque le coup de corps à 55 % de vie |
+
+Le mannequin reste passif. Les deux boss partagent les définitions de Shell et du slime. Les distances, les poids et les listes de coups de chaque phase se règlent dans [enemies.json](data/gameplay/enemies.json).
+
+Pour régler une attaque au sol, ajuster `anchor_offset` pour déplacer la trajectoire entière de la zone de contact. Pendant chaque tick actif de mêlée, l’avancée vaut `chase_speed × attack_move_multiplier / 60` px. Le combattant garde ses appuis pendant l’annonce, le tir et la récupération. Le mouvement passe par les collisions du niveau et s’arrête au bord du vide ou après contact. Le tir utilise le profil `glob` de [shots.py](src/simulation/entities/shots.py).
+
+Le panneau de debug estime l’extension horizontale maximale sur sol plat avec le [calcul de portée](src/simulation/entities/enemies/reach.py). Un obstacle, un dénivelé ou une esquive peuvent empêcher le contact. Après modification, lancer `uv run --frozen pytest -q tests/headless/test_enemy_catalog.py` pour vérifier la portée des deux côtés, les trajectoires et le rejeu.
+
 ## Ajouter une variante d’ennemi
 
 Dans [enemies.json](data/gameplay/enemies.json), copier `enemies.goblin` vers `enemies.scout`. Conserver les autres propriétés de la copie et remplacer les champs suivants.

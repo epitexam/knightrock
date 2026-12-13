@@ -114,12 +114,12 @@ SHOTS: dict[str, ShotSpec] = {
                 stagger=0.2,
                 height=Height.LOW,
             ),
-            gravity=900.0,
+            gravity=500.0,
             look="glob",
         ),
-        speed=210.0,
-        rise=-300.0,
-        muzzle=(10.0, -4.0),
+        speed=285.0,
+        rise=-160.0,
+        muzzle=(10.0, 2.0),
     ),
 }
 

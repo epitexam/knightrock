@@ -39,6 +39,7 @@ from src.simulation.combat.matchup import (
 )
 from src.simulation.combat.refusal import Refusal
 from src.simulation.entities.enemies import snapshot as enemy_snapshot
+from src.simulation.entities.enemies.reach import attack_extent
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import (
     Entity,
@@ -53,7 +54,7 @@ from src.simulation.perception.model import PerceptionState, best_stimulus
 from src.simulation.physics import apply_velocity_friction
 from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash
-from src.simulation.settings import AI, Bark, GuardReaction, Locomotion, Simulation, Tuning
+from src.simulation.settings import AI, Bark, GuardReaction, Locomotion, Tuning
 from src.simulation.settings import Animation as AnimationSettings
 from src.simulation.settings import Clash as ClashSettings
 from src.simulation.settings import Combat as CombatSettings
@@ -1163,6 +1164,28 @@ class Enemy(Entity):
             # zero instead of sliding forever on an asymptote.
             apply_velocity_friction(self, self.passive_friction, delta_time)
 
+    def move(self, delta_time: float, apply_gravity: bool = True) -> None:
+        if (
+            self.combat.is_attacking
+            and self.state_machine.current_state_name == EnemyState.ATTACK
+            and self.on_surface["floor"]
+        ):
+            self.move_axis = self._attack_axis()
+            if self.move_axis and self.is_at_ledge():
+                self.move_axis = 0.0
+            self.velocity.x = self.move_axis * self.chase_speed * self.combat.movement_multiplier
+        super().move(delta_time, apply_gravity)
+
+    def _attack_axis(self) -> float:
+        state = self.combat.state
+        if not isinstance(state, AttackStateMachine) or not state.is_active or state.targets_hit:
+            return 0.0
+        phase = state.current_phase_def
+        if phase is None or phase.launches:
+            return 0.0
+        facing = self.facing_right if state.effective_facing is None else state.effective_facing
+        return 1.0 if facing else -1.0
+
     def _target_distance(self) -> float:
         if self.player is None:
             return math.inf
@@ -1217,23 +1240,11 @@ class Enemy(Entity):
         """
         authored = self.move_range(name)
         attack = None if name is None else self.config.attacks.get(MoveId(name))
-        reach = 0.0
-        lunge = 0.0
-        if attack is not None:
-            for phase in attack.phases:
-                if phase.launches is not None:
-                    # A launching phase strikes with its shot: the box is a
-                    # marker, and the body's carry belongs to the projectile.
-                    continue
-                width = float(phase.hitbox_size[0])
-                if width > 0.0:
-                    reach = max(reach, abs(float(phase.hitbox_offset[0])) + width / 2.0)
-                lunge += (
-                    self.speed
-                    * attack.attack_move_multiplier
-                    * phase.active_frames
-                    / Simulation.TICK_RATE
-                )
+        reach, lunge = (
+            attack_extent(attack, self.chase_speed, self.hitbox.height)
+            if attack is not None
+            else (0.0, 0.0)
+        )
         target_half = self.player.hitbox.width / 2.0 if self.player is not None else 0.0
         return authored, reach, target_half, lunge
 
