@@ -49,6 +49,7 @@ def test_an_explicit_id_still_wins_over_the_factory() -> None:
 
 
 def test_two_levels_own_independent_id_sequences() -> None:
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
     from src.simulation.level.level import Level
     from src.simulation.level.level_data import LevelConfig, LevelData, ObjectData, ObjectLayerData
@@ -75,7 +76,7 @@ def test_two_levels_own_independent_id_sequences() -> None:
             object_layers={"Entities": ObjectLayerData(name="Entities", objects=[player])},
             config=LevelConfig(),
         )
-        return Level(pygame.Surface((1152, 648)), data, InputManager())
+        return build_level(pygame.Surface((1152, 648)), data, InputManager())
 
     first, second = build(), build()
 

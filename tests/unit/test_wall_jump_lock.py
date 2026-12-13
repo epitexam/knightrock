@@ -27,6 +27,7 @@ def player(monkeypatch: pytest.MonkeyPatch) -> Player:
     frame = pygame.Surface((64, 64), pygame.SRCALPHA)
     monkeypatch.setattr(asset_library.AssetLibrary, "frames", lambda self, path: [frame])
     return Player(
+        asset_port=asset_library.AssetLibrary(),
         pos=(0, 0),
         groups=pygame.sprite.Group(),
         collision_sprites=pygame.sprite.Group(),

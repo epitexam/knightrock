@@ -4,19 +4,17 @@ The Level facade: it builds a world and delegates its tick to the systems.
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import pygame
 
-if TYPE_CHECKING:
-    pass
-
-from src.platform.input.input_manager import InputManager
 from src.shared.contracts import (
     AssetPort,
     CameraPort,
     FrameContext,
     FxPort,
+    InputPort,
+    NullWorldRenderer,
     SnapshotPort,
     WorldRendererPort,
 )
@@ -30,13 +28,13 @@ from src.simulation.entities.player import Player
 from src.simulation.entities.projectile import Projectile
 from src.simulation.level import world_snapshot
 from src.simulation.level.fighter_setup import wire_fighter
-from src.simulation.level.level_data import LevelConfig, LevelData
+from src.simulation.level.level_data import LevelData
 from src.simulation.level.map_objects import playable_objects
 from src.simulation.level.scene_host import SceneHost
 from src.simulation.level.systems.camera_system import CameraSystem
 from src.simulation.level.systems.contact_damage import ContactDamageSystem
 from src.simulation.level.systems.contact_system import ContactSystem
-from src.simulation.level.systems.feedback_system import FeedbackSystem, default_fx
+from src.simulation.level.systems.feedback_system import FeedbackSystem
 from src.simulation.level.systems.gameplay_loop import GameplayLoop
 from src.simulation.level.systems.hazard_damage import HazardDamageSystem
 from src.simulation.level.systems.hazard_system import HazardSystem
@@ -59,33 +57,6 @@ from src.simulation.rollback import (
 )
 from src.simulation.settings import Debug, Tuning, World
 from src.simulation.sprite_groups import SpriteGroups
-
-#: Renderer factory installed by the composition root. A headless caller may
-#: inject its own port; the default is built by presentation, which simulation
-#: must not import from inside a tick or a constructor.
-RendererFactory = Callable[
-    [pygame.Surface, LevelConfig, object | None, CameraPort | None], WorldRendererPort
-]
-
-_renderer_factory: RendererFactory | None = None
-
-
-def install_default_renderer(factory: RendererFactory) -> None:
-    """Install the renderer used when a caller supplies none."""
-    global _renderer_factory  # noqa: PLW0603 - one composition-root hook
-    _renderer_factory = factory
-
-
-def _default_renderer(
-    surface: pygame.Surface,
-    config: LevelConfig,
-    overlay: object | None,
-    camera: CameraPort | None = None,
-) -> WorldRendererPort:
-    if _renderer_factory is None:
-        raise RuntimeError("No renderer factory installed; install one at the composition root")
-    return _renderer_factory(surface, config, overlay, camera)
-
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +105,7 @@ class Level:
         self,
         surface: pygame.Surface,
         level_data: LevelData,
-        input_manager: InputManager,
+        input_manager: InputPort,
         level_id: int = 0,
         events: EventBus | None = None,
         rollback_enabled: bool = False,
@@ -199,11 +170,7 @@ class Level:
         # it is handed. That is what stops a resolution from widening what the
         # player sees -- the viewport is the same on a 1366x768 laptop and on a
         # 4K screen.
-        selected: WorldRendererPort = (
-            _default_renderer(surface, level_data.config, overlay, camera)
-            if renderer is None
-            else renderer
-        )
+        selected: WorldRendererPort = NullWorldRenderer() if renderer is None else renderer
         self.renderer = selected
         self.camera = camera if camera is not None else selected.camera
         set_world_size = getattr(self.camera, "set_world_size", None)
@@ -273,9 +240,7 @@ class Level:
         self.contact_system = ContactSystem()
         self.platform_system = PlatformSystem(self.groups, self.spatial_hash)
         self.physics_system = PhysicsSystem(self.groups)
-        self.feedback_system = FeedbackSystem(
-            self.groups, fx_port if fx_port is not None else default_fx()
-        )
+        self.feedback_system = FeedbackSystem(self.groups, fx_port)
         self.hazard_system = HazardSystem(self.groups)
         self.contact_damage_system = ContactDamageSystem(contact_system=self.contact_system)
         self.hazard_damage_system = HazardDamageSystem(contact_system=self.contact_system)

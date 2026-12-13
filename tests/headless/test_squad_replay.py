@@ -84,10 +84,10 @@ def test_reserve_appears_then_leaves_a_single_interest():
 
 
 def test_seeded_reinforcement_replays_from_before_creation():
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
-    from src.simulation.level.level import Level
 
-    level = Level(
+    level = build_level(
         pygame.Surface((1152, 648)), make_programmatic_level_data(), InputManager(), replay_seed=503
     )
     level.spawn_system.reserve_enemies.append(("goblin", (300.0, 100.0)))

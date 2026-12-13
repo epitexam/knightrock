@@ -7,10 +7,9 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from src.application.level_factory import build_level
 from src.application.scene import Scene
 from src.platform.input.event_router import InputDevice, RoutedInput
-from src.presentation.fx.adapter import PresentationFx
-from src.presentation.rendering.adapter import build_presentation_renderer
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.menu_model import MenuAction
 from src.presentation.ui.ui_manager import UIManager
@@ -100,8 +99,7 @@ class GameplayScene(Scene):
         level_data = self.game.level_manager.get(self.level_id)
         camera = Camera.for_target(target)
         overlay = self.game.world_overlay(target)
-        renderer = build_presentation_renderer(target, level_data.config, overlay, camera)
-        self.level = Level(
+        self.level = build_level(
             target,
             level_data,
             self.game.input_manager,
@@ -109,10 +107,9 @@ class GameplayScene(Scene):
             events=self.game.events,
             gameplay_data=self.game.gameplay_data,
             overlay=overlay,
-            renderer=renderer,
+            asset_port=self.game.assets,
             camera=camera,
             tuning=self.game.tuning,
-            fx_port=PresentationFx(),
             held_keys=pygame.key.get_pressed,
         )
 

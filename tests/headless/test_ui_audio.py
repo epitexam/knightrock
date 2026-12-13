@@ -10,6 +10,7 @@ did not ask for one.
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.application.scene_manager import SceneManager
 from src.application.scenes.controls_scene import ControlsScene
 from src.application.scenes.gameplay_scene import GameplayScene
@@ -20,7 +21,6 @@ from src.application.scenes.video_scene import VideoScene
 from src.platform.input.event_router import EventRouter
 from src.shared.events import EventBus, UiEffect, UiFeedback
 from src.shared.input_actions import InputAction
-from src.simulation.level.level import Level
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
 
 
@@ -211,7 +211,7 @@ def test_the_gameplay_scene_publishes_nothing_for_the_player_keys(
     Without the report, holding an arrow to walk would publish — and therefore
     be heard — at the menu auto-repeat rate for the whole level.
     """
-    level = Level(
+    level = build_level(
         make_viewport().surface,
         make_programmatic_level_data(),
         game_runtime.input_manager,
@@ -229,7 +229,7 @@ def test_opening_the_pause_from_gameplay_is_published(
     manager: SceneManager, feedback, game_runtime
 ) -> None:
     """The one sound the gameplay scene owes: the pause menu opening."""
-    level = Level(
+    level = build_level(
         make_viewport().surface,
         make_programmatic_level_data(),
         game_runtime.input_manager,

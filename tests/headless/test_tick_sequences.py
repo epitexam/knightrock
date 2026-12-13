@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.application.scenes.gameplay_scene import GameplayScene
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
@@ -67,7 +68,7 @@ def _scene(provider: InputProvider) -> tuple[GameplayScene, Level]:
     ``assets/``; nothing here is about what the player looks like.
     """
     manager = InputManager(provider)
-    level = Level(make_viewport().surface, make_programmatic_level_data(), manager)
+    level = build_level(make_viewport().surface, make_programmatic_level_data(), manager)
     level.player.animator = None
     game = SimpleNamespace(scene_manager=None, level_manager=None)
     return GameplayScene(game, level=level), level  # type: ignore[arg-type]

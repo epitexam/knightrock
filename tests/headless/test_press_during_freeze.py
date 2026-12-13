@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import pygame
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import LocalInputProvider
 from src.shared.input_actions import InputAction
@@ -33,7 +34,7 @@ def _level(provider: LocalInputProvider) -> Level:
         points=None,
         properties={},
     )
-    level = Level(
+    level = build_level(
         pygame.Surface((1152, 648)),
         LevelData(
             width=80,

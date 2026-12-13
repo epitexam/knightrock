@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import subprocess
+import sys
 from unittest.mock import Mock
 
 import pytest
@@ -66,3 +68,31 @@ def test_check_reports_a_failed_boot(
     game.step.assert_not_called()
     game.shutdown.assert_called_once_with()
     assert "FileNotFoundError" in caplog.text
+
+
+def test_importing_entry_points_leaves_sdl_uninitialized() -> None:
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import main, src.__main__, pygame; assert not pygame.get_init() and not pygame.display.get_init()",
+        ],
+        check=True,
+    )
+
+
+def test_package_entry_point_boots_and_draws_one_frame() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "src", "--check"], capture_output=True, text=True, check=True
+    )
+    assert "[knightrock-check] step" in result.stderr
+    assert "[knightrock-check] done" in result.stderr
+
+
+def test_sessions_have_separate_caches_and_input(tmp_path) -> None:
+    first = Game(save_path=tmp_path / "first.json", bindings_path=tmp_path / "one.json")
+    second = Game(save_path=tmp_path / "second.json", bindings_path=tmp_path / "two.json")
+    assert first.assets is not second.assets
+    assert first.input_manager is not second.input_manager
+    first.assets.clear()
+    assert first.assets.generation != second.assets.generation

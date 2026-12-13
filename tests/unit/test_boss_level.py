@@ -22,9 +22,9 @@ def _headless_display() -> None:
 
 
 def test_a_reserve_guard_waits_off_stage_then_answers_the_radio() -> None:
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
     from src.simulation.entities.enemies.enemy import Enemy
-    from src.simulation.level.level import Level
     from src.simulation.level.level_data import (
         LevelConfig,
         LevelData,
@@ -58,7 +58,7 @@ def test_a_reserve_guard_waits_off_stage_then_answers_the_radio() -> None:
         },
         config=LevelConfig(),
     )
-    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+    level = build_level(pygame.Surface((1280, 720)), data, InputManager())
 
     placed = [f for f in level.groups.fighters if isinstance(f, Enemy)]
     assert [enemy.enemy_type for enemy in placed] == ["tooth"]
@@ -73,14 +73,14 @@ def test_a_reserve_guard_waits_off_stage_then_answers_the_radio() -> None:
 
 @pytest.mark.skipif(not LEVEL.is_file(), reason="the boss test level is a local Tiled asset")
 def test_the_boss_test_level_builds_with_its_zones_and_boss() -> None:
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
     from src.simulation.entities.enemies.enemy import Enemy
-    from src.simulation.level.level import Level
     from src.simulation.level.level_data import LevelData
     from src.simulation.level.tmx_adapter import TmxAdapter
 
     data = LevelData.from_tmx(TmxAdapter.load(LEVEL))
-    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+    level = build_level(pygame.Surface((1280, 720)), data, InputManager())
 
     assert len(level.hide_zones) == 2
     assert len(level.boss_zones) == 1
@@ -99,14 +99,14 @@ def test_entering_the_arena_introduces_the_boss() -> None:
     if not path.is_file():
         pytest.skip("boss_arena.tmx is a local Tiled asset")
 
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
     from src.simulation.entities.enemies.enemy import Enemy
-    from src.simulation.level.level import Level
     from src.simulation.level.level_data import LevelData
     from src.simulation.level.tmx_adapter import TmxAdapter
 
     data = LevelData.from_tmx(TmxAdapter.load(path))
-    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+    level = build_level(pygame.Surface((1280, 720)), data, InputManager())
     boss = next(
         fighter
         for fighter in level.groups.fighters

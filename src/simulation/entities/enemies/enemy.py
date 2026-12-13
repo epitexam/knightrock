@@ -9,8 +9,7 @@ import pygame
 from pygame.math import Vector2
 from pygame.sprite import Group
 
-from src.platform.assets import shared_library
-from src.shared.contracts import AssetPort
+from src.shared.contracts import AssetPort, NullAssetPort
 from src.simulation.ai.decision_inputs import decision_inputs
 from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.move_selection import best_move
@@ -433,7 +432,7 @@ class Enemy(Entity):
                 for name, directory in config.animations.items()
             }
             self.animator = Animator(
-                asset_port if asset_port is not None else shared_library(),
+                asset_port if asset_port is not None else NullAssetPort(),
                 specs,
                 default=next(iter(specs)),
             )

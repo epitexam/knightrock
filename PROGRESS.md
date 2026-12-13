@@ -43,3 +43,8 @@ Contrôles communs réussis. Normal 4257/32 · DEBUG 4254/35 · couverture 94.24
 
 B6. Doublons, faux départ dans Data et réserve inconnue couverts. Vérification du chargement TSX externe et du miroir horizontal sur carte temporaire. 7 cartes de campagne et 13 entrées du manifeste à contrôler avec les assets.
 Contrôles communs réussis. Normal 4261/32 · DEBUG 4258/35 · couverture 94.25 %.
+
+## Lot 6 · refactor(app): compose levels with per-session assets and explicit ports
+
+Assemblage via application/level_factory.py pour le jeu et les tests de rendu. Cache de session contrôlé lors des changements d’affichage, ancienne fonction shared_library conservée pour compatibilité. 7 contrats respectés. Import SDL inactif, seule distribution pygame-ce 2.5.8. main.py, python -m src et exécutable Linux PyInstaller 6.22.2 terminent --check. Empreinte du lot 0 inchangée.
+Contrôles communs réussis. Normal 4264/32 · DEBUG 4261/35 · couverture 94.14 %.

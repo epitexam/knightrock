@@ -7,8 +7,8 @@ import pygame
 
 from src.platform.input.device_registry import DeviceRegistry
 from src.platform.input.input_bindings import InputBindings
+from src.shared.device_settings import Input as InputSettings
 from src.shared.input_actions import InputAction
-from src.simulation.settings import Input as InputSettings
 
 
 class InputDevice(StrEnum):

@@ -11,7 +11,7 @@ from typing import cast
 
 import pygame
 
-from src.simulation.level.level import Level
+from src.application.level_factory import build_level
 from src.simulation.physics.spatial_hash import (
     QUERY_MARGIN_PX,
     SpatialHash,
@@ -345,7 +345,7 @@ def test_a_level_wires_both_grids_to_the_shared_cell_size() -> None:
     from src.simulation.physics.entity_grid import EntityGrid
     from tests.headless.conftest import make_programmatic_level_data, make_viewport
 
-    level = Level(
+    level = build_level(
         make_viewport().surface,
         make_programmatic_level_data(),
         SimpleNamespace(poll=lambda: None, snapshot=lambda: None, restore_snapshot=lambda _s: None),

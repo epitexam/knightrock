@@ -28,14 +28,6 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 pygame.display.init(); pygame.font.init(); pygame.display.set_mode((1152, 648))
 
-from src.application.coordination.display import DisplayCoordinator  # noqa: F401
-from src.presentation.rendering.adapter import build_presentation_renderer
-from src.simulation.level.level import install_default_renderer
-from src.simulation.level.systems.feedback_system import install_default_fx
-from src.presentation.fx.adapter import PresentationFx
-install_default_renderer(build_presentation_renderer)
-install_default_fx(PresentationFx)
-
 from tests.headless.arena import arena, foe, settle, DT
 
 SEED = 20261130

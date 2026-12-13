@@ -13,8 +13,10 @@ from unittest.mock import Mock
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
+from src.presentation.fx.adapter import PresentationFx
 from src.shared.input_actions import InputAction
 from src.shared.input_state import InputState
 from src.simulation.combat.combatant_protocol import DamageResult
@@ -65,7 +67,7 @@ def _arena() -> tuple[Level, _Pad, Player]:
         points=None,
         properties={},
     )
-    level = Level(
+    level = build_level(
         pygame.Surface((1152, 648)),
         LevelData(
             width=80,
@@ -170,7 +172,9 @@ def test_every_landed_hit_shakes_a_little() -> None:
     camera = Mock()
     player = Mock(dash_started_this_frame=False)
 
-    FeedbackSystem(groups).after_combat(system.impact, [], player, camera, system.impact_events)
+    FeedbackSystem(groups, PresentationFx()).after_combat(
+        system.impact, [], player, camera, system.impact_events
+    )
 
     assert len(groups.fx_sprites) == 0, "a hit draws nothing of its own"
     camera.add_trauma.assert_called_once_with(

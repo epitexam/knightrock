@@ -38,11 +38,11 @@ def _headless_display() -> None:
 
 @pytest.fixture(scope="module")
 def built_enemies() -> list[Enemy]:
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
-    from src.simulation.level.level import Level
 
     surface = pygame.Surface((1280, 720))
-    level = Level(surface, LevelManager(LEVEL_PATHS).get(0), InputManager())
+    level = build_level(surface, LevelManager(LEVEL_PATHS).get(0), InputManager())
     return [entity for entity in level.groups.fighters if isinstance(entity, Enemy)]
 
 

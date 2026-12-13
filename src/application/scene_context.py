@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from src.presentation.display.presentation import Presentation
     from src.presentation.display.stage import Stage
     from src.presentation.ui.ui_manager import UIManager
+    from src.shared.contracts import AssetPort
     from src.shared.events import EventBus
     from src.simulation.data.provider import GameplayData
     from src.simulation.level.level_manager import LevelManager
@@ -35,6 +36,9 @@ if TYPE_CHECKING:
 
 class SceneContext(Protocol):
     """What a scene may ask of the runtime it lives in."""
+
+    @property
+    def assets(self) -> AssetPort: ...
 
     @property
     def settings(self) -> UserSettings: ...

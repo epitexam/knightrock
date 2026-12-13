@@ -2,6 +2,7 @@
 
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.shared.events import EventBus, LevelCompleted, LevelStarted, PlayerDied
 from src.simulation.level.level import Level
@@ -10,7 +11,7 @@ from tests.headless.conftest import make_programmatic_level_data, make_viewport
 
 def build_level_with_bus(events: EventBus | None) -> Level:
     """Build a programmatic Level with the given bus."""
-    return Level(
+    return build_level(
         make_viewport().surface,
         make_programmatic_level_data(),
         InputManager(),

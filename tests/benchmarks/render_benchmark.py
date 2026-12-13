@@ -45,6 +45,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.presentation.display.framing import DEFAULT_FRAMING
 from src.presentation.display.letterbox import picture
@@ -82,7 +83,7 @@ def measure_world_draw(
     presentation = Presentation(pygame.Surface(window), DEFAULT_FRAMING, render_scale=render_scale)
     size = presentation.surface.get_size()
     viewport = pygame.Surface(size)
-    level = Level(viewport, LevelManager(LEVEL_PATHS).get(0), InputManager())
+    level = build_level(viewport, LevelManager(LEVEL_PATHS).get(0), InputManager())
     for _ in range(10):
         level.update(Simulation.TIMESTEP)
     renderer = level.renderer
@@ -123,7 +124,7 @@ def measure_frame(
         pixel_perfect=pixel_perfect,
         render_scale=render_scale,
     )
-    level = Level(presentation.surface, LevelManager(LEVEL_PATHS).get(0), InputManager())
+    level = build_level(presentation.surface, LevelManager(LEVEL_PATHS).get(0), InputManager())
     for _ in range(10):
         level.update(Simulation.TIMESTEP)
     renderer = level.renderer
@@ -142,7 +143,7 @@ def measure_level_load() -> str:
     except (OSError, FileNotFoundError, KeyError) as error:
         return f"unavailable ({type(error).__name__})"
     viewport = pygame.Surface(picture((1280, 720), DEFAULT_FRAMING).dest.size)
-    Level(viewport, data, InputManager())
+    build_level(viewport, data, InputManager())
     return f"{data.width}x{data.height} tiles, {data.pixel_width:.0f}x{data.pixel_height:.0f} px"
 
 
@@ -340,7 +341,7 @@ def main() -> None:
         )
 
     viewport = pygame.Surface(picture((1280, 720), DEFAULT_FRAMING).dest.size)
-    level = Level(viewport, LevelManager(LEVEL_PATHS).get(0), InputManager())
+    level = build_level(viewport, LevelManager(LEVEL_PATHS).get(0), InputManager())
     for _ in range(10):
         level.update(Simulation.TIMESTEP)
     level.renderer.camera.offset.update(300.0, 200.0)

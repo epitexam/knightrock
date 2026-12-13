@@ -7,6 +7,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+from src.shared.device_settings import Audio as Audio
+from src.shared.device_settings import Input as Input
+
 
 class Display:
     """The window's title, and the refresh rate this build targets.
@@ -823,65 +826,6 @@ class Simulation:
     #: already lost and catching up only delays the next one -- the spiral.
     MAX_TICKS_PER_FRAME = 6
     MAX_SUBSTEPS_PER_AXIS = 8  # Guard: dash spikes must not spiral (F3.4)
-
-
-class Input:
-    """Input thresholds and buffering windows."""
-
-    AXIS_DEADZONE = 0.1
-    DASH_AXIS_THRESHOLD = 0.5
-    #: A stick has to travel this far before a menu moves. It was 0.5, which
-    #: asks for half the stick's full deflection, and then 0.4, which is still a
-    #: third of it. Both read as lag rather than as a stick that has to be
-    #: pushed hard: the menu stays where it is while the player pushes, then
-    #: moves all at once, and a quick flick to 35% -- the travel most of a
-    #: thumb actually makes -- did nothing at all. 0.25 is a quarter of the
-    #: deflection, which is where a console menu starts listening, and it is
-    #: still twice :data:`AXIS_DEADZONE`, so a stick at rest does not drift the
-    #: selection.
-    UI_AXIS_TRIGGER_THRESHOLD = 0.25
-    #: Below this the direction is considered let go. The 0.10 gap to the
-    #: trigger is the hysteresis that stops a stick resting near the threshold
-    #: from chattering the selection -- and it is exactly the band between the
-    #: two, so a stick held at 0.20 neither moves the menu nor counts as held.
-    UI_AXIS_RELEASE_THRESHOLD = 0.15
-    #: A stick has to be pushed *this* far before a held direction repeats. It is
-    #: a second threshold on purpose, and it is the answer to "one push of the
-    #: stick walks the whole menu": a stick is a position, so a hold is not a
-    #: press and there is no key to release. Moving asks for a quarter of the
-    #: travel and repeating asks for most of it, which is the only way the
-    #: player can say "I meant that" -- push harder to scroll, ease back to stop
-    #: (easing back is not a step back: the direction is still held).
-    UI_AXIS_REPEAT_THRESHOLD = 0.7
-    # Held stick: 0.22s before the first repeat, then one step per 60ms. Beyond
-    # that (~0.4/0.1) navigation reads as stuck or lagging. The first step is
-    # immediate -- SDL triggers it, not this delay.
-    UI_REPEAT_INITIAL_DELAY = 0.22
-    UI_REPEAT_INTERVAL = 0.06
-    ATTACK_BUFFER_WINDOW = 0.2
-    #: How long an attack button must be held before it starts to charge.
-    CHARGE_DELAY = 0.25
-
-
-class Audio:
-    """Mixer and interface sound levels.
-
-    The mixer channel count is deliberately absent. ``pygame.init()`` opens the
-    mixer with SDL's two channels, and it only honours a different count when
-    ``pygame.mixer.pre_init`` runs *before* it — a later ``init(channels=...)``
-    is a documented no-op, so raising it would mean an ordering constraint
-    between the bootstrap and the audio module to protect a case that does not
-    exist: the per-scene music will stream through ``pygame.mixer.music``,
-    which owns its own SDL_music stream and never competes for a channel. Two
-    channels is then only an upper bound on overlapping *sound effects*, and a
-    navigation tick cutting its own predecessor is what a menu tick should do.
-    """
-
-    #: The interface sounds sit under the future music and gameplay effects: a
-    #: navigation blip that competes with a track is one the player stops
-    #: noticing. The per-category volumes are the seam the settings screen will
-    #: drive; nothing persists them yet.
-    DEFAULT_VOLUME = 0.6
 
 
 class Collision:

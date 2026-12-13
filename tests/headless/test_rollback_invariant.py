@@ -22,6 +22,7 @@ from typing import Any
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
 from src.shared.input_actions import InputAction
@@ -89,7 +90,7 @@ def _level() -> tuple[Level, _Pad]:
         },
         config=LevelConfig(),
     )
-    level = Level(make_viewport().surface, data, InputManager(pad), rollback_enabled=True)
+    level = build_level(make_viewport().surface, data, InputManager(pad), rollback_enabled=True)
     for entity in level.groups.entity_sprites:
         entity.animator = None  # no art needed: nothing here is about pixels
     return level, pad

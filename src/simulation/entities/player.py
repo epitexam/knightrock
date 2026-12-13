@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, cast
 
-from src.shared.contracts import AssetPort
+from src.shared.contracts import AssetPort, InputPort, NullAssetPort
 
 if TYPE_CHECKING:
     from src.simulation.sprites import MovingPlatform
@@ -11,8 +11,6 @@ if TYPE_CHECKING:
 import pygame
 from pygame.sprite import Group
 
-from src.platform.assets import shared_library
-from src.platform.input.input_manager import InputManager
 from src.shared.input_actions import InputAction
 from src.simulation.animation.animator import Animator
 from src.simulation.combat.combat_component import CombatComponent
@@ -84,7 +82,7 @@ class Player(Entity):
     opens the dark side.
     """
 
-    input_manager: InputManager
+    input_manager: InputPort
     speed: float
     floor_control: float
     air_control: float
@@ -116,7 +114,7 @@ class Player(Entity):
         groups: Group[pygame.sprite.Sprite] | Sequence[Group[pygame.sprite.Sprite]],
         collision_sprites: Group[pygame.sprite.Sprite],
         moving_platforms: Iterable[MovingPlatform],
-        input_manager: InputManager,
+        input_manager: InputPort,
         config: PlayerConfig | None = None,
         spatial_hash: SpatialHash | None = None,
         id_factory: IdFactory | None = None,
@@ -135,7 +133,7 @@ class Player(Entity):
             Collision group.
         moving_platforms : Iterable[Any]
             Platforms that can carry the player.
-        input_manager : InputManager
+        input_manager : InputPort
             Input source.
         config : PlayerConfig | None
             The player's configuration; the shipped ``player.json`` when not
@@ -224,7 +222,7 @@ class Player(Entity):
         self.input_handler = PlayerInputHandler(self)
 
         self.animator = Animator(
-            asset_port if asset_port is not None else shared_library(),
+            asset_port if asset_port is not None else NullAssetPort(),
             PLAYER_ANIMATIONS,
             default="idle",
         )

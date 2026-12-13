@@ -17,6 +17,7 @@ import os
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.tile_chunk_index import CHUNK_TILES, TileChunkIndex
@@ -271,7 +272,7 @@ def real_level() -> Level:
     # Level 1 is the big shipped map these characterisations were written
     # against; level 0 is a different, smaller map now that the registry lists
     # every level.
-    return Level(surface, LevelManager(LEVEL_PATHS).get(1), InputManager())
+    return build_level(surface, LevelManager(LEVEL_PATHS).get(1), InputManager())
 
 
 @needs_real_level

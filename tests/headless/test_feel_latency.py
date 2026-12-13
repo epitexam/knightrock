@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pygame
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
 from src.shared.input_actions import InputAction
@@ -60,7 +61,7 @@ def _scene(action: InputAction, pressed_on: set[int]) -> tuple[Level, _ClockedPa
         points=None,
         properties={},
     )
-    level = Level(
+    level = build_level(
         pygame.Surface((1152, 648)),
         LevelData(
             width=80,

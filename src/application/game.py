@@ -50,10 +50,12 @@ class Game:
         from src.application.coordination.loop import LoopCoordinator
         from src.application.coordination.runtime import RuntimeCoordinator
         from src.application.coordination.settings import SettingsCoordinator
+        from src.platform.assets import AssetLibrary
 
         def __getattr__(self, name: str) -> Any:  # type: ignore[explicit-any]  # the dynamic back-compat surface tests use
             ...
 
+        assets: AssetLibrary
         _loop: LoopCoordinator
         _input_coordinator: InputCoordinator
         _settings_coordinator: SettingsCoordinator

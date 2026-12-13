@@ -12,6 +12,7 @@ from src.presentation.fx import (
     spawn_guard_arc,
     spawn_shatter_arc,
 )
+from src.presentation.fx.adapter import PresentationFx
 from src.shared.colors import FXColors
 from src.simulation.entities.player import Player
 from src.simulation.fx_tuning import FxGuard
@@ -163,7 +164,7 @@ def test_game_loop_drains_guard_events_into_fx_and_trauma() -> None:
     loop.combat_system.process_attacks([attacker, player])  # type: ignore[list-item]
     groups = SimpleNamespace(fx_sprites=Group())
 
-    FeedbackSystem(groups).after_combat(  # type: ignore[arg-type]
+    FeedbackSystem(groups, PresentationFx()).after_combat(  # type: ignore[arg-type]
         0.0,
         loop._collect_guard_events(),
         _NO_DASH,
@@ -181,7 +182,7 @@ def test_game_loop_guard_trauma_uses_strongest_event() -> None:
     groups = SimpleNamespace(fx_sprites=Group())
     events = [GuardEvent("clash", player), GuardEvent("stun", player), GuardEvent("dodge", player)]
 
-    FeedbackSystem(groups).after_combat(  # type: ignore[arg-type]
+    FeedbackSystem(groups, PresentationFx()).after_combat(  # type: ignore[arg-type]
         0.0,
         events,
         _NO_DASH,
@@ -207,7 +208,7 @@ def test_each_outcome_of_an_exchange_has_its_own_shake(kind: str, trauma: float)
     _, camera = _loop_with_camera()
     groups = SimpleNamespace(fx_sprites=Group())
 
-    FeedbackSystem(groups).after_combat(  # type: ignore[arg-type]
+    FeedbackSystem(groups, PresentationFx()).after_combat(  # type: ignore[arg-type]
         0.0,
         [GuardEvent(kind, player)],
         _NO_DASH,
@@ -221,7 +222,7 @@ def test_game_loop_skips_fx_without_events() -> None:
     loop, camera = _loop_with_camera()
     groups = SimpleNamespace(fx_sprites=Group())
 
-    FeedbackSystem(groups).after_combat(  # type: ignore[arg-type]
+    FeedbackSystem(groups, PresentationFx()).after_combat(  # type: ignore[arg-type]
         0.0,
         loop._collect_guard_events(),
         _NO_DASH,

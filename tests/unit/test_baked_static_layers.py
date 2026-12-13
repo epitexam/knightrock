@@ -14,6 +14,8 @@ import os
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
+
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 pygame.init()
@@ -33,7 +35,7 @@ pytestmark = pytest.mark.usefixtures("synthetic_assets")
 
 def _level(window: tuple[int, int] = (1152, 648)) -> Level:
     size = picture(window, DEFAULT_FRAMING).dest.size
-    return Level(
+    return build_level(
         Viewport(DEFAULT_FRAMING, size).surface,
         LevelManager(LEVEL_PATHS).get(0),
         InputManager(),

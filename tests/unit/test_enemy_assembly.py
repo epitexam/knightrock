@@ -3,8 +3,8 @@ from dataclasses import replace
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
-from src.simulation.level.level import Level
 from tests.headless.conftest import make_programmatic_level_data
 
 
@@ -16,7 +16,7 @@ def world():
     actors = data.object_layers["Entities"].objects
     actors.append(replace(actors[0], name="goblin", x=400.0, properties={"reverse": True}))
     actors.append(replace(actors[0], name="goblin", x=600.0, properties={"reserve": True}))
-    return Level(pygame.Surface((1152, 648)), data, InputManager())
+    return build_level(pygame.Surface((1152, 648)), data, InputManager())
 
 
 def test_placed_reinforced_and_debug_guards_share_one_world(world):

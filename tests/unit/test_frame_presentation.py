@@ -14,11 +14,11 @@ import pygame
 import pytest
 
 from src.application.game import Game
+from src.application.level_factory import build_level
 from src.presentation.display.framing import DEFAULT_FRAMING
 from src.presentation.display.viewport import Viewport
 from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.renderer import Renderer
-from src.simulation.level.level import Level
 from src.simulation.sprite_groups import SpriteGroups
 from tests.fakes import FighterSprite
 from tests.headless.conftest import make_programmatic_level_data, make_viewport
@@ -169,11 +169,9 @@ def test_a_display_change_drops_the_converted_art(game_runtime) -> None:
     There is no display mode to change any more, so the *window size* is what
     rebuilds the window, and this is the path that has to carry it.
     """
-    from src.platform.assets import shared_library
-
     game = game_runtime
     game.initialize_display()
-    library = shared_library()
+    library = game.assets
     library._cache["sentinel"] = pygame.Surface((1, 1), pygame.SRCALPHA)
     library._frame_cache["sentinel"] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
     particle_frames._puff_cache[(3, 0.0)] = [pygame.Surface((1, 1), pygame.SRCALPHA)]
@@ -189,11 +187,9 @@ def test_a_display_change_drops_the_converted_art(game_runtime) -> None:
 
 def test_a_ui_scale_change_keeps_the_converted_art(game_runtime) -> None:
     """The caches only go when the display format actually changes."""
-    from src.platform.assets import shared_library
-
     game = game_runtime
     game.initialize_display()
-    library = shared_library()
+    library = game.assets
     library._cache["sentinel"] = pygame.Surface((1, 1), pygame.SRCALPHA)
 
     game.apply_settings(replace(game.settings, ui_scale=1.2))
@@ -210,7 +206,7 @@ def test_level_draw_paints_the_health_bars_over_the_world(mock_input_manager) ->
     that a bar actually reaches the pixels.
     """
     target = make_viewport().surface
-    level = Level(
+    level = build_level(
         target,
         make_programmatic_level_data(),
         mock_input_manager,

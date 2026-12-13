@@ -29,6 +29,7 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.presentation.display.framing import DEFAULT_FRAMING
 from src.presentation.display.letterbox import (
@@ -43,7 +44,6 @@ from src.presentation.display.presentation import Presentation
 from src.presentation.display.viewport import Viewport
 from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.renderer import Renderer
-from src.simulation.level.level import Level
 from src.simulation.level.level_manager import LEVEL_PATHS, LevelManager
 from src.simulation.settings import Simulation
 
@@ -173,7 +173,7 @@ def _level_blit_mismatches(window: tuple[int, int]) -> set[tuple[int, int]]:
     not depend on the window" can be two separate claims about the same walk.
     """
     size = picture(window, DEFAULT_FRAMING).dest.size
-    level = Level(
+    level = build_level(
         Viewport(DEFAULT_FRAMING, size).surface, LevelManager(LEVEL_PATHS).get(0), InputManager()
     )
     for _ in range(10):

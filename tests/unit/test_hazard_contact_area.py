@@ -204,7 +204,9 @@ def _spike_object(flip_y: bool) -> ObjectData:
 
 def _built(obj: ObjectData) -> SpanHazard:
     groups = SpriteGroups()
-    _build_static_hazard(obj, groups)
+    from src.platform.assets import AssetLibrary
+
+    _build_static_hazard(obj, groups, AssetLibrary())
     (hazard,) = groups.hazard_sprites
     hazard.update(1 / 60)  # the animator, when the art is there, takes over the image
     return hazard

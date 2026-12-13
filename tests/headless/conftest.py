@@ -10,6 +10,7 @@ import os
 import pygame
 import pytest
 
+from src.application.level_factory import build_level as compose_level
 from src.presentation.display.framing import DEFAULT_FRAMING
 from src.presentation.display.letterbox import picture
 from src.presentation.display.viewport import Viewport
@@ -76,7 +77,7 @@ def build_level(mock_input_manager):
     """Factory returning a real player-populated ``Level``."""
 
     def _build() -> Level:
-        return Level(
+        return compose_level(
             make_viewport().surface,
             make_programmatic_level_data(),
             mock_input_manager,

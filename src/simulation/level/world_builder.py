@@ -9,10 +9,8 @@ from collections.abc import Sequence
 import pygame
 from pygame.sprite import Group
 
-from src.platform.assets import shared_library
-from src.platform.input.input_manager import InputManager
 from src.shared.colors import Colors
-from src.shared.contracts import AssetPort
+from src.shared.contracts import AssetPort, InputPort, NullAssetPort
 from src.simulation.data.provider import GameplayData, shipped_gameplay_data
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player import Player
@@ -249,7 +247,7 @@ def _build_span_hazard(
         span=(span_a, span_b),
     )
     # The blade is a disc in a square frame: it cuts with the disc.
-    library = asset_port if asset_port is not None else shared_library()
+    library = asset_port if asset_port is not None else NullAssetPort()
     frames = library.frames(SAW_ART) if animator is not None else [surf]
     hazard.fit_contact(art_bounds(frames, hazard.rect.size), round_shape=True)
     groups.hazard_sprites.add(hazard)
@@ -301,7 +299,7 @@ def _build_static_hazard(
         animator = build_hazard_animator({"spikes": FLOOR_SPIKES_ART}, "spikes", asset_port)
     except FileNotFoundError:
         animator = None
-    library = asset_port if asset_port is not None else shared_library()
+    library = asset_port if asset_port is not None else NullAssetPort()
     hazard = SpanHazard(
         (obj.x, obj.y), surf, 0.0, False, groups.all_sprites, damage=damage, animator=animator
     )
@@ -394,7 +392,7 @@ class WorldBuilder:
         #: Set by :meth:`bind_spatial_hash` before :meth:`build`; an entity
         #: born without it falls back to a linear scan of every collidable in
         #: the level (correct, but a measured x2.4 on the whole simulation).
-        self.asset_port: AssetPort = asset_port if asset_port is not None else shared_library()
+        self.asset_port: AssetPort = asset_port if asset_port is not None else NullAssetPort()
         self.tuning = tuning
         self.spatial_hash: SpatialHash | None = None
         #: Enemy objects marked ``reserve``: held off-stage until an alert.
@@ -404,7 +402,7 @@ class WorldBuilder:
         """Adopt the level's collision grid for the entities about to be built."""
         self.spatial_hash = spatial_hash
 
-    def build(self, groups: SpriteGroups, input_manager: InputManager) -> Player:
+    def build(self, groups: SpriteGroups, input_manager: InputPort) -> Player:
         """
         Build all sprites and return the player instance.
 
@@ -430,7 +428,7 @@ class WorldBuilder:
 
         return player
 
-    def _build_player(self, groups: SpriteGroups, input_manager: InputManager) -> Player | None:
+    def _build_player(self, groups: SpriteGroups, input_manager: InputPort) -> Player | None:
         """Locate the player object and instantiate it.
 
         The ``Data`` layer is skipped, as it is in :meth:`build`: it carries the

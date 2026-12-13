@@ -265,7 +265,7 @@ def test_a_hard_landing_spawns_its_fan_and_its_ground_mark() -> None:
     lander = make_entity(pos=(50.0, 100.0))
     lander.render_hints.landed_impact = Dust.MIN_FALL_SPEED + 100.0
     groups.entity_sprites.add(getattr(lander, "presentation", lander))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
 
@@ -319,7 +319,7 @@ def test_a_dash_trails_dust_and_nothing_else() -> None:
     groups = SpriteGroups()
     _d = _dasher()
     groups.entity_sprites.add(_d.presentation)
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     ticks = int(Physics.DASH_DURATION * 60)
     for _ in range(ticks):
@@ -347,7 +347,7 @@ def test_the_dash_trail_bursts_once_per_dash_and_not_once_per_tick() -> None:
     groups = SpriteGroups()
     _d = _dasher()
     groups.entity_sprites.add(_d.presentation)
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     for _ in range(3):
         system._spawn_movement_fx(1 / 60)
@@ -367,7 +367,7 @@ def test_a_second_dash_bursts_again() -> None:
     groups = SpriteGroups()
     dasher = _dasher()
     groups.entity_sprites.add(getattr(dasher, "presentation", dasher))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
     first = len(_by_family(groups, "dash_dust"))
@@ -392,7 +392,7 @@ def test_the_dash_trail_stops_at_the_family_budget() -> None:
     cap = FX_FAMILY_BUDGETS["dash_dust"]
     for _ in range(cap - 1):
         groups.fx_sprites.add(DashDustParticle((0.0, 0.0), (0.0, 0.0)))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
 
@@ -417,7 +417,7 @@ def test_a_dash_in_mid_air_trails_nothing() -> None:
     groups = SpriteGroups()
     _d = _dasher(grounded=False)
     groups.entity_sprites.add(_d.presentation)
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     for _ in range(int(Physics.DASH_DURATION * 60)):
         system._spawn_movement_fx(1 / 60)
@@ -435,7 +435,7 @@ def test_a_dash_that_leaves_the_ground_stops_trail_but_keeps_its_dust() -> None:
     groups = SpriteGroups()
     dasher = _dasher()
     groups.entity_sprites.add(getattr(dasher, "presentation", dasher))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
     laid = len(groups.fx_sprites)
@@ -460,7 +460,7 @@ def test_a_dash_that_begins_airborne_spends_its_burst_on_landing() -> None:
     groups = SpriteGroups()
     dasher = _dasher(grounded=False)
     groups.entity_sprites.add(getattr(dasher, "presentation", dasher))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     for _ in range(int(Physics.DASH_DURATION * 60)):
         system._spawn_movement_fx(1 / 60)
@@ -488,7 +488,7 @@ def test_a_landing_still_wins_the_plane_over_a_dash_trail() -> None:
     groups.entity_sprites.add(getattr(dasher, "presentation", dasher))
     for _ in range(FX_FAMILY_BUDGETS["dash_dust"]):
         groups.fx_sprites.add(DashDustParticle((0.0, 0.0), (0.0, 0.0)))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
 
@@ -507,7 +507,7 @@ def test_fx_spawning_stops_past_the_particle_budget() -> None:
     groups.entity_sprites.add(getattr(dasher, "presentation", dasher))
     for _ in range(MAX_FX_SPRITES):
         groups.fx_sprites.add(DustParticle((0.0, 0.0), (0.0, 0.0)))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
 
@@ -781,7 +781,7 @@ def test_a_fighter_rolling_on_a_floor_leaves_footsteps() -> None:
     groups = SpriteGroups()
     entity = _walker()
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, Physics.PLAYER_SPEED, ticks=60)
 
@@ -799,7 +799,7 @@ def test_a_fighter_standing_still_leaves_nothing() -> None:
     groups = SpriteGroups()
     entity = _walker(speed=0.0)
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, 0.0, ticks=60)
 
@@ -824,7 +824,7 @@ def test_the_footstep_cadence_is_distance_and_not_frames(
     groups = SpriteGroups()
     entity = _walker(speed=speed, state=PlayerState.WALK.value)
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
     spy = _spy_on_steps
     spy.feet.clear()
 
@@ -857,7 +857,7 @@ def test_a_walk_marks_the_floor_and_a_run_marks_it_twice_as_fast(
         groups = SpriteGroups()
         entity = _walker(speed=speed, state=state)
         groups.entity_sprites.add(getattr(entity, "presentation", entity))
-        system = FeedbackSystem(groups)
+        system = FeedbackSystem(groups, PresentationFx())
         spy = _spy_on_steps
         spy.feet.clear()
 
@@ -892,7 +892,7 @@ def test_a_run_is_a_comb_of_marks_and_not_a_trail(
     speed = Physics.PLAYER_SPEED
     entity = _walker(speed=speed)
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
     spy = _spy_on_steps
     spy.feet.clear()
 
@@ -925,7 +925,7 @@ def test_a_guard_shuffle_marks_nothing() -> None:
     speed = Physics.PLAYER_SPEED * GUARD_MOVE_MULT
     entity = _walker(speed=speed, state=PlayerState.WALK_SLOW.value)
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, speed, ticks=120)
 
@@ -989,7 +989,7 @@ def test_a_fighter_with_no_locomotion_tier_marks_the_floor_anyway() -> None:
             entity.velocity.x = speed
             entity.on_surface["floor"] = True
         groups.entity_sprites.add(getattr(entity, "presentation", entity))
-        system = FeedbackSystem(groups)
+        system = FeedbackSystem(groups, PresentationFx())
 
         _walk(system, entity, speed, ticks=120)
 
@@ -1006,7 +1006,7 @@ def test_the_two_feet_alternate(_spy_on_steps: _StepSpy) -> None:
     groups = SpriteGroups()
     entity = _walker()
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
     spy = _spy_on_steps
     spy.feet.clear()
 
@@ -1040,7 +1040,7 @@ def test_a_stopped_fighter_lays_no_step_under_himself() -> None:
     groups = SpriteGroups()
     entity = _walker()
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, Physics.PLAYER_SPEED, ticks=120)
 
@@ -1062,7 +1062,7 @@ def test_a_walker_in_mid_air_leaves_nothing() -> None:
     groups = SpriteGroups()
     entity = _walker(grounded=False)
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, Physics.PLAYER_SPEED, ticks=120)
 
@@ -1082,7 +1082,7 @@ def test_a_walking_fighter_lays_no_step_under_his_own_dash() -> None:
     entity.state_machine = SimpleNamespace(current_state_name="dash")
     entity.velocity.x = Physics.DASH_SPEED
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, Physics.DASH_SPEED, ticks=int(Physics.DASH_DURATION * 60))
 
@@ -1102,7 +1102,7 @@ def test_the_tick_a_landing_fires_carries_no_footstep() -> None:
     entity = _walker()
     entity.render_hints.landed_impact = Dust.MIN_FALL_SPEED + 100.0
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     entity.rect.x += Physics.PLAYER_SPEED * FootstepDust.TIER["run"].step_distance / 60.0
     system._spawn_movement_fx(1 / 60)
@@ -1125,7 +1125,7 @@ def test_a_step_that_does_not_fit_the_budget_is_not_half_thrown() -> None:
     cap = FX_FAMILY_BUDGETS["footstep_dust"]
     for _ in range(cap - 1):
         groups.fx_sprites.add(FootstepDustParticle((0.0, 0.0), (0.0, 0.0)))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     _walk(system, entity, Physics.PLAYER_SPEED, ticks=120)
 
@@ -1147,7 +1147,7 @@ def test_a_walking_fighter_never_starves_the_dash_trail() -> None:
         groups.fx_sprites.add(FootstepDustParticle((0.0, 0.0), (0.0, 0.0)))
     dasher = _dasher()
     groups.entity_sprites.add(getattr(dasher, "presentation", dasher))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system._spawn_movement_fx(1 / 60)
 
@@ -1255,7 +1255,7 @@ def test_penalty_dashers_sweat_on_a_cadence() -> None:
         fx_sprites=pygame.sprite.Group(),
         movement_table=None,
     )
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system.after_movement(1 / 60)  # penalty begins: the first drop fires immediately
     first_drop = system.groups.fx_sprites.sprites()[0]
@@ -1276,7 +1276,7 @@ def test_dash_pools_stop_sweating_when_penalty_ends() -> None:
         fx_sprites=pygame.sprite.Group(),
         movement_table=None,
     )
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system.after_movement(1 / 60)
 
@@ -1291,7 +1291,7 @@ def test_sweat_stops_when_the_dasher_leaves_the_level() -> None:
         fx_sprites=pygame.sprite.Group(),
         movement_table=None,
     )
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
     system.after_movement(1 / 60)
 
     entity.kill()  # groups.entity_sprites is now empty
@@ -1309,7 +1309,7 @@ def test_dash_only_entities_never_sweat() -> None:
         fx_sprites=pygame.sprite.Group(),
         movement_table=None,
     )
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     system.after_movement(1 / 60)
 

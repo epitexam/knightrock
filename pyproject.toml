@@ -105,6 +105,18 @@ type = "forbidden"
 source_modules = ["src.simulation"]
 forbidden_modules = ["src.presentation"]
 
+[[tool.importlinter.contracts]]
+name = "the simulation does not import device adapters"
+type = "forbidden"
+source_modules = ["src.simulation"]
+forbidden_modules = ["src.platform"]
+
+[[tool.importlinter.contracts]]
+name = "device adapters do not depend on simulation"
+type = "forbidden"
+source_modules = ["src.platform"]
+forbidden_modules = ["src.simulation"]
+
 [dependency-groups]
 dev = [
     "import-linter>=2.9",

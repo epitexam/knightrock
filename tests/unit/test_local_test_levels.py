@@ -28,14 +28,14 @@ def test_a_local_test_level_builds(name: str) -> None:
     if not path.is_file():
         pytest.skip(f"{name} is a local Tiled asset")
 
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
     from src.simulation.entities.enemies.enemy import Enemy
-    from src.simulation.level.level import Level
     from src.simulation.level.level_data import LevelData
     from src.simulation.level.tmx_adapter import TmxAdapter
 
     data = LevelData.from_tmx(TmxAdapter.load(path))
-    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+    level = build_level(pygame.Surface((1280, 720)), data, InputManager())
 
     assert level.player is not None
     enemies = [fighter for fighter in level.groups.fighters if isinstance(fighter, Enemy)]
@@ -47,14 +47,14 @@ def test_the_boss_arena_holds_its_boss_and_its_exit() -> None:
     if not path.is_file():
         pytest.skip("boss_arena.tmx is a local Tiled asset")
 
+    from src.application.level_factory import build_level
     from src.platform.input.input_manager import InputManager
     from src.simulation.entities.enemies.enemy import Enemy
-    from src.simulation.level.level import Level
     from src.simulation.level.level_data import LevelData
     from src.simulation.level.tmx_adapter import TmxAdapter
 
     data = LevelData.from_tmx(TmxAdapter.load(path))
-    level = Level(pygame.Surface((1280, 720)), data, InputManager())
+    level = build_level(pygame.Surface((1280, 720)), data, InputManager())
 
     assert level.boss_zones
     bosses = [

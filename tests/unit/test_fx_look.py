@@ -38,6 +38,7 @@ from src.presentation.fx import (
     spawn_landing_grains,
     spawners,
 )
+from src.presentation.fx.adapter import PresentationFx
 from src.presentation.fx.draw import snap
 from src.presentation.rendering.camera import Camera
 from src.presentation.rendering.renderer import Renderer
@@ -1073,7 +1074,7 @@ def test_a_clash_spawns_no_guard_ring() -> None:
     entity = _entity()
     group = Group()
     for kind in ("clash", "stun"):
-        _spawn_guard_fx(GuardEvent(kind, entity), group)
+        _spawn_guard_fx(GuardEvent(kind, entity), group, PresentationFx())
 
     assert len(group) == 0
 

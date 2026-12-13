@@ -21,6 +21,7 @@ import random
 
 import pygame
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.platform.input.input_provider import InputProvider
 from src.shared.input_state import InputState
@@ -62,7 +63,7 @@ def _build(level_config: LevelConfig, objects: list[ObjectData]) -> Level:
         object_layers={"Entities": ObjectLayerData(name="Entities", objects=objects)},
         config=level_config,
     )
-    return Level(make_viewport().surface, data, InputManager(_HoldRight()))
+    return build_level(make_viewport().surface, data, InputManager(_HoldRight()))
 
 
 class _HoldRight(InputProvider):

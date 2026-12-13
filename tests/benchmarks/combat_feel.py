@@ -41,6 +41,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager  # noqa: E402
 from src.platform.input.input_provider import InputProvider  # noqa: E402
 from src.shared.input_actions import InputAction  # noqa: E402
@@ -104,7 +105,9 @@ def _arena(enemy: str, ai: bool = True, health: float | None = None):
         object_layers={"Entities": ObjectLayerData(name="Entities", objects=[spawn])},
         config=LevelConfig(),
     )
-    level = Level(pygame.Surface((1152, 648)), level_data, InputManager(pad), gameplay_data=data)
+    level = build_level(
+        pygame.Surface((1152, 648)), level_data, InputManager(pad), gameplay_data=data
+    )
     floor = Sprite(
         (0.0, 400.0), surf=pygame.Surface((5000, 64)), groups=(level.groups.collision_sprites,)
     )

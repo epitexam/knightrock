@@ -6,6 +6,7 @@ import pygame
 import pytest
 
 from src.presentation.fx import OrbitParticle
+from src.presentation.fx.adapter import PresentationFx
 from src.simulation.data.provider import shipped_gameplay_data
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
@@ -268,7 +269,7 @@ def test_dizzy_stars_come_from_the_dizzy_state_and_not_from_the_parry() -> None:
     entity.state_machine = SimpleNamespace(current_state_name="idle")
     groups = SpriteGroups()
     groups.entity_sprites.add(getattr(entity, "presentation", entity))
-    system = FeedbackSystem(groups)
+    system = FeedbackSystem(groups, PresentationFx())
 
     for _ in range(4):
         system._spawn_movement_fx(FxDizzy.STAR_SPAWN_EVERY)
@@ -302,6 +303,6 @@ def test_a_parry_that_stuns_spawns_no_stars_of_its_own() -> None:
         facing_right=True,
     )
     group = Group()
-    _spawn_guard_fx(GuardEvent("stun", entity), group)
+    _spawn_guard_fx(GuardEvent("stun", entity), group, PresentationFx())
 
     assert len(group) == 0

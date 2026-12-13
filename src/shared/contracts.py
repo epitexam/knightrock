@@ -20,12 +20,15 @@ from typing import Protocol
 import pygame
 
 from src.shared.colors import Color
+from src.shared.input_actions import InputAction
+from src.shared.input_state import InputState
 
 __all__ = [
     "AssetPort",
     "CameraPort",
     "FrameContext",
     "FxPort",
+    "InputPort",
     "NullAssetPort",
     "NullCamera",
     "NullFx",
@@ -38,6 +41,16 @@ __all__ = [
     "SpriteLike",
     "WorldRendererPort",
 ]
+
+
+class InputPort(Protocol):
+    def update(self) -> None: ...
+    def snapshot(self) -> tuple[InputState, InputState]: ...
+    def restore_snapshot(self, current: InputState, previous: InputState) -> None: ...
+    def axis(self, action: InputAction) -> float: ...
+    def held(self, action: InputAction) -> bool: ...
+    def just_pressed(self, action: InputAction) -> bool: ...
+    def just_released(self, action: InputAction) -> bool: ...
 
 
 class AssetPort(Protocol):

@@ -29,6 +29,7 @@ from enum import StrEnum
 
 import pygame
 
+from src.shared.device_settings import Audio as AudioSettings
 from src.shared.events import (
     EventBus,
     LevelCompleted,
@@ -38,7 +39,6 @@ from src.shared.events import (
     UiFeedback,
 )
 from src.shared.paths import resource_path
-from src.simulation.settings import Audio as AudioSettings
 
 logger = logging.getLogger(__name__)
 

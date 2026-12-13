@@ -13,9 +13,9 @@ from src.platform.input.input_bindings import (
     GameplayBindings,
     InputBindings,
 )
+from src.shared.device_settings import Input as InputSettings
 from src.shared.input_actions import InputAction
 from src.shared.input_state import InputState
-from src.simulation.settings import Input as InputSettings
 
 
 def resolve_move_axis(keyboard_axis: float, analog_axis: float, hat_axis: float) -> float:

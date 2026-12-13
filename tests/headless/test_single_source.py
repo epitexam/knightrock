@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.simulation.data.provider import GameplayData, shipped_gameplay_data
 from src.simulation.level.level import Level
@@ -51,7 +52,7 @@ def _level_with_an_orc() -> Level:
         },
         config=LevelConfig(),
     )
-    return Level(make_viewport().surface, level_data, InputManager(), gameplay_data=data)
+    return build_level(make_viewport().surface, level_data, InputManager(), gameplay_data=data)
 
 
 def test_an_enemy_known_only_to_the_data_is_placed() -> None:

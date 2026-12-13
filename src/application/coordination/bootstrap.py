@@ -20,7 +20,7 @@ from src.application.save_game import SaveGame
 from src.application.scene_manager import SceneManager
 from src.application.screen import Screen
 from src.application.settings_store import SettingsStore
-from src.platform.assets import shared_library
+from src.platform.assets import AssetLibrary
 from src.platform.audio import AudioBus
 from src.platform.input.event_router import EventRouter
 from src.platform.input.input_manager import InputManager
@@ -89,8 +89,9 @@ def build_game_state(
     # know; the shipped progression stays exactly what levels.json says.
     if Debug.is_enabled():
         game.level_manager.register_discovered_levels()
+    game.assets = AssetLibrary()
     game.resources = ResourceCoordinator(
-        shared_library().clear,
+        game.assets.clear,
         game.level_manager.invalidate,
         fx=fx.clear_frame_cache,
         renderer=clear_shear_cache,

@@ -6,6 +6,7 @@ from pathlib import Path
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.application.save_game import SaveGame
 from src.application.scene import Scene
 from src.application.scene_manager import SceneManager
@@ -390,7 +391,7 @@ def test_victory_can_open_level_select(manager: SceneManager):
 
 
 def _make_level(game_runtime) -> Level:
-    return Level(
+    return build_level(
         make_viewport().surface,
         make_programmatic_level_data(),
         game_runtime.input_manager,

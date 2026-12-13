@@ -25,6 +25,7 @@ import os
 import pygame
 import pytest
 
+from src.application.level_factory import build_level
 from src.platform.input.input_manager import InputManager
 from src.presentation.display.detection import desktop_size
 from src.presentation.display.framing import DEFAULT_FRAMING
@@ -94,7 +95,7 @@ def _run(window: tuple[int, int], density: float = 1.0, ticks: int = 90) -> str:
     pygame.display.set_mode(window)
     viewport = Viewport(DEFAULT_FRAMING, _target(density))
     viewport.surface.fill((0, 0, 0))
-    level = Level(viewport.surface, make_programmatic_level_data(), InputManager())
+    level = build_level(viewport.surface, make_programmatic_level_data(), InputManager())
     for _ in range(ticks):
         level.update(Simulation.TIMESTEP)
     return _world_checksum(level)
@@ -144,7 +145,7 @@ def test_the_camera_viewport_is_the_framing_at_every_density() -> None:
     seen = set()
     for density in DENSITIES:
         viewport = Viewport(DEFAULT_FRAMING, _target(density))
-        level = Level(viewport.surface, make_programmatic_level_data(), InputManager())
+        level = build_level(viewport.surface, make_programmatic_level_data(), InputManager())
         seen.add((level.camera.viewport_width, level.camera.viewport_height))
     assert seen == {DEFAULT_FRAMING.size}
 

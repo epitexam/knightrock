@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pygame
 import pytest
 
+from src.presentation.fx.adapter import PresentationFx
 from src.shared.render_hints import RenderHints
 from src.simulation.ai.roles import RoleCoordinator
 from src.simulation.combat.combat_component import NullCombatComponent
@@ -89,7 +90,7 @@ def wire_world_systems(level: Level, groups, player) -> None:
         projectile_system=SimpleNamespace(  # type: ignore[arg-type]
             process=Mock(), guard_events=[], impact_events=[]
         ),
-        feedback_system=FeedbackSystem(groups),
+        feedback_system=FeedbackSystem(groups, PresentationFx()),
     )
     level.gameplay_loop.combat_system.hit_stop_timer = 0.1
     # ``process`` now reports the entities it displaced, which the loop iterates

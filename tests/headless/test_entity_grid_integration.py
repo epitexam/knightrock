@@ -12,6 +12,7 @@ import random
 
 import pytest
 
+from src.application.level_factory import build_level
 from src.simulation.level.level import Level
 from src.simulation.level.level_data import LevelConfig, LevelData, ObjectData, ObjectLayerData
 from tests.headless.conftest import make_viewport
@@ -53,7 +54,7 @@ def _make_level(mock_input_manager) -> Level:
         object_layers={"Entities": entities},
         config=LevelConfig(death_border_bottom=0.0),
     )
-    level = Level(make_viewport().surface, data, mock_input_manager)
+    level = build_level(make_viewport().surface, data, mock_input_manager)
     _seed_entities(level)
     return level
 

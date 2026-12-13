@@ -4,7 +4,7 @@ from typing import Protocol
 
 import pygame
 
-from src.shared.contracts import AssetPort
+from src.shared.contracts import AssetPort, NullAssetPort
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.combat.knockback import KnockbackConfig
 from src.simulation.level.systems.hazard_damage import HazardDamageSystem
@@ -65,9 +65,7 @@ def build_hazard_animator(
         for name, directory in animations.items()
     }
     if asset_port is None:
-        from src.platform.assets import shared_library
-
-        asset_port = shared_library()
+        asset_port = NullAssetPort()
     return Animator(asset_port, specs, default=default)
 
 
