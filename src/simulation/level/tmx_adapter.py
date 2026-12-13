@@ -9,10 +9,21 @@ is plain data.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
-from pytmx import TiledMap, TiledObjectGroup, TiledTileLayer
+from pytmx import TiledMap, TiledObject, TiledObjectGroup, TiledTileLayer
+
+from src.simulation.level.level_data import (
+    DATA_LAYER_NAME,
+    ObjectData,
+    ObjectLayerData,
+    TileLayerData,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class TmxAdapter:
@@ -82,6 +93,20 @@ class TmxAdapter:
                 kind = "other"
             yield name, kind, layer
 
+    def read_layers(self) -> Iterator[TileLayerData | ObjectLayerData]:
+        for name, kind, layer in self.layers():
+            if not getattr(layer, "visible", True) and name != DATA_LAYER_NAME:
+                logger.warning(
+                    "'%s' is hidden in Tiled, so it is not built: it is neither drawn nor collided with",
+                    name,
+                )
+                continue
+            if kind == "tile":
+                yield TileLayerData(name=name, tiles=list(cast(TiledTileLayer, layer).tiles()))
+            elif kind == "object":
+                objects = [_object_from_tmx(obj, self) for obj in cast(TiledObjectGroup, layer)]
+                yield ObjectLayerData(name=name, objects=objects)
+
     def flips(self, gid: int | None) -> tuple[bool, bool]:
         """The (horizontal, vertical) mirror flags of a tile object's gid."""
         if not gid:
@@ -95,3 +120,23 @@ class TmxAdapter:
             if internal == gid:
                 return bool(flags.flipped_horizontally), bool(flags.flipped_vertically)
         return False, False
+
+
+def _object_from_tmx(obj: TiledObject, adapter: TmxAdapter) -> ObjectData:
+    """Convert a pytmx object to our ObjectData structure."""
+    raw_points = getattr(obj, "points", None)
+    points = [(float(px), float(py)) for px, py in raw_points] if raw_points else None
+    flip_x, flip_y = adapter.flips(getattr(obj, "gid", None))
+    return ObjectData(
+        name=obj.name or "",
+        x=obj.x,
+        y=obj.y,
+        width=obj.width or 0.0,
+        height=obj.height or 0.0,
+        gid=getattr(obj, "gid", None),
+        image=getattr(obj, "image", None),
+        points=points,
+        properties=dict(obj.properties or {}),
+        flip_x=flip_x,
+        flip_y=flip_y,
+    )

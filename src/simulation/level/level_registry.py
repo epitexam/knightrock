@@ -47,6 +47,9 @@ class Registry(Generic[P, R]):
 
         return decorator
 
+    def names(self) -> frozenset[str]:
+        return frozenset(self._handlers)
+
     def has(self, name: str) -> bool:
         """Return True if a handler is registered for the given name."""
         return name in self._handlers

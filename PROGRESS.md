@@ -38,3 +38,8 @@ Contrôles communs réussis. Normal 4255/32 · DEBUG 4252/35 · couverture 94.23
 
 Empreinte du lot 0 inchangée. Un renfort recréé avec replay_seed rejoue 90 ticks identiques. Les égalités de priorité et la séparation des canaux sont testées. La graine reste facultative.
 Contrôles communs réussis. Normal 4257/32 · DEBUG 4254/35 · couverture 94.24 %.
+
+## Lot 5 · refactor(tiled): share playable layers and validate reserve objects
+
+B6. Doublons, faux départ dans Data et réserve inconnue couverts. Vérification du chargement TSX externe et du miroir horizontal sur carte temporaire. 7 cartes de campagne et 13 entrées du manifeste à contrôler avec les assets.
+Contrôles communs réussis. Normal 4261/32 · DEBUG 4258/35 · couverture 94.25 %.

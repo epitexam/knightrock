@@ -2,18 +2,12 @@
 Data structures for parsed TMX level data.
 """
 
-import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import cast
 
 import pygame
-from pytmx import TiledMap, TiledObject, TiledObjectGroup, TiledTileLayer
 
-from src.simulation.level.tmx_adapter import TmxAdapter
 from src.simulation.settings import World
-
-logger = logging.getLogger(__name__)
 
 #: The object layer that carries a level's settings rather than its world. It
 #: is hidden in Tiled as a matter of course, so it is read either way.
@@ -120,7 +114,7 @@ class LevelData:
         return self.height * self.tile_size
 
     @classmethod
-    def from_tmx(cls, tmx_map: TiledMap) -> LevelData:
+    def from_tmx(cls, tmx_map: object) -> LevelData:
         """
         Build a LevelData instance from a pytmx TiledMap.
 
@@ -136,33 +130,24 @@ class LevelData:
         Returns:
             A fully populated LevelData object.
         """
+        from src.simulation.level.tmx_adapter import TmxAdapter
+
         tile_layers: dict[str, TileLayerData] = {}
         object_layers: dict[str, ObjectLayerData] = {}
         config = LevelConfig()
         adapter = tmx_map if isinstance(tmx_map, TmxAdapter) else TmxAdapter(tmx_map)
 
-        for name, kind, layer in adapter.layers():
-            if not getattr(layer, "visible", True) and name != DATA_LAYER_NAME:
-                logger.warning(
-                    "'%s' is hidden in Tiled, so it is not built: it is neither "
-                    "drawn nor collided with",
-                    name,
-                )
-                continue
-            if kind == "tile":
-                tile_layer = cast(TiledTileLayer, layer)
-                tile_layers[name] = TileLayerData(name=name, tiles=list(tile_layer.tiles()))
-            elif kind == "object":
-                object_group = cast(TiledObjectGroup, layer)
-                objects = [_object_from_tmx(obj, adapter) for obj in object_group]
-                object_layers[name] = ObjectLayerData(name=name, objects=objects)
-                if name == DATA_LAYER_NAME and objects:
-                    config = _config_from_properties(objects[0].properties)
-
         try:
             adapter.validate(World.TILE_SIZE)
         except ValueError as error:
             raise LevelDataError(str(error)) from error
+        for layer in adapter.read_layers():
+            if isinstance(layer, TileLayerData):
+                tile_layers[layer.name] = layer
+            else:
+                object_layers[layer.name] = layer
+                if layer.name == DATA_LAYER_NAME and layer.objects:
+                    config = _config_from_properties(layer.objects[0].properties)
         tile_size = adapter.tile_width
 
         return cls(
@@ -175,31 +160,11 @@ class LevelData:
         )
 
 
-def _gid_flips(tmx_map: TiledMap, gid: int | None) -> tuple[bool, bool]:
+def _gid_flips(tmx_map: object, gid: int | None) -> tuple[bool, bool]:
     """Compatibility alias; PyTMX's private gid access lives in :class:`TmxAdapter`."""
+    from src.simulation.level.tmx_adapter import TmxAdapter
+
     return TmxAdapter(tmx_map).flips(gid)
-
-
-def _object_from_tmx(obj: TiledObject, adapter: TmxAdapter | None = None) -> ObjectData:
-    """Convert a pytmx object to our ObjectData structure."""
-    raw_points = getattr(obj, "points", None)
-    points = [(float(px), float(py)) for px, py in raw_points] if raw_points else None
-    flip_x, flip_y = (
-        adapter.flips(getattr(obj, "gid", None)) if adapter is not None else (False, False)
-    )
-    return ObjectData(
-        name=obj.name or "",
-        x=obj.x,
-        y=obj.y,
-        width=obj.width or 0.0,
-        height=obj.height or 0.0,
-        gid=getattr(obj, "gid", None),
-        image=getattr(obj, "image", None),
-        points=points,
-        properties=dict(obj.properties or {}),
-        flip_x=flip_x,
-        flip_y=flip_y,
-    )
 
 
 def _config_from_properties(props: Mapping[str, object]) -> LevelConfig:

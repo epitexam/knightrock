@@ -47,11 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     boss_names = frozenset(
         name for name, config in gameplay.enemies.items() if config.boss is not None
     )
-    factory_names = frozenset(
-        name
-        for name in ("helicopter", "boat", "saw", "spike", "floor_spike", "flag")
-        if OBJECT_FACTORIES.has(name)
-    )
+    factory_names = OBJECT_FACTORIES.names()
 
     failures = 0
     for path in paths:

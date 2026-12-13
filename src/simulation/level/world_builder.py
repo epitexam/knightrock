@@ -25,8 +25,9 @@ from src.simulation.hazards import (
 )
 from src.simulation.level import properties as props
 from src.simulation.level.fighter_setup import add_enemy
-from src.simulation.level.level_data import DATA_LAYER_NAME, LevelData, ObjectData, ObjectLayerData
+from src.simulation.level.level_data import LevelData, ObjectData, ObjectLayerData
 from src.simulation.level.level_registry import Registry
+from src.simulation.level.map_objects import playable_objects
 from src.simulation.level.systems.hazard_damage import HazardDamageSystem
 from src.simulation.physics.spatial_hash import SpatialHash
 from src.simulation.settings import Tuning, World
@@ -424,11 +425,8 @@ class WorldBuilder:
                 "player spawn object in one of its object layers."
             )
 
-        for object_layer in self.level_data.object_layers.values():
-            if object_layer.name == DATA_LAYER_NAME:
-                continue
-            for obj in object_layer.objects:
-                self._build_object(obj, groups, player, object_layer.name)
+        for layer_name, obj in playable_objects(self.level_data):
+            self._build_object(obj, groups, player, layer_name=layer_name)
 
         return player
 
@@ -440,25 +438,22 @@ class WorldBuilder:
         named ``player`` there is not a spawn.
         """
         config = self.gameplay_data.player
-        for layer in self.level_data.object_layers.values():
-            if layer.name == DATA_LAYER_NAME:
-                continue
-            for obj in layer.objects:
-                if obj.name == "player":
-                    player = Player(
-                        (obj.x, obj.y),
-                        groups.all_sprites,
-                        groups.collision_sprites,
-                        groups.moving_platforms,
-                        input_manager,
-                        config=config,
-                        spatial_hash=self.spatial_hash,
-                        id_factory=self.id_factory,
-                        tuning=self.tuning,
-                        asset_port=self.asset_port,
-                    )
-                    groups.add_fighter(player)
-                    return player
+        for _, obj in playable_objects(self.level_data):
+            if obj.name == "player":
+                player = Player(
+                    (obj.x, obj.y),
+                    groups.all_sprites,
+                    groups.collision_sprites,
+                    groups.moving_platforms,
+                    input_manager,
+                    config=config,
+                    spatial_hash=self.spatial_hash,
+                    id_factory=self.id_factory,
+                    tuning=self.tuning,
+                    asset_port=self.asset_port,
+                )
+                groups.add_fighter(player)
+                return player
         return None
 
     def _build_object(

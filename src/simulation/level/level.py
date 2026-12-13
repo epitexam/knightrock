@@ -31,6 +31,7 @@ from src.simulation.entities.projectile import Projectile
 from src.simulation.level import world_snapshot
 from src.simulation.level.fighter_setup import wire_fighter
 from src.simulation.level.level_data import LevelConfig, LevelData
+from src.simulation.level.map_objects import playable_objects
 from src.simulation.level.scene_host import SceneHost
 from src.simulation.level.systems.camera_system import CameraSystem
 from src.simulation.level.systems.contact_damage import ContactDamageSystem
@@ -97,10 +98,9 @@ def zones_named(level_data: LevelData, name: str) -> tuple[pygame.FRect, ...]:
     in ``OBJECT_FACTORIES`` and instantiated.
     """
     zones: list[pygame.FRect] = []
-    for layer in level_data.object_layers.values():
-        for obj in layer.objects:
-            if obj.name == name and obj.width > 0 and obj.height > 0:
-                zones.append(pygame.FRect(obj.x, obj.y, obj.width, obj.height))
+    for _, obj in playable_objects(level_data):
+        if obj.name == name and obj.width > 0 and obj.height > 0:
+            zones.append(pygame.FRect(obj.x, obj.y, obj.width, obj.height))
     return tuple(zones)
 
 

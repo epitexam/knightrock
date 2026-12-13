@@ -89,3 +89,20 @@ def test_a_zone_without_area_is_reported() -> None:
     )
     problems = validate_level_data(level, ENEMIES, BOSSES)
     assert any("has no area" in problem for problem in problems)
+
+
+def test_data_layer_cannot_supply_a_start_or_exit():
+    level = _level()
+    level.object_layers["Data"] = ObjectLayerData("Data", [_object("player"), _object("flag")])
+    problems = validate_level_data(level, ENEMIES, BOSSES)
+    assert len(problems) == 2
+    assert all("found 0" in p for p in problems)
+
+
+def test_duplicate_player_and_unknown_tile_reserve_have_diagnostics():
+    reserve = _object("stranger", 12, 34, gid=9)
+    reserve.properties["reserve"] = True
+    level = _level(_object("player"), _object("flag"), _object("player"), reserve)
+    errors = validate_level_data(level, ENEMIES, BOSSES)
+    assert any("player" in p and "found 2" in p for p in errors)
+    assert any("Objects" in p and "stranger" in p and "(12, 34)" in p for p in errors)

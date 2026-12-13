@@ -13,6 +13,8 @@ assets and called by ``tools/check_levels.py`` on the real maps.
 from __future__ import annotations
 
 from src.simulation.level.level_data import LevelData, ObjectData
+from src.simulation.level.map_objects import playable_objects
+from src.simulation.level.properties import LevelPropertyError, flag
 
 #: Objects the level itself reads as geometry or settings, with no sprite.
 RESERVED_OBJECTS = frozenset({"player", "flag", "Data", "hide_zone", "boss_zone"})
@@ -30,7 +32,18 @@ def validate_level_data(
     added to ``enemies.json`` is accepted here the day it is placed.
     """
     problems: list[str] = []
-    objects = [obj for layer in level_data.object_layers.values() for obj in layer.objects]
+    objects = []
+    for layer, obj in playable_objects(level_data):
+        where = f"{layer}: {obj.name!r} at ({obj.x:g}, {obj.y:g})"
+        try:
+            reserve = flag(obj.properties, "reserve", False, where=where)
+        except LevelPropertyError as error:
+            problems.append(str(error))
+            continue
+        if reserve and obj.name not in enemy_names:
+            problems.append(f"{where} is not a known reserve enemy")
+            continue
+        objects.append(obj)
     names = [obj.name for obj in objects]
 
     for required in ("player", "flag"):
