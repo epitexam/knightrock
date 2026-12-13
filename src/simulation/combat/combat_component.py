@@ -265,6 +265,26 @@ class CombatComponent:
 
         return 1.0
 
+    def attack_refusal(self, name: MoveId) -> Refusal:
+        if self.is_hurt:
+            return Refusal.BUSY
+        if self.charging.is_charging:
+            return Refusal.CHARGING
+
+        definition = self._attacks.get(name)
+        if definition is None:
+            return Refusal.UNKNOWN
+
+        if self._entity.stance not in definition.stances:
+            return Refusal.STANCE
+
+        if self._cooldowns.get(name, 0.0) > 0:
+            return Refusal.COOLDOWN
+
+        if self.state.is_attacking and not self.state.can_cancel_into(name):
+            return Refusal.NO_CANCEL
+        return Refusal.NONE
+
     def start_attack(
         self,
         name: MoveId,
@@ -298,29 +318,12 @@ class CombatComponent:
             dropped can act on it. See :class:`~src.simulation.combat.refusal.Refusal` for
             which refusals are worth retrying.
         """
-        if self.is_hurt:
-            return Refusal.BUSY
-        if self.charging.is_charging:
-            return Refusal.CHARGING
-
-        definition = self._attacks.get(name)
-        if definition is None:
-            return Refusal.UNKNOWN
-
-        # Posture before cooldown: a move the fighter cannot throw right now is
-        # not "on cooldown", and telling a buffer otherwise would have it hold a
-        # press that will still be impossible once the timer runs down.
-        if self._entity.stance not in definition.stances:
-            return Refusal.STANCE
-
-        if self._cooldowns.get(name, 0.0) > 0:
-            return Refusal.COOLDOWN
-
+        refusal = self.attack_refusal(name)
+        if refusal is not Refusal.NONE:
+            return refusal
+        definition = self._attacks[name]
         if self.state.is_attacking:
-            if self.state.can_cancel_into(name):
-                self.state.end()
-            else:
-                return Refusal.NO_CANCEL
+            self.state.end()
 
         if not self.state.start(name, charge_multiplier):
             return Refusal.BUSY

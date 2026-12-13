@@ -270,7 +270,7 @@ def build_respawn_level() -> Level:
 # Re-captured 2026-12-12 for the lingering corpses: a dead enemy stays in the
 # world for a few seconds (visible, interesting to the squad) before it is
 # reaped, so every scenario with an enemy moves.
-PHYSICS_DIGEST = "6d20687d8aaf30965fa8266c27ea58d9f0e5ccecebb8d0b2d1f442132c6384b9"
+PHYSICS_DIGEST = "79b173a1fa57d86d8c37172635973b8e6dc7c8d2925ae183ecaf6edf6b250d4b"
 # Re-captured 2026-12-12 for the search rework: searchers now pick the
 # likeliest reachable belief cell, mark it checked and inspect hiding spots,
 # which changes what the goblin on the carried platform does.

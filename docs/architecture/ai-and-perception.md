@@ -2,19 +2,38 @@
 
 [Documentation index](../README.md) - [Repository layout](../reference/repository-layout.md) - [Conventions](../reference/conventions.md)
 
-This page is the map of how an enemy decides. It is the architecture, not the
-history: the running log of every step lives in `docs/plan/ai-perception-system.md`.
+This page maps how a guard decides what to do. The development history lives in
+[`PROGRESS.md`](../../PROGRESS.md) and [the perception plan](../plan/ai-perception-system.md).
 
 ## Layers
 
-```
-Perception ──► Decision ──► Execution ──► Coordination ──► Presentation
- (what it      (what it      (the FSM:      (team state:     (marks, rings,
-  knows)        wants)        what it does)   roles, alert)   HUD, debug)
+```mermaid
+flowchart TD
+    Sense[PerceptionState] --> Think[Enemy._think]
+    Squad[Allies and their destinations] --> View[observe_squad]
+    View --> Rank[rank_actions]
+    Think --> Rank
+    Rank <--> Roles[RoleCoordinator]
+    Rank --> Choose[choose_ranked]
+    Choose --> Pending[Reserve role and wait for reaction]
+    Pending --> Check[Recheck action and role]
+    Check --> Action[Current thought]
+    View --> Ring[choose_engagement_point]
+    Choose --> Ring
+    Ring --> Point[tactical_x]
+    Point --> Chase[EnemyChaseState]
+    Action --> Chase
+    Sense --> Chase
+    Chase -->|lost sight| Search[EnemySearchState]
+    Chase -->|in reach and slot free| Ready[ready_move]
+    Ready --> Refusal[CombatComponent.attack_refusal]
+    Ready -->|available| Attack[EnemyAttackState]
+    Rank --> Hints[RenderHints.ai_scores]
 ```
 
-The rule is one-way: a layer reads the one on its left and never reaches back.
-The FSM does not score; the thinker does not move anybody.
+The arrows show dependencies and decisions for a pursuing guard. The state
+machine owns movement. The inspector reads the same scores and destination
+that drive the decision.
 
 ## What lives where
 
@@ -28,7 +47,8 @@ The FSM does not score; the thinker does not move anybody.
 | Encounter pacing | `src/simulation/perception/alerts.py` | Phase ladder, alert level, radio calls |
 | World interests | `src/simulation/perception/interests.py` | Corpses and other things worth noticing |
 | Sound pathing | `src/simulation/perception/sound_path.py` | Walkable flood between ear and noise |
-| Decision | `src/simulation/ai/thinker.py`, `positioning.py`, `director.py` | Scored options, engagement ring, combat pacing |
+| Squad and decision | `src/simulation/ai/decision_inputs.py`, `tactics.py`, `thinker.py`, `roles.py` | Sensed inputs, action eligibility, scoring, role ownership |
+| Position and attack | `src/simulation/ai/positioning.py`, `move_selection.py`, `director.py` | Engagement ring, move ranking, combat pacing |
 | Boss mind | `src/simulation/boss/` | Phases from health, enrage, summons, action machine (intro/engage/attack/recover) and policy for punish and moveset; the FSM executes |
 | Execution | `src/simulation/states/enemy_states.py` | The shared FSM: idle, patrol, suspicious, search, chase, attack, ambush, flee, reactions |
 | Per-type data | `data/gameplay/enemies.json` | Senses, role, preferred range, weights, boss phases |
@@ -41,7 +61,8 @@ The FSM does not score; the thinker does not move anybody.
 - **Rollback.** Every scalar that changes a decision travels in
   `EntitySnapshot.extra` or through a `SnapshotPort` (noise queue, belief map,
   interests, alert board, combat director). Per enemy: perception, gaze pitch,
-  thought and its timers, tactical point, boss phase and entrance flag.
+  thought and its timers, tactical point, boss phase and entrance flag. The
+  chase state also saves its planned move and the time until reconsideration.
   Presentation read-outs (marks, rings, HUD state) live in `RenderHints` and are
   deliberately outside the snapshot.
 - **Data over code.** A new enemy type is a row in `enemies.json`, not a class.
@@ -86,18 +107,48 @@ where the player might be and is wiped where any guard can see. Marks over the
 head are brief comic pops on a rising tier (`? -> ?? -> ??? -> !`), never a
 permanent badge.
 
+## Choosing and executing an action
+
+1. A guard reads player orientation relative to its own position. One pass over
+   living AI allies supplies the nearest distance and the destinations of
+   engaged allies. An ally without a destination contributes its current x.
+2. The guard checks preconditions and exclusive roles before scoring. It ranks
+   eligible options once, displays the best three and applies hysteresis to
+   the choice. A wounded guard can choose to regroup if another guard already
+   holds the blocker role.
+3. During the reaction delay the guard reserves its role. It rechecks the
+   intent before committing and checks the current action on every tick.
+   Losing sight cancels the reservation. Chase gives search priority over
+   starting an attack and leaves the last known position intact.
+4. The engagement ring favours free destinations. A flanker chooses from the
+   two positions behind the player. Ordinary approach follows the resulting
+   `tactical_x` directly. Retreat, waiting for a slot and traversal have their
+   own steering rules.
+5. Chase reconsiders an out-of-range move at `AI.THINK_INTERVAL_S`. A reachable
+   move takes priority over avoiding a third repetition. Among equally reachable
+   moves the guard prefers variety, then scores fit, recent blocks and
+   interruption potential. Distance uses both axes and the same strict range
+   check as attack initiation.
+6. Chase and counters check combat readiness before entering the attack state.
+   Combat checks the same conditions when starting the move. Generic follow-ups
+   need a visible target in reach and a legal transition. Authored chains retain
+   priority and use the existing combat windows.
+
+The [arena tests](../../tests/headless/test_enemy_decisions.py) exercise
+these choices and compare 120 ticks on either side of a restore.
+
 ## Tuning
 
-Every number is in `src/simulation/settings.py` (`Perception`, `Awareness`,
-`AI`, `Debug`) or in `data/gameplay/enemies.json`. There are no gameplay
-literals in the systems.
+Decision timing and spacing live in `src/simulation/settings.py` under `AI`.
+Enemy-specific weights and preferred ranges live in `data/gameplay/enemies.json`.
+The shared scoring rules live in `thinker.py`, `positioning.py` and `move_selection.py`.
 
 ## Roles and words
 
 Exclusive squad roles (`flank`, `blocker`, `ranged`) live in one
-`RoleCoordinator` (`ai/roles.py`), a snapshot port: one holder per role,
-released role by role and purged against the living roster each tick. The rank-based split stays as the fallback when no coordinator
-is wired.
+`RoleCoordinator` (`ai/roles.py`). It saves one holder per role and purges
+departed holders against the living roster each tick. Without a coordinator the
+guard checks allies' pending and committed choices for the same role.
 
 Barks are a text *key* on `RenderHints` (`bark.suspicious`), never a string: the
 simulation decides when to speak, the interface owns the words and the language.

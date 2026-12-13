@@ -59,6 +59,4 @@ def approach_offset(entity: Enemy, player_x: float) -> float:
     desired = entity.tactical_x
     if not math.isfinite(desired):
         desired = player_x + entity.engagement_side * AI.ENGAGEMENT_OFFSET_PX
-    elif entity.thought == "flank":
-        desired = 2.0 * player_x - desired
     return desired - entity.hitbox.centerx

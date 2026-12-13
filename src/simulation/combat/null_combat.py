@@ -97,6 +97,9 @@ class NullCombatComponent:
         """Always ``None``: no move is ever running."""
         return None
 
+    def attack_refusal(self, name: MoveId) -> Refusal:
+        return Refusal.UNKNOWN
+
     def start_attack(
         self,
         name: MoveId,

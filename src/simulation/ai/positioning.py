@@ -22,11 +22,17 @@ def choose_engagement_point(
     ally_xs: Sequence[float],
     ideal_offset: float,
     steps: Sequence[int] = DEFAULT_STEPS,
+    *,
+    flank: bool = False,
 ) -> float:
     """The x this fighter should head for, scored against the whole ring."""
     best_x = player_x
     best_score = float("-inf")
+    if flank:
+        steps = (-2, -1) if facing_right else (1, 2)
     for step in steps:
+        if step == 0 and ally_xs:
+            continue
         x = player_x + step * ideal_offset
         score = engagement_score(x, player_x, enemy_x, facing_right, ally_xs, ideal_offset)
         if score > best_score or (score == best_score and x < best_x):
@@ -42,11 +48,6 @@ def engagement_score(
     ally_xs: Sequence[float],
     ideal_offset: float,
 ) -> float:
-    """How good a spot ``x`` is: behind the player, uncrowded, close, on ring.
-
-    A weighted sum rather than a product, so one bad term does not erase the
-    others: a slightly crowded but flanking spot still beats a plain approach.
-    """
     if ideal_offset <= 0.0:
         return 0.0
     behind = 1.0 if (x < player_x) == facing_right and x != player_x else 0.0
@@ -54,4 +55,4 @@ def engagement_score(
     separation = 0.0 if crowded else 1.0
     on_ring = 1.0 - min(1.0, abs(abs(x - player_x) - ideal_offset) / ideal_offset)
     travel = 1.0 - min(1.0, abs(x - enemy_x) / (ideal_offset * 3.0))
-    return behind * 2.0 + separation * 2.0 + on_ring + travel
+    return behind * 2.0 + separation * 5.0 + on_ring + travel

@@ -749,12 +749,14 @@ def test_the_streak_lapses_without_blows() -> None:
 def test_the_counter_is_thrown_behind_the_guard() -> None:
     level, _pad, player = arena()
     goblin = foe(level, "goblin", PLAYER_X + 52.0, guards=True)
-    settle(level, 5)
+    settle(level, 16)
+    assert goblin.on_surface["floor"] and player.on_surface["floor"]
     goblin.guard = Height.HIGH
     source = _front(goblin, player)
     assert goblin.guards_against(Height.HIGH, False, source)
 
     goblin._tick_counter(DT)
+    assert goblin.combat.is_attacking
 
     assert _state(goblin) == "attack"
     assert goblin.countering
@@ -830,11 +832,13 @@ def test_a_slash_stopped_by_the_guard_bounces_off() -> None:
 def test_a_slash_that_meets_the_counter_bounces_off_and_locks_nothing() -> None:
     level, _pad, player = arena()
     goblin = foe(level, "goblin", PLAYER_X + 50.0, guards=True)
-    settle(level, 5)
+    settle(level, 16)
+    assert goblin.on_surface["floor"] and player.on_surface["floor"]
     goblin.guard = Height.HIGH
     source = _front(goblin, player)
     assert goblin.guards_against(Height.HIGH, False, source)
     goblin._tick_counter(DT)
+    assert goblin.combat.is_attacking
     assert goblin.counter_covered
     player.facing_right = True
 

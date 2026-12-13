@@ -215,6 +215,7 @@ class EnemyChaseState(State["Enemy"]):
         "jump_cooldown_timer",
         "leap_glide_timer",
         "planned_move",
+        "plan_timer",
         "support_timer",
         "ledge_wait_timer",
         "route_kind",
@@ -241,8 +242,8 @@ class EnemyChaseState(State["Enemy"]):
         self.route_y = 0.0
         self.route_timer = 0.0
         self.route_known = False
-        # The attack this chase closes in for, chosen on entry.
         self.planned_move = ""
+        self.plan_timer = 0.0
 
     def enter(self, previous: str | None = None, **kwargs: object) -> None:
         """Enter the state, face the player, pick up chase speed and choose the attack."""
@@ -262,6 +263,17 @@ class EnemyChaseState(State["Enemy"]):
         self.route_timer = 0.0
         self.route_known = False
         self.planned_move = self.entity.plan_move() or ""
+        self.plan_timer = AI.THINK_INTERVAL_S
+
+    def _planned_reach(self, delta_time: float) -> float:
+        reach = self.entity.move_range(self.planned_move or None)
+        self.plan_timer -= delta_time
+        if self.plan_timer <= 0.0:
+            self.plan_timer = AI.THINK_INTERVAL_S
+            if not self.entity.is_player_in_range(reach):
+                self.planned_move = self.entity.plan_move() or ""
+                reach = self.entity.move_range(self.planned_move or None)
+        return reach
 
     def update(self, delta_time: float) -> str | tuple[str, dict[str, object]] | None:
         """Close in for the chosen attack and throw it once in range and a slot is free.
@@ -273,15 +285,17 @@ class EnemyChaseState(State["Enemy"]):
             return EnemyState.IDLE
         if self._should_flee():
             return EnemyState.FLEE
+        if not self.entity.perception.visible:
+            return EnemyState.SEARCH
         self._support_step(delta_time)
-        reach = self.entity.move_range(self.planned_move or None)
+        reach = self._planned_reach(delta_time)
         # Respecting the player's swing means not walking into it, so the wait
         # branch and the attack branch are both closed while it backs off.
         respecting = self.entity.thought == "respect"
         if not respecting and self._wait_for_slot(reach, delta_time):
             return None
 
-        if not self._steer():
+        if not self._steer(reach):
             return None
 
         jumped = self._try_jump(delta_time)
@@ -297,10 +311,12 @@ class EnemyChaseState(State["Enemy"]):
             self.entity.apply_horizontal_movement(delta_time)
 
         if not respecting and self.entity.is_player_in_range(reach):
-            return EnemyState.ATTACK, {"move": self.planned_move}
-        if not self.entity.perception.visible:
-            return EnemyState.SEARCH
+            return self._attack_if_ready()
         return None
+
+    def _attack_if_ready(self) -> tuple[str, dict[str, object]] | None:
+        move = self.entity.ready_move(self.planned_move)
+        return (EnemyState.ATTACK, {"move": move}) if move else None
 
     def _wait_for_slot(self, reach: float, delta_time: float) -> bool:
         """Hold at striking distance until an attack slot frees.
@@ -326,7 +342,7 @@ class EnemyChaseState(State["Enemy"]):
         entity.apply_horizontal_movement(delta_time)
         return True
 
-    def _steer(self) -> bool:
+    def _steer(self, reach: float) -> bool:
         """Pick this tick's horizontal axis; False when a pivot took the tick.
 
         A type with a preferred band gives ground inside it -- still facing the
@@ -344,7 +360,9 @@ class EnemyChaseState(State["Enemy"]):
             return True
         band = entity.preferred_range
         backing = (
-            band is not None and abs(offset) < band[0] and entity.role not in ("rusher", "swarm")
+            band is not None
+            and entity.role not in ("rusher", "swarm")
+            and abs(offset) < min(band[0], reach - AI.CHASE_STOP_DISTANCE_PX)
         )
         if backing:
             entity.move_axis = -toward
@@ -356,7 +374,6 @@ class EnemyChaseState(State["Enemy"]):
             entity.move_axis = 0.0
             entity.facing_right = toward > 0.0
             return True
-        # The ring decides where to stand; flanking mirrors it to the far side.
         # Before the first think there is no ring point, so the side is a seed.
         to_desired = approach_offset(entity, player_x)
         if abs(to_desired) < AI.CHASE_STOP_DISTANCE_PX:
@@ -381,8 +398,12 @@ class EnemyChaseState(State["Enemy"]):
         """
         entity = self.entity
         player = entity.player
+        if entity.thought == "respect":
+            entity.move_axis = 0.0
+            entity.apply_horizontal_movement(delta_time)
+            return None
         if player is not None and entity.is_player_in_range(reach):
-            return EnemyState.ATTACK, {"move": self.planned_move}
+            return self._attack_if_ready()
         if player is not None and self._player_ahead(player.hitbox.centerx):
             step = self._cached_step(delta_time)
             if step is None and self.entity.platform_graph is not None:

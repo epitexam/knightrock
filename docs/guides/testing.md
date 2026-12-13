@@ -8,9 +8,9 @@ uv run pytest
 ```
 
 On 2026-12-13 the checkout without `assets/data` or `assets/graphics` collected
-4,315 tests. The standard run passed 4,283 and skipped 32. Statement coverage
-reached 94.19 %. The separate branch run covered 5,662 of 6,700 branches
-(84.51 %). Ruff checked 555 files and mypy checked 294 source files. A run with
+4,342 tests. The standard run passed 4,310 and skipped 32. Statement coverage
+reached 94.21 %. The separate branch run covered 5,697 of 6,736 branches
+(84.58 %). Ruff checked 558 files and mypy checked 295 source files. A run with
 the complete campaign and graphics remains outstanding.[^coverage]
 
 The headless suite sets `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`.

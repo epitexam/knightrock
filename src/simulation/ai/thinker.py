@@ -13,7 +13,6 @@ walker and the snapshot already cover it. This module only answers questions.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -94,18 +93,17 @@ def choose(
     Ties are broken by the action name, so the same situation always gives the
     same answer and a player can learn the pattern.
     """
-    best_action = current
-    best_score = -math.inf
-    current_score = 0.0
-    for decision in decisions:
-        score = decision.score(inputs)
-        if decision.action == current:
-            current_score = score
-        if score > best_score or (score == best_score and decision.action < best_action):
-            best_action, best_score = decision.action, score
-    if best_action != current and best_score < current_score + hysteresis:
+    return choose_ranked(ranked(inputs, decisions), current, hysteresis)
+
+
+def choose_ranked(scores: tuple[tuple[str, float], ...], current: str, hysteresis: float) -> str:
+    if not scores:
         return current
-    return best_action
+    best, value = scores[0]
+    if best == current:
+        return current
+    previous = next((score for name, score in scores if name == current), 0.0)
+    return current if value < previous + hysteresis else best
 
 
 #: The default vocabulary: close in, spread around, or hold back.
@@ -141,7 +139,6 @@ DEFAULT_DECISIONS: tuple[Decision, ...] = (
     Decision(
         "regroup",
         (
-            # No sight veto: losing the target is exactly when an ally helps.
             Consideration("danger", curve=Curve.QUADRATIC, weight=2.0),
             Consideration("ally_far", weight=2.0),
         ),

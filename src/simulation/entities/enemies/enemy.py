@@ -10,13 +10,13 @@ from pygame.math import Vector2
 from pygame.sprite import Group
 
 from src.shared.contracts import AssetPort, NullAssetPort
-from src.simulation.ai.decision_inputs import decision_inputs
+from src.simulation.ai.decision_inputs import SquadView, decision_inputs, observe_squad
 from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.move_selection import best_move
 from src.simulation.ai.positioning import choose_engagement_point
 from src.simulation.ai.roles import RoleCoordinator
-from src.simulation.ai.thinker import DEFAULT_DECISIONS as THINKER_DECISIONS
-from src.simulation.ai.thinker import choose, ranked
+from src.simulation.ai.tactics import can_execute, rank_actions, role_available, role_for
+from src.simulation.ai.thinker import choose_ranked
 from src.simulation.animation.animator import AnimationSpec, Animator
 from src.simulation.boss.mind import BossMind
 from src.simulation.boss.state import BossAction, BossContext, BossMindState
@@ -37,6 +37,7 @@ from src.simulation.combat.matchup import (
     remaining_startup,
     timing_of,
 )
+from src.simulation.combat.refusal import Refusal
 from src.simulation.entities.enemies import snapshot as enemy_snapshot
 from src.simulation.entities.enemies.schema import BossConfig, EnemyConfig, EnemyMove
 from src.simulation.entities.entity import (
@@ -331,8 +332,6 @@ class Enemy(Entity):
         self.boss_introduced = False
         self.boss_enraged = False
         self.summon_timer = 0.0
-        # Last two attacks, for the "never three in a row" rule. A tuple of
-        # strings is plain data, so it snapshots with the rest of the enemy.
         self.recent_moves = ()
         self.boss_action = BossAction.ENGAGE.value
         self.boss_action_timer = 0.0
@@ -532,6 +531,7 @@ class Enemy(Entity):
         if (
             self.config.has_ai
             and self.player is not None
+            and self.perception.visible
             and self.perception.phase is Phase.ALERT
             and self.state_machine.current_state_name in _FREE_STATES
         ):
@@ -565,54 +565,88 @@ class Enemy(Entity):
         step = math.radians(PerceptionSettings.GAZE_TURN_RATE_DEG_PER_S) * delta_time
         self.gaze_pitch += max(-step, min(step, desired - self.gaze_pitch))
 
-    def _think_inputs(self) -> dict[str, float]:
-        allies = 0
-        engaged = False
+    def allies(self) -> Iterable[Enemy]:
         for other in self.roster:
-            if other is self or not isinstance(other, Enemy):
-                continue
-            if other.state_machine.current_state_name in (EnemyState.CHASE, EnemyState.ATTACK):
-                allies += 1
-                engaged |= other.player is self.player
-        return decision_inputs(self, allies, engaged)
+            if (
+                isinstance(other, Enemy)
+                and other is not self
+                and other.player is self.player
+                and other.config.has_ai
+                and not other.is_dead
+            ):
+                yield other
+
+    def _think_inputs(self) -> dict[str, float]:
+        return decision_inputs(self, observe_squad(self.hitbox.centerx, self.allies()))
+
+    def _cancel_thought(self) -> None:
+        self._release_roles_except(None)
+        self.thought = self.think_pending = ""
+        self.think_timer = self.think_commit = self.think_reaction = 0.0
+        self.tactical_x = math.inf
+        self.render_hints.ai_scores = ()
 
     def _think(self, delta_time: float) -> None:
-        """Run the decision layer with a reaction delay and a commitment.
-
-        The delay is what makes a guard look like it noticed rather than
-        computed; the commitment is what keeps it from dithering between two
-        nearly equal options every think cycle.
-        """
-        if self.think_commit > 0.0:
-            self.think_commit = max(0.0, self.think_commit - delta_time)
+        self.think_commit = max(0.0, self.think_commit - delta_time)
+        if (
+            not self.config.has_ai
+            or self.is_dead
+            or self.player is None
+            or not self.perception.visible
+        ):
+            self._suspend_tactics()
+            return
+        if self.thought and not can_execute(self, self.thought):
+            self.thought = ""
+            self.think_commit = self.think_timer = 0.0
+            self._release_roles_except(role_for(self.role, self.think_pending))
         if self.think_reaction > 0.0:
             self.think_reaction = max(0.0, self.think_reaction - delta_time)
             if self.think_reaction == 0.0 and self.think_pending:
-                self.thought = self.think_pending
-                self.think_pending = ""
-                self.think_commit = AI.THINK_COMMIT_S
+                self._commit_thought()
             return
         self.think_timer -= delta_time
         if self.think_timer > 0.0:
             return
         self.think_timer = AI.THINK_INTERVAL_S
-        # The ring is re-evaluated on the think cadence, even while a thought is
-        # committed: holding a decision is not holding a position.
-        self.tactical_x = self._engagement_point()
-        if self.think_commit > 0.0:
+        squad = observe_squad(self.hitbox.centerx, self.allies())
+        if self.think_commit <= 0.0:
+            self._consider_actions(squad)
+        self.tactical_x = self._engagement_point(squad)
+
+    def _suspend_tactics(self) -> None:
+        if not (self.thought or self.think_pending or math.isfinite(self.tactical_x)):
             return
-        inputs = self._think_inputs()
-        choice = choose(inputs, THINKER_DECISIONS, self.thought, AI.THINK_HYSTERESIS)
-        # Presentation-only: the numbers behind the choice, for the debug card.
-        self.render_hints.ai_scores = ranked(inputs, THINKER_DECISIONS)[:3]
-        # One flanker at a time: a second one would take the same side and the
-        # squad would be no better spread than without the role.
-        wanted = self._wanted_role(choice)
+        if self.player is None and self.think_commit and not self.think_pending:
+            self._release_roles_except(None)
+            return
+        self._cancel_thought()
+
+    def _commit_thought(self) -> None:
+        action = self.think_pending
+        role = role_for(self.role, action)
+        if not can_execute(self, action) or (role and not self._claim_role(role)):
+            self._cancel_thought()
+            return
+        self.thought = action
+        self.think_pending = ""
+        self.think_commit = AI.THINK_COMMIT_S
+
+    def _consider_actions(self, squad: SquadView) -> None:
+        scores = rank_actions(self, squad)
+        self.render_hints.ai_scores = scores[:3]
+        current = self.thought if any(name == self.thought for name, _ in scores) else ""
+        choice = choose_ranked(scores, current, AI.THINK_HYSTERESIS)
+        wanted = role_for(self.role, choice)
         if wanted is not None and not self._claim_role(wanted):
-            choice = "engage"
-            wanted = None
+            self._cancel_thought()
+            return
         self._release_roles_except(wanted)
-        if choice != self.thought:
+        if choice == self.thought:
+            return
+        if not choice or role_for(self.role, self.thought) is not None:
+            self.thought = ""
+        if choice:
             self.think_pending = choice
             self.think_reaction = AI.THINK_REACTION_S
             said = {
@@ -624,25 +658,9 @@ class Enemy(Entity):
                 self.render_hints.pop_bark(said, Bark.DURATION_S)
 
     def _claim_role(self, role: str) -> bool:
-        """Whether this enemy holds the role now.
-
-        With a coordinator the answer is exclusive and shared; without one (a
-        stub, a bare arena) the old rank-based fallback keeps the behaviour.
-        """
-        coordinator = self.role_coordinator
-        if coordinator is not None:
-            return coordinator.claim(role, self.id)
-        return not self._flank_taken()
-
-    def _wanted_role(self, choice: str) -> str | None:
-        """The exclusive role a thought asks for, if any."""
-        if choice == "flank":
-            return "flank"
-        if choice == "hold":
-            return "blocker"
-        if self.role == "artillery" and choice in ("engage", "press"):
-            return "ranged"
-        return None
+        if self.role_coordinator is None:
+            return role_available(self, role)
+        return self.role_coordinator.claim(role, self.id)
 
     def _release_role(self, role: str) -> None:
         """Give one role back when the thought leaves it."""
@@ -656,36 +674,18 @@ class Enemy(Entity):
             if role != wanted:
                 self._release_role(role)
 
-    def _flank_taken(self) -> bool:
-        """Whether another engaged ally is already the flanker."""
-        return any(
-            isinstance(other, Enemy)
-            and other is not self
-            and other.player is self.player
-            and other.thought == "flank"
-            for other in self.roster
-        )
-
-    def _engagement_point(self) -> float:
+    def _engagement_point(self, squad: SquadView) -> float:
         """The spot on the ring this fighter should head for."""
         player = self.player
         if player is None:
             return self.hitbox.centerx
-        allies = tuple(
-            other.hitbox.centerx
-            for other in self.roster
-            if isinstance(other, Enemy)
-            and other is not self
-            and other.player is player
-            and other.state_machine.current_state_name
-            in (EnemyState.CHASE, EnemyState.ATTACK, EnemyState.CHARGE)
-        )
         return choose_engagement_point(
             player.hitbox.centerx,
             self.hitbox.centerx,
             player.facing_right,
-            allies,
+            squad.destinations,
             AI.ENGAGEMENT_OFFSET_PX,
+            flank=(self.think_pending or self.thought) == "flank",
         )
 
     def boss_state(self) -> BossMindState:
@@ -785,17 +785,8 @@ class Enemy(Entity):
 
     def nearest_ally(self) -> Enemy | None:
         """The closest living enemy sharing this player, or None."""
-        best: Enemy | None = None
-        best_distance = math.inf
-        for other in self.roster:
-            if not isinstance(other, Enemy) or other is self or other.is_dead:
-                continue
-            if other.player is not self.player:
-                continue
-            distance = abs(other.hitbox.centerx - self.hitbox.centerx)
-            if distance < best_distance:
-                best, best_distance = other, distance
-        return best
+        x = self.hitbox.centerx
+        return min(self.allies(), key=lambda ally: abs(ally.hitbox.centerx - x), default=None)
 
     @property
     def engagement_side(self) -> float:
@@ -904,22 +895,10 @@ class Enemy(Entity):
                 best = (attacker.startup, move.name)
         return None if best is None else best[1]
 
-    def _plan_scored_move(self, candidates: list[EnemyMove]) -> str | None:
-        """Score by reach, fit and freshness -- no dice, so it can be learned.
-
-        An attack that cannot reach scores low, one whose range is closest to
-        the real distance scores high, and a repeat is penalised until it is
-        forbidden. The tie-break is the move name, so the same situation always
-        gives the same answer and a player can learn the pattern.
-        """
+    def _plan_scored_move(self, candidates: Sequence[EnemyMove]) -> str | None:
         if not candidates:
             return None
-        distance = (
-            abs(self.player.hitbox.centerx - self.hitbox.centerx)
-            if self.player is not None
-            else 0.0
-        )
-        # One matchup summary for the whole choice, not one per candidate.
+        distance = self._target_distance() if self.player is not None else 0.0
         interrupt = self.interrupting_move(distance)
         self.render_hints.interrupt_move = interrupt or ""
         return best_move(candidates, distance, interrupt, self.recent_moves, self.blocked_moves)
@@ -1138,7 +1117,8 @@ class Enemy(Entity):
         move = self.plan_move()
         if move is None or not self.is_player_in_range(self.move_range(move)):
             return
-        if not self.attack_slot_free():
+        move = self.ready_move(move)
+        if move is None or not self.attack_slot_free():
             return
         self.counter_timer = 0.0
         self.countering = True
@@ -1159,11 +1139,7 @@ class Enemy(Entity):
         super()._on_reset()
         self.perception = PerceptionState()
         self.gaze_pitch = 0.0
-        self.thought = ""
-        self.think_timer = 0.0
-        self.think_pending = ""
-        self.think_reaction = 0.0
-        self.think_commit = 0.0
+        self._cancel_thought()
         self.dismissed_timer = 0.0
         self.pressure = 0.5
         self.last_heights = ()
@@ -1187,23 +1163,34 @@ class Enemy(Entity):
             # zero instead of sliding forever on an asymptote.
             apply_velocity_friction(self, self.passive_friction, delta_time)
 
-    def is_player_in_range(self, reach: float | None = None) -> bool:
-        """Whether the player is closer than ``reach``, or the attack range.
-
-        Returns
-        -------
-        bool
-            True if the player is close enough to be attacked.
-        """
+    def _target_distance(self) -> float:
         if self.player is None:
-            return False
-        return pygame.math.Vector2(self.hitbox.center).distance_to(
-            pygame.math.Vector2(self.player.hitbox.center)
-        ) < (self.attack_range if reach is None else reach)
+            return math.inf
+        return math.dist(self.hitbox.center, self.player.hitbox.center)
+
+    def is_player_in_range(self, reach: float | None = None) -> bool:
+        return self._target_distance() < (self.attack_range if reach is None else reach)
+
+    def _available_moves(self, candidates: Sequence[EnemyMove]) -> list[EnemyMove]:
+        distance = self._target_distance()
+        return [
+            move
+            for move in candidates
+            if distance < move.range
+            and self.combat.attack_refusal(move_id(move.name)) is Refusal.NONE
+        ]
+
+    def ready_move(self, planned: str) -> str | None:
+        if self.combat.attack_refusal(move_id(planned)) is Refusal.NONE:
+            return planned
+        return self._plan_scored_move(self._available_moves(self._candidate_moves()))
 
     def plan_chain(self, candidates: Sequence[EnemyMove]) -> str | None:
-        """Pick the next link among moves the frame data already allows."""
-        return self._plan_scored_move(list(candidates))
+        if self.player is not None:
+            if not self.perception.visible:
+                return None
+            candidates = self._available_moves(candidates)
+        return self._plan_scored_move(candidates)
 
     def plan_move(self) -> str | None:
         """Pick the next attack to close in for, by scoring it against the fight.

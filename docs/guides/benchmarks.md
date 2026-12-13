@@ -16,6 +16,7 @@ time. Under `DEBUG=1`, the `PERFORMANCE` panel carries what is still worth readi
 | `combat_feel.py` | How does combat actually play: swings per second, kill times, dodge windows? |
 | `native_benchmark.py` | Does the optional mypyc build compute the same world, faster? |
 | `perception_benchmark.py` | What does one tick of sight and hearing cost for a crowd of guards? |
+| `decision_benchmark.py` | How long do twelve guards take to choose actions and positions together? |
 
 ```bash
 uv run python tests/benchmarks/ui_benchmark.py
@@ -25,7 +26,15 @@ uv run python tests/benchmarks/contact_benchmark.py
 uv run python tests/benchmarks/combat_feel.py      # how the combat plays
 uv run python tests/benchmarks/native_benchmark.py # after tools/build_native.py
 uv run python -m tests.benchmarks.perception_benchmark
+uv run python -m tests.benchmarks.decision_benchmark
 ```
+
+The decision benchmark holds the arena still with the player visible and forces
+all twelve guards to think on every iteration. It preserves squad reservations
+and tactical points between iterations. It warms up 80 times, then reports the
+median of 11 batches of 90 decisions per guard, in microseconds per squad.
+Use `--iterations` to change the batch size. Movement, perception updates and
+rendering are outside the timed section.
 
 > **Interpreting numbers.** These are medians from short, unprofiled runs on the
 > development machine. Ratios between rows are meaningful; absolute milliseconds

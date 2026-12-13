@@ -39,6 +39,11 @@ def test_contact_benchmark_runs() -> None:
     assert out.strip(), "the contact benchmark printed nothing"
 
 
+def test_decision_benchmark_runs() -> None:
+    out = _run("decision_benchmark.py", ["--iterations", "2"])
+    assert "guards=12 median_us=" in out
+
+
 def test_fx_benchmark_runs() -> None:
     out = _run("fx_benchmark.py", ["--repeats", "2", "--breaks", "2"])
     assert "median_us" in out, out[-400:]
@@ -86,6 +91,7 @@ def test_combat_feel_benchmark_runs() -> None:
     [
         "combat_feel.py",
         "contact_benchmark.py",
+        "decision_benchmark.py",
         "fx_benchmark.py",
         "native_benchmark.py",
         "perception_benchmark.py",
