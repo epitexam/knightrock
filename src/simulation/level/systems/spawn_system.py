@@ -12,16 +12,16 @@ to juggle.  The per-action helpers are plain methods so tests drive them
 without polling hardware keys.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, cast
 
 import pygame
 
+from src.shared.contracts import AssetPort
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.frame_data import MoveId, Stance, move_id
 from src.simulation.combat.refusal import Refusal
 from src.simulation.entities.enemies.enemy import Enemy
-from src.simulation.entities.enemies.factory import create_enemy
 from src.simulation.entities.enemies.schema import EnemyConfig
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.projectile import (
@@ -30,9 +30,10 @@ from src.simulation.entities.projectile import (
     Projectile,
     ProjectileConfig,
 )
+from src.simulation.level.fighter_setup import add_enemy
 from src.simulation.perception.model import NoiseSink
 from src.simulation.physics.spatial_hash import SpatialHash
-from src.simulation.settings import Debug, Respawn
+from src.simulation.settings import Debug, Respawn, Tuning
 from src.simulation.sprite_groups import SpriteGroups
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, avoids an import cycle
@@ -108,7 +109,13 @@ class SpawnSystem:
         id_factory: IdFactory | None = None,
         noise_sink: NoiseSink | None = None,
         reserve_enemies: Sequence[tuple[str, tuple[float, float]]] = (),
+        connect: Callable[[Enemy], None] | None = None,
+        tuning: Tuning | None = None,
+        asset_port: AssetPort | None = None,
     ) -> None:
+        self.connect = connect
+        self.tuning = tuning
+        self.asset_port = asset_port
         self.groups = groups
         #: The configurations the level's own enemies were built from, so a
         #: bench spawn is the same goblin as a placed one (audit C4). ``None``
@@ -301,49 +308,41 @@ class SpawnSystem:
             return None
         name, (x, y) = self.reserve_enemies.pop(0)
         try:
-            enemy = create_enemy(
-                name,
-                config=self.enemy_configs.get(name),
-                pos=(x, y),
-                groups=(self.groups.all_sprites,),
-                collision_sprites=self.groups.collision_sprites,
-                player_reference=player,
-                spatial_hash=self.spatial_hash,
-                id_factory=self.id_factory,
-            )
+            return self._add_enemy(name, player, (x, y))
         except KeyError:
             return None
-        self.groups.add_fighter(enemy)
-        self._wire_noise(enemy)
-        return enemy
 
     def spawn_juggle_dummy(self, player: Player) -> Enemy | None:
         """Pop an airborne dummy ahead of the player to juggle."""
         hitbox = player.hitbox
         offset_x = 140 if player.facing_right else -140
         try:
-            enemy = create_enemy(
-                "dummy",
-                config=self.enemy_configs.get("dummy"),
-                pos=(hitbox.centerx + offset_x, hitbox.top - 150.0),
-                groups=(self.groups.all_sprites,),
-                collision_sprites=self.groups.collision_sprites,
-                player_reference=player,
-                spatial_hash=self.spatial_hash,
-                id_factory=self.id_factory,
+            enemy = self._add_enemy(
+                "dummy", player, (hitbox.centerx + offset_x, hitbox.top - 150.0)
             )
         except KeyError:
             return None
-        self.groups.add_fighter(enemy)
-        self._wire_noise(enemy)
         enemy.velocity.y = -550.0
         enemy.on_surface["floor"] = False
         return enemy
 
-    def _wire_noise(self, enemy: Enemy) -> None:
-        """Give a freshly spawned fighter the same voice as the placed ones."""
-        if isinstance(enemy.combat, CombatComponent) and self.noise_sink is not None:
+    def _add_enemy(self, name: str, player: Player, pos: tuple[float, float]) -> Enemy:
+        enemy = add_enemy(
+            name,
+            pos,
+            self.groups,
+            player,
+            config=self.enemy_configs.get(name),
+            spatial_hash=self.spatial_hash,
+            id_factory=self.id_factory,
+            tuning=self.tuning,
+            asset_port=self.asset_port,
+        )
+        if self.connect is not None and name != "dummy":
+            self.connect(enemy)
+        elif isinstance(enemy.combat, CombatComponent) and self.noise_sink is not None:
             enemy.combat.noise_sink = self.noise_sink
+        return enemy
 
     def _debug_ready(self, action: str) -> bool:
         return self.debug_cooldowns.get(action, 0.0) <= 0
@@ -353,16 +352,5 @@ class SpawnSystem:
 
     def _spawn_enemy(self, enemy_name: str, player: Player) -> None:
         offset_x = 100 if player.facing_right else -100
-        enemy = create_enemy(
-            enemy_name,
-            config=self.enemy_configs.get(enemy_name),
-            pos=(player.hitbox.centerx + offset_x, player.hitbox.top),
-            groups=(self.groups.all_sprites,),
-            collision_sprites=self.groups.collision_sprites,
-            player_reference=player,
-            spatial_hash=self.spatial_hash,
-            id_factory=self.id_factory,
-        )
-        self.groups.add_fighter(enemy)
-        self._wire_noise(enemy)
+        self._add_enemy(enemy_name, player, (player.hitbox.centerx + offset_x, player.hitbox.top))
         self.spawn_cooldowns[enemy_name] = Respawn.DEBUG_SPAWN_COOLDOWN_S

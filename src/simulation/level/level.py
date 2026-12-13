@@ -4,13 +4,12 @@ The Level facade: it builds a world and delegates its tick to the systems.
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 import pygame
 
 if TYPE_CHECKING:
-    from src.simulation.sprites import MovingPlatform
+    pass
 
 from src.platform.input.input_manager import InputManager
 from src.shared.contracts import (
@@ -24,13 +23,13 @@ from src.shared.contracts import (
 from src.shared.events import EventBus, LevelStarted
 from src.simulation.ai.director import CombatDirector
 from src.simulation.ai.roles import RoleCoordinator
-from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.data.provider import GameplayData
-from src.simulation.entities.enemies.enemy import Enemy
-from src.simulation.entities.entity import Entity, EntitySnapshot
+from src.simulation.entities.entity import Entity
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player import Player
 from src.simulation.entities.projectile import Projectile
+from src.simulation.level import world_snapshot
+from src.simulation.level.fighter_setup import wire_fighter
 from src.simulation.level.level_data import LevelConfig, LevelData
 from src.simulation.level.scene_host import SceneHost
 from src.simulation.level.systems.camera_system import CameraSystem
@@ -55,8 +54,6 @@ from src.simulation.physics.platform_graph import PlatformGraph
 from src.simulation.physics.spatial_hash import SpatialHash, SpatialHashMember
 from src.simulation.rollback import (
     LevelSnapshot,
-    PlatformSnapshot,
-    ProjectileSnapshot,
     RollbackSystem,
 )
 from src.simulation.settings import Debug, Tuning, World
@@ -330,6 +327,9 @@ class Level:
             id_factory=self.id_factory,
             noise_sink=self.perception_system.noise_queue,
             reserve_enemies=tuple(self.world_builder.reserve_objects),
+            connect=self._wire_fighter,
+            asset_port=self.world_builder.asset_port,
+            tuning=tuning,
         )
 
         self.register_snapshot_provider("id_counters", self.id_factory)
@@ -392,29 +392,10 @@ class Level:
             self._wire_fighter(fighter)
 
     def _wire_fighter(self, fighter: Entity) -> None:
-        """Give one fighter the level's shared perception and AI collaborators."""
-        if isinstance(fighter.combat, CombatComponent):
-            fighter.combat.noise_sink = self.perception_system.noise_queue
-        if isinstance(fighter, Enemy):
-            fighter.belief_map = self.perception_system.belief_map
-            fighter.alert_board = self.perception_system.alert_board
-            fighter.attack_director = self.combat_director
-            fighter.role_coordinator = self.role_coordinator
-            fighter.platform_graph = self.platform_graph
-            fighter.hazard_sprites = self.groups.hazard_sprites
-            fighter.hide_zones = self.hide_zones
-            fighter.summon_reserve = self._release_reserve
-            fighter.exit_points = tuple(
-                (rect.centerx, rect.centery)
-                for sprite in self.groups.exit_sprites
-                if (rect := sprite.rect) is not None
-            )
+        wire_fighter(self, fighter)
 
     def _release_reserve(self) -> None:
-        """Bring in one reserve guard, wired like a placed one."""
-        enemy = self.spawn_system.release_reserve(self.player)
-        if enemy is not None:
-            self._wire_fighter(enemy)
+        self.spawn_system.release_reserve(self.player)
 
     def reconvert_tiles(self) -> None:
         """Convert the frozen planes to the display format, if there is one."""
@@ -594,160 +575,10 @@ class Level:
         self.snapshot_providers[name] = provider
 
     def save_state(self) -> LevelSnapshot:
-        """Capture the whole level's simulation state for rollback.
-
-        Groups the per-entity snapshots (keyed by deterministic ``entity_id``)
-        with the level's own transient state and the moving-platform
-        kinematics.  The entity grid and camera are *derived* state — rebuilt
-        from entity positions / player position — so they are not captured.
-        """
-        entities: dict[str, EntitySnapshot] = {}
-        for entity in self.groups.fighters:
-            snapshot = entity.save_state()
-            entities[snapshot.entity_id] = snapshot
-
-        platforms = [
-            PlatformSnapshot(
-                platform=platform,
-                pos=(platform.pos.x, platform.pos.y),
-                current_target=platform.current_target,
-                direction=platform.direction,
-            )
-            for platform in self.groups.moving_platforms
-        ]
-
-        projectiles = [
-            ProjectileSnapshot(
-                projectile=shot,
-                id=shot.id,
-                pos=(shot.hitbox.x, shot.hitbox.y),
-                velocity=(shot.velocity.x, shot.velocity.y),
-                life=shot.life,
-                active=shot.active,
-                is_dead=shot.is_dead,
-                faction=shot.faction,
-                facing_right=shot.facing_right,
-                config=shot.config,
-                contact_shape=replace(shot.contact_shape),
-                targets_hit=frozenset(shot.targets_hit),
-                handle=self.projectile_system.handle_for(shot),
-            )
-            for shot in self.groups.projectile_sprites
-            if isinstance(shot, Projectile)
-        ]
-
-        input_current, input_previous = self.input_manager.snapshot()
-        return LevelSnapshot(
-            tick=self.tick,
-            hit_stop_timer=self.gameplay_loop.combat_system.hit_stop_timer,
-            respawn_timer=self.respawn_timer,
-            deaths=self.deaths,
-            exit_reached=self.exit_reached,
-            player_dead_emitted=self.notification_system.player_dead_emitted,
-            completed_emitted=self.notification_system.completed_emitted,
-            input_current=input_current,
-            input_previous=input_previous,
-            entities=entities,
-            platforms=platforms,
-            projectiles=projectiles,
-            parked=self.projectile_system.parked_state(),
-            parts={
-                name: provider.save_state() for name, provider in self.snapshot_providers.items()
-            },
-        )
-
-    def _restore_snapshot_parts(self, snapshot: LevelSnapshot) -> None:
-        """Restore state contributed by registered subsystems."""
-        for name, provider in self.snapshot_providers.items():
-            if name in snapshot.parts:
-                provider.load_state(snapshot.parts[name])
-
-    def _restore_entity(self, entity_snapshot: EntitySnapshot) -> None:
-        """Re-register one fighter, then teleport its state back."""
-        entity = entity_snapshot.entity
-        if entity not in self.groups.fighters:
-            self.groups.fighters.append(entity)
-            if entity.presentation is not None:
-                entity.presentation.add(*entity_snapshot.groups)
-        entity.bind_movement(self.movement_table)
-        entity.bind_vitals(self.vitals_table)
-        entity.bind_geometry(self.geometry_table)
-        entity.bind_combat(self.combat_table)
-        entity.ensure_presentation(self.groups)
-        entity.load_state(entity_snapshot)
+        return world_snapshot.save_state(self)
 
     def load_state(self, snapshot: LevelSnapshot) -> None:
-        """Rewind the level to a captured tick.
-
-        Repairs the live sprite groups as it restores: entities absent from
-        the snapshot (spawned later) are reaped, and entities killed since
-        capture are re-added to their recorded groups before their state is
-        loaded.  The entity grid is left untouched — it is rebuilt from
-        entity positions at the start of the next tick.
-        """
-        self._restore_snapshot_parts(snapshot)
-        self.tick = snapshot.tick
-        self.gameplay_loop.combat_system.hit_stop_timer = snapshot.hit_stop_timer
-        self.respawn_timer = snapshot.respawn_timer
-        self.deaths = snapshot.deaths
-        self.exit_reached = snapshot.exit_reached
-        self.notification_system.player_dead_emitted = snapshot.player_dead_emitted
-        self.notification_system.completed_emitted = snapshot.completed_emitted
-        self.input_manager.restore_snapshot(snapshot.input_current, snapshot.input_previous)
-
-        # Reap entities that did not exist at capture time (e.g. a debug
-        # spawn after the target tick) — they must not pollute the restored
-        # simulation.
-        for entity in list(self.groups.fighters):
-            if entity.id not in snapshot.entities:
-                entity.kill()
-
-        for entity_snapshot in snapshot.entities.values():
-            self._restore_entity(entity_snapshot)
-
-        for platform_snapshot in snapshot.platforms:
-            platform = cast("MovingPlatform", platform_snapshot.platform)
-            platform.pos.x, platform.pos.y = platform_snapshot.pos
-            platform.current_target = platform_snapshot.current_target
-            platform.direction = platform_snapshot.direction
-            platform.rect.topleft = platform.pos
-            platform.hitbox.topleft = platform.pos
-            platform.old_rect = platform.rect.copy()
-            platform.old_hitbox = platform.hitbox.copy()
-
-        # Projectiles live in their own pooled group. A shot launched after the
-        # captured tick belongs to the discarded future and is reaped; a shot
-        # that was in flight at capture but has since landed is put back and
-        # restored to its captured state.
-        captured = {id(snapshot.projectile) for snapshot in snapshot.projectiles}
-        captured_handles = {
-            id(shot_snapshot.projectile): shot_snapshot.handle
-            for shot_snapshot in snapshot.projectiles
-        }
-        pool = self.projectile_system.pool
-        for shot in list(self.groups.projectile_sprites):
-            if not isinstance(shot, Projectile) or id(shot) in captured:
-                continue
-            shot.kill()
-            pool.release(shot)
-        for shot_snapshot in snapshot.projectiles:
-            shot = shot_snapshot.projectile
-            if shot not in self.groups.projectile_sprites:
-                self.groups.projectile_sprites.add(shot)
-                self.groups.all_sprites.add(shot)
-            shot.hitbox.x, shot.hitbox.y = shot_snapshot.pos
-            shot.velocity.x, shot.velocity.y = shot_snapshot.velocity
-            shot.life = shot_snapshot.life
-            shot.active = shot_snapshot.active
-            shot.is_dead = shot_snapshot.is_dead
-            shot.faction = shot_snapshot.faction
-            shot.facing_right = shot_snapshot.facing_right
-            shot.config = shot_snapshot.config
-            shot.contact_shape = replace(shot_snapshot.contact_shape)
-            shot.targets_hit = set(shot_snapshot.targets_hit)
-            shot.sync_rects()
-        self.projectile_system.rebuild_table_from_groups(captured_handles)
-        self.projectile_system.restore_parked(snapshot.parked)
+        world_snapshot.load_state(self, snapshot)
 
     def draw(
         self,

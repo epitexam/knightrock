@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import TYPE_CHECKING, cast
+
+from src.simulation.entities.entity import EntitySnapshot
+from src.simulation.entities.projectile import Projectile
+from src.simulation.rollback import LevelSnapshot, PlatformSnapshot, ProjectileSnapshot
+
+if TYPE_CHECKING:
+    from src.simulation.level.level import Level
+    from src.simulation.sprites import MovingPlatform
+
+
+def save_state(level: Level) -> LevelSnapshot:
+    """Capture the whole level's simulation state for rollback.
+
+    Groups the per-entity snapshots (keyed by deterministic ``entity_id``)
+    with the level's own transient state and the moving-platform
+    kinematics.  The entity grid and camera are *derived* state — rebuilt
+    from entity positions / player position — so they are not captured.
+    """
+    entities: dict[str, EntitySnapshot] = {}
+    for entity in level.groups.fighters:
+        snapshot = entity.save_state()
+        entities[snapshot.entity_id] = snapshot
+
+    platforms = [
+        PlatformSnapshot(
+            platform=platform,
+            pos=(platform.pos.x, platform.pos.y),
+            current_target=platform.current_target,
+            direction=platform.direction,
+        )
+        for platform in level.groups.moving_platforms
+    ]
+
+    projectiles = [
+        ProjectileSnapshot(
+            projectile=shot,
+            id=shot.id,
+            pos=(shot.hitbox.x, shot.hitbox.y),
+            velocity=(shot.velocity.x, shot.velocity.y),
+            life=shot.life,
+            active=shot.active,
+            is_dead=shot.is_dead,
+            faction=shot.faction,
+            facing_right=shot.facing_right,
+            config=shot.config,
+            contact_shape=replace(shot.contact_shape),
+            targets_hit=frozenset(shot.targets_hit),
+            handle=level.projectile_system.handle_for(shot),
+        )
+        for shot in level.groups.projectile_sprites
+        if isinstance(shot, Projectile)
+    ]
+
+    input_current, input_previous = level.input_manager.snapshot()
+    return LevelSnapshot(
+        tick=level.tick,
+        hit_stop_timer=level.gameplay_loop.combat_system.hit_stop_timer,
+        respawn_timer=level.respawn_timer,
+        deaths=level.deaths,
+        exit_reached=level.exit_reached,
+        player_dead_emitted=level.notification_system.player_dead_emitted,
+        completed_emitted=level.notification_system.completed_emitted,
+        input_current=input_current,
+        input_previous=input_previous,
+        entities=entities,
+        platforms=platforms,
+        projectiles=projectiles,
+        parked=level.projectile_system.parked_state(),
+        parts={name: provider.save_state() for name, provider in level.snapshot_providers.items()},
+    )
+
+
+def _restore_snapshot_parts(level: Level, snapshot: LevelSnapshot) -> None:
+    """Restore state contributed by registered subsystems."""
+    for name, provider in level.snapshot_providers.items():
+        if name in snapshot.parts:
+            provider.load_state(snapshot.parts[name])
+
+
+def _restore_entity(level: Level, entity_snapshot: EntitySnapshot) -> None:
+    """Re-register one fighter, then teleport its state back."""
+    entity = entity_snapshot.entity
+    if entity not in level.groups.fighters:
+        level.groups.fighters.append(entity)
+        if entity.presentation is not None:
+            entity.presentation.add(*entity_snapshot.groups)
+    entity.bind_movement(level.movement_table)
+    entity.bind_vitals(level.vitals_table)
+    entity.bind_geometry(level.geometry_table)
+    entity.bind_combat(level.combat_table)
+    entity.ensure_presentation(level.groups)
+    entity.load_state(entity_snapshot)
+
+
+def load_state(level: Level, snapshot: LevelSnapshot) -> None:
+    """Rewind the level to a captured tick.
+
+    Repairs the live sprite groups as it restores: entities absent from
+    the snapshot (spawned later) are reaped, and entities killed since
+    capture are re-added to their recorded groups before their state is
+    loaded.  The entity grid is left untouched — it is rebuilt from
+    entity positions at the start of the next tick.
+    """
+    _restore_snapshot_parts(level, snapshot)
+    level.tick = snapshot.tick
+    level.gameplay_loop.combat_system.hit_stop_timer = snapshot.hit_stop_timer
+    level.respawn_timer = snapshot.respawn_timer
+    level.deaths = snapshot.deaths
+    level.exit_reached = snapshot.exit_reached
+    level.notification_system.player_dead_emitted = snapshot.player_dead_emitted
+    level.notification_system.completed_emitted = snapshot.completed_emitted
+    level.input_manager.restore_snapshot(snapshot.input_current, snapshot.input_previous)
+
+    # Reap entities that did not exist at capture time (e.g. a debug
+    # spawn after the target tick) — they must not pollute the restored
+    # simulation.
+    for entity in list(level.groups.fighters):
+        if entity.id not in snapshot.entities:
+            entity.kill()
+
+    for entity_snapshot in snapshot.entities.values():
+        _restore_entity(level, entity_snapshot)
+
+    for platform_snapshot in snapshot.platforms:
+        platform = cast("MovingPlatform", platform_snapshot.platform)
+        platform.pos.x, platform.pos.y = platform_snapshot.pos
+        platform.current_target = platform_snapshot.current_target
+        platform.direction = platform_snapshot.direction
+        platform.rect.topleft = platform.pos
+        platform.hitbox.topleft = platform.pos
+        platform.old_rect = platform.rect.copy()
+        platform.old_hitbox = platform.hitbox.copy()
+
+    # Projectiles live in their own pooled group. A shot launched after the
+    # captured tick belongs to the discarded future and is reaped; a shot
+    # that was in flight at capture but has since landed is put back and
+    # restored to its captured state.
+    captured = {id(snapshot.projectile) for snapshot in snapshot.projectiles}
+    captured_handles = {
+        id(shot_snapshot.projectile): shot_snapshot.handle for shot_snapshot in snapshot.projectiles
+    }
+    pool = level.projectile_system.pool
+    for shot in list(level.groups.projectile_sprites):
+        if not isinstance(shot, Projectile) or id(shot) in captured:
+            continue
+        shot.kill()
+        pool.release(shot)
+    for shot_snapshot in snapshot.projectiles:
+        shot = shot_snapshot.projectile
+        if shot not in level.groups.projectile_sprites:
+            level.groups.projectile_sprites.add(shot)
+            level.groups.all_sprites.add(shot)
+        shot.hitbox.x, shot.hitbox.y = shot_snapshot.pos
+        shot.velocity.x, shot.velocity.y = shot_snapshot.velocity
+        shot.life = shot_snapshot.life
+        shot.active = shot_snapshot.active
+        shot.is_dead = shot_snapshot.is_dead
+        shot.faction = shot_snapshot.faction
+        shot.facing_right = shot_snapshot.facing_right
+        shot.config = shot_snapshot.config
+        shot.contact_shape = replace(shot_snapshot.contact_shape)
+        shot.targets_hit = set(shot_snapshot.targets_hit)
+        shot.sync_rects()
+    level.projectile_system.rebuild_table_from_groups(captured_handles)
+    level.projectile_system.restore_parked(snapshot.parked)

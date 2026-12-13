@@ -14,7 +14,6 @@ from src.platform.input.input_manager import InputManager
 from src.shared.colors import Colors
 from src.shared.contracts import AssetPort
 from src.simulation.data.provider import GameplayData, shipped_gameplay_data
-from src.simulation.entities.enemies.factory import create_enemy
 from src.simulation.entities.id_factory import IdFactory
 from src.simulation.entities.player import Player
 from src.simulation.hazards import (
@@ -25,6 +24,7 @@ from src.simulation.hazards import (
     mirrored,
 )
 from src.simulation.level import properties as props
+from src.simulation.level.fighter_setup import add_enemy
 from src.simulation.level.level_data import DATA_LAYER_NAME, LevelData, ObjectData, ObjectLayerData
 from src.simulation.level.level_registry import Registry
 from src.simulation.level.systems.hazard_damage import HazardDamageSystem
@@ -493,12 +493,11 @@ class WorldBuilder:
                 if "reverse" in obj.properties
                 else None
             )
-            entity = create_enemy(
+            add_enemy(
                 obj.name,
                 pos=(obj.x, obj.y),
-                groups=(groups.all_sprites,),
-                collision_sprites=groups.collision_sprites,
-                player_reference=player,
+                groups=groups,
+                player=player,
                 config=config,
                 spatial_hash=self.spatial_hash,
                 reverse=reverse,
@@ -506,7 +505,6 @@ class WorldBuilder:
                 tuning=self.tuning,
                 asset_port=self.asset_port,
             )
-            groups.add_fighter(entity)
         elif OBJECT_FACTORIES.has(obj.name):
             OBJECT_FACTORIES.dispatch(obj.name, obj, groups, self.asset_port)
         elif obj.image is not None:

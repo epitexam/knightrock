@@ -28,3 +28,8 @@ Contrôles communs réussis. Normal 4249/32 · DEBUG 4246/35 · couverture 94.22
 
 B1 à B3. Quatre nouveaux cas en échec avant correction, puis 33 tests ciblés réussis. Une copie par état distinct, au plus capacity copies et capacity alias récents. Capture des compteurs et des générations des projectiles libres. Vérifier la radio en campagne lors de la recette.
 Contrôles communs réussis. Normal 4253/32 · DEBUG 4250/35 · couverture 94.22 %.
+
+## Lot 3 · refactor(level): share guard assembly and separate snapshot and tick stages
+
+B5. Création commune pour carte, renfort, arène et debug. Le mannequin reste distinct. La gravité agit dès le tick du garde de debug et au suivant pour le renfort radio. Empreinte du lot 0 inchangée.
+Contrôles communs réussis. Normal 4255/32 · DEBUG 4252/35 · couverture 94.23 %.

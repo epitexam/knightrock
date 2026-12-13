@@ -404,100 +404,15 @@ class GameplayLoop(CombatLoop):
             entity.render_hints.previous_center = entity.hitbox.center
         self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
         effective_delta = self.begin_tick(raw_delta)
-        fighters = self._fighters(groups)
         arena: pygame.FRect | None = None
 
         if effective_delta > 0.0:
-            # Debug keys share the gameplay gate: a hit-stop is a still picture,
-            # so no hardware input may act while the simulation is suspended.
             self.spawn_system.process(raw_delta, player, self._held_keys())
-            # Rebuild the roster *after* the spawner: a debug-spawned fighter
-            # exists now, and skipping its first perception tick made it stand
-            # blind and inert until the player happened to enter its view.
             fighters = self._fighters(groups)
-            arena = self._active_arena(fighters, player)
-            if arena is not None:
-                self._introduce_boss(arena, fighters)
-            # The tick frontier: one capture per tick, before any movement or
-            # attack start, so a sweep covers the whole tick including the
-            # platform carry. Covers sprites spawned this tick too.
-            for sprite in fighters:
-                if isinstance(sprite, Entity):
-                    sprite.capture_sweep_origin()
-            for combatant in groups.combat_sprites:
-                cast(Combatant, combatant).combat.capture_attack_origin()
-            # A perfect dodge slows the world and not the player: everything
-            # but the player runs on ``world_delta`` until the rush is over.
+            arena = self._prepare_tick(groups, fighters, player)
             world_delta = effective_delta * player.world_time_scale
-            # Perception reads last tick's geometry, before any movement, and
-            # advances on the enemies' clock rather than the player's: a slowed
-            # world must not make guards wiser than their own states.
-            concealment = self._concealment(player)
-            self.perception_system.process(
-                world_delta,
-                tuple(
-                    fighter
-                    for fighter in fighters
-                    if isinstance(fighter, Enemy) and not fighter.is_dead
-                ),
-                player,
-                self.spatial_hash,
-                groups.collision_sprites,
-                self._on_screen(player),
-                concealment,
-            )
-            # Presentation-only read-out for the HUD: one glance tells the
-            # player whether they are hidden, in the open or caught.
-            player.render_hints.stealth_state = stealth_state_of(
-                (fighter.perception.phase for fighter in fighters if isinstance(fighter, Enemy)),
-                concealment,
-            )
-            player.render_hints.alert_phase = self.perception_system.alert_board.phase.value
-            self._advance_director(fighters, world_delta)
-            if self.on_reinforce is not None:
-                radio = self.perception_system.alert_board.take_radio()
-                wave = self.combat_director is not None and self.combat_director.tick_release(
-                    world_delta
-                )
-                if radio or wave:
-                    self.on_reinforce()
-            self.platform_system.process(world_delta)
-            self.hazard_system.process(world_delta)
-            self.physics_system.process(effective_delta, world_delta, player, fighters)
-            self._throw_stone(player, effective_delta)
-            self.feedback_system.after_movement(effective_delta, fighters)
-            self._launch_shots(cast(Iterable[Combatant], groups.combat_sprites))
-
-            self.process_combat_and_separation(
-                effective_delta,
-                cast(Iterable[Combatant], groups.combat_sprites),
-                groups.entity_sprites,
-                groups,
-                fighters,
-            )
-            self.projectile_system.process(world_delta, self.entity_grid, fighters)
-            self.feedback_system.after_combat(
-                self.combat_system.impact,
-                self._collect_guard_events(),
-                player,
-                self.camera_system,
-                self._collect_impact_events(),
-            )
-            self.contact_damage_system.process(
-                cast(Iterable[Combatant], fighters), self.entity_grid
-            )
-            self.hazard_damage_system.process(
-                cast(Iterable[Combatant], fighters),
-                cast(Iterable[Hazard], groups.hazard_sprites),
-                self.entity_grid,
-            )
-            self.remove_dead_entities(fighters, player, effective_delta)
-
-            self.respawn_system.process(effective_delta, fighters)
-            # An arena holds the exit shut until its boss is down. Derived
-            # from who is alive and where, so a rollback has nothing to restore.
-            if not boss_arena_active(player.hitbox, self.boss_zones, fighters):
-                self.progression_system.process(player)
+            self._perceive(groups, fighters, player, world_delta)
+            self._interact(groups, fighters, player, effective_delta, world_delta)
 
         # The tail runs on a frozen tick too: the camera keeps easing and the
         # tick is still counted and recorded. Inside a boss arena the view is
@@ -509,6 +424,102 @@ class GameplayLoop(CombatLoop):
             exit_reached=self.progression_system.exit_reached,
         )
         self.tick_system.process(level, rollback)
+
+    def _prepare_tick(
+        self, groups: SpriteGroups, fighters: tuple[Entity, ...], player: Player
+    ) -> pygame.FRect | None:
+        arena = self._active_arena(fighters, player)
+        if arena is not None:
+            self._introduce_boss(arena, fighters)
+        # The tick frontier: one capture per tick, before any movement or
+        # attack start, so a sweep covers the whole tick including the
+        # platform carry. Covers sprites spawned this tick too.
+        for sprite in fighters:
+            if isinstance(sprite, Entity):
+                sprite.capture_sweep_origin()
+        for combatant in groups.combat_sprites:
+            cast(Combatant, combatant).combat.capture_attack_origin()
+        return arena
+
+    def _perceive(
+        self, groups: SpriteGroups, fighters: tuple[Entity, ...], player: Player, world_delta: float
+    ) -> None:
+        # Perception reads last tick's geometry, before any movement, and
+        # advances on the enemies' clock rather than the player's: a slowed
+        # world must not make guards wiser than their own states.
+        concealment = self._concealment(player)
+        self.perception_system.process(
+            world_delta,
+            tuple(
+                fighter
+                for fighter in fighters
+                if isinstance(fighter, Enemy) and not fighter.is_dead
+            ),
+            player,
+            self.spatial_hash,
+            groups.collision_sprites,
+            self._on_screen(player),
+            concealment,
+        )
+        # Presentation-only read-out for the HUD: one glance tells the
+        # player whether they are hidden, in the open or caught.
+        player.render_hints.stealth_state = stealth_state_of(
+            (fighter.perception.phase for fighter in fighters if isinstance(fighter, Enemy)),
+            concealment,
+        )
+        player.render_hints.alert_phase = self.perception_system.alert_board.phase.value
+        self._advance_director(fighters, world_delta)
+        if self.on_reinforce is not None:
+            radio = self.perception_system.alert_board.take_radio()
+            wave = self.combat_director is not None and self.combat_director.tick_release(
+                world_delta
+            )
+            if radio or wave:
+                self.on_reinforce()
+
+    def _interact(
+        self,
+        groups: SpriteGroups,
+        fighters: tuple[Entity, ...],
+        player: Player,
+        effective_delta: float,
+        world_delta: float,
+    ) -> None:
+        self.platform_system.process(world_delta)
+        self.hazard_system.process(world_delta)
+        self.physics_system.process(effective_delta, world_delta, player, fighters)
+        self._throw_stone(player, effective_delta)
+        self.feedback_system.after_movement(effective_delta, fighters)
+        self._launch_shots(cast(Iterable[Combatant], groups.combat_sprites))
+
+        self.process_combat_and_separation(
+            effective_delta,
+            cast(Iterable[Combatant], groups.combat_sprites),
+            groups.entity_sprites,
+            groups,
+            fighters,
+        )
+        self.projectile_system.process(world_delta, self.entity_grid, fighters)
+        self.feedback_system.after_combat(
+            self.combat_system.impact,
+            self._collect_guard_events(),
+            player,
+            self.camera_system,
+            self._collect_impact_events(),
+        )
+        self.contact_damage_system.process(cast(Iterable[Combatant], fighters), self.entity_grid)
+        self.hazard_damage_system.process(
+            cast(Iterable[Combatant], fighters),
+            cast(Iterable[Hazard], groups.hazard_sprites),
+            self.entity_grid,
+        )
+        self.remove_dead_entities(fighters, player, effective_delta)
+
+        self.respawn_system.process(effective_delta, fighters)
+        # An arena holds the exit shut until its boss is down. Derived
+        # from who is alive and where, so a rollback has nothing to restore.
+        if not boss_arena_active(player.hitbox, self.boss_zones, fighters):
+            self.progression_system.process(player)
 
     def _active_arena(self, fighters: tuple[Entity, ...], player: Player) -> pygame.FRect | None:
         """The arena the player is committed to, if any."""
