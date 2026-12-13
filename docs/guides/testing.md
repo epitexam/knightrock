@@ -8,27 +8,23 @@ combat, rendering or settings.
 uv run pytest
 ```
 
-> **Current baseline:** 4275 tests collected · 94 % instruction coverage ·
-> 84 % branch coverage · Ruff clean (505 files) · mypy clean (264 files
-> across `src main.py tools`). The passed/skipped split depends on whether the
-> git-ignored `assets/data` and `assets/graphics` are present: a checkout
-> without them skips the render benchmark's shipped-TMX test and the asset
-> fixtures; with the git-ignored assets present this checkout runs 3967 and
-> skips 1. Synthetic PNG fixtures are generated in `tmp_path` and never
-> committed.[^coverage]
+On 2026-12-13 the checkout without `assets/data` or `assets/graphics` collected
+4,306 tests. The standard run passed 4,274 and skipped 32. Statement coverage
+rounded to 94 %. The separate branch run covered 5,652 of 6,688 branches
+(84.51 %). Ruff checked 555 files and mypy checked 294 source files. A run with
+the complete campaign and graphics remains outstanding.[^coverage]
 
-Tests run headless through the `SDL_*_DRIVER=dummy` variables, so they need no
-display. Coverage, from:
+The headless suite sets `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`.
+Run the following commands to measure coverage.
 
 ```bash
 uv run pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-uv run pytest --cov=src --cov-branch --cov-report=term-missing
+uv run pytest --cov=src --cov-branch --cov-report=term-missing --cov-report=json:/tmp/knightrock-coverage.json
 ```
 
-Branch coverage is measured but **not gated**: CI compares the instruction
-percentage against 90 % (`--cov-fail-under=90` in `.github/workflows/build.yml`)
-and nothing else. There is no `[tool.coverage]` section,
-so `--cov-branch` is opt-in per command.
+CI requires 90 % statement coverage. The separate branch report includes
+`totals.percent_branches_covered` in JSON. The terminal percentage for
+`--cov-branch` combines statements and branches.
 
 Static analysis — every check below is **blocking in CI**
 (`.github/workflows/build.yml`):
@@ -37,10 +33,11 @@ Static analysis — every check below is **blocking in CI**
 uv run ruff check src tests main.py tools            # lint
 uv run ruff format --check src tests main.py tools   # formatting
 uv run mypy src main.py tools                         # types
+uv run lint-imports
 ```
 
 `C901` has no standalone CI step — it is enforced because it sits in the ruff
-`select` list consumed by the lint step. Ruff covers all four paths, 491 files.
+`select` list consumed by the lint step. Ruff covers all four paths.
 
 `tests/` is **deliberately not type-checked**, which is why the mypy command omits
 it.[^mypy-tests] The suite pins behaviour, not annotations, and test doubles are
@@ -66,8 +63,8 @@ numbers in sync when they move.
 - [Benchmarks](benchmarks.md) — measurement scripts are smoke-tested here, not timed.
 - [Development](development.md) — conventions and the module reading map.
 
-[^coverage]: Measured on this commit. `tests/unit/test_readme_claims.py` checks
-    that the figures agree with each other, not that they agree with a run.
+[^coverage]: The checkout generates synthetic PNG and TMX fixtures in temporary
+    directories. Use `pytest -rs` to see which checks require local resources.
 
 [^mypy-tests]: Adding `tests/` to the mypy gate means first paying down the
     intentionally loose test doubles; re-measure `uv run mypy tests` rather than

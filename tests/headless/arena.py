@@ -18,7 +18,7 @@ from src.shared.input_state import InputState
 from src.simulation.data.provider import shipped_gameplay_data
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.player import Player
-from src.simulation.level.fighter_setup import add_enemy
+from src.simulation.level.fighter_setup import add_enemy, wire_fighter
 from src.simulation.level.level import Level
 from src.simulation.level.level_data import LevelConfig, LevelData, ObjectData, ObjectLayerData
 from src.simulation.sprites import Sprite
@@ -100,7 +100,10 @@ def foe(level: Level, name: str, x: float, **changes: object) -> Enemy:
         config=config,
         spatial_hash=level.spatial_hash,
         id_factory=level.id_factory,
+        asset_port=level.world_builder.asset_port,
     )
+    if name != "dummy":
+        wire_fighter(level, enemy)
     enemy.animator = None
     return enemy
 

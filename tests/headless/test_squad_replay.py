@@ -14,7 +14,10 @@ from tests.headless.conftest import make_programmatic_level_data
 def squad_run():
     level, pad, player = arena()
     guard = foe(level, "goblin", 1140.0, reverse=True)
-    level._wire_fighter(guard)
+    assert guard.role_coordinator is level.role_coordinator
+    assert guard.attack_director is level.combat_director
+    assert guard.belief_map is level.perception_system.belief_map
+    assert guard.combat.noise_sink is level.perception_system.noise_queue
     for i, fighter in enumerate(level.groups.fighters):
         fighter.rng = random.Random(901 + i)
     history = []

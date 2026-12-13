@@ -4,7 +4,7 @@ A 2D hack 'n' slash platformer in Python with [pygame-ce](https://github.com/pyg
 
 [![Python](https://img.shields.io/badge/python-3.14-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![pygame-ce](https://img.shields.io/badge/pygame--ce-2.5.7%2B-2ea44f)](https://github.com/pygame-community/pygame-ce)
-[![tests](https://img.shields.io/badge/tests-4302%20collected-brightgreen)](#quality)
+[![tests](https://img.shields.io/badge/tests-4306%20collected-brightgreen)](#quality)
 [![coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)](#quality)
 [![mypy](https://img.shields.io/badge/mypy-strict-blue)](#quality)
 
@@ -25,13 +25,15 @@ A 2D hack 'n' slash platformer in Python with [pygame-ce](https://github.com/pyg
 Requires Python 3.14 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --dev
-uv run python main.py            # play
-uv run python main.py --debug    # play with the debug overlay
-uv run python main.py --check    # boot and draw one frame, then exit
+uv sync --frozen --dev
+uv run python -m src            # play
+uv run python -m src --debug    # play with the debug overlay
+uv run python -m src --check    # boot and draw one frame, then exit
 ```
 
-`--help` prints the usage. `--check` is the one-off command CI uses to verify a build: it exits `0` when the frame draws and `1` with the full traceback on stderr when it does not.
+`python main.py` remains available for existing launchers. `--help` prints the usage. `--check` is the one-off command CI uses to verify a build: it exits `0` when the frame draws and `1` with the full traceback on stderr when it does not.
+
+Full campaign play requires the local TMX and sprite directories under `assets/data` and `assets/graphics`. The boot check draws the menu. Use `uv run --frozen python -m tools.check_levels` to validate the maps once installed.
 
 ## Error reporting
 
@@ -46,6 +48,7 @@ This README is the front door. All detail lives in a self-contained documentatio
 | Product | [Features](docs/product/features.md) | Combat model and capabilities |
 | Product | [Controls and options](docs/product/controls.md) | Bindings, moves, combat loop, settings screens |
 | Product | [Gameplay data](docs/product/gameplay-data.md) | Tracked JSON, strict loading, fallback |
+| Architecture | [Extending the game](ARCHITECTURE.md) | Enemy variants, moves, campaign maps and a runnable example |
 | Architecture | [Overview](docs/architecture/overview.md) | Fixed tick, scene stack, event bus |
 | Architecture | [Rendering pipeline](docs/architecture/rendering.md) | Framing, window, camera, culling, draw planes |
 | Architecture | [Combat and physics](docs/architecture/combat-and-physics.md) | Assists, knockback, ground pivot |
@@ -60,4 +63,4 @@ This README is the front door. All detail lives in a self-contained documentatio
 
 ## Quality
 
-4302 tests · 94 % instruction coverage · 84 % branch coverage · strict mypy · Ruff clean. These gates block CI; the commands and what they protect are in [Tests and quality](docs/guides/testing.md).
+4306 tests · 94 % instruction coverage · 85 % branch coverage · strict mypy · Ruff clean. CI gates statement coverage at 90 %. See [Tests and quality](docs/guides/testing.md).

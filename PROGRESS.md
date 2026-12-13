@@ -69,3 +69,16 @@ Protocole sur SDL factice, même machine et Python 3.14.10. Game.step à 60 Hz v
 
 Empreintes identiques à chaque tick, y compris les alertes, stimuli, cellules, positions, vitesses, états, santé et plateforme. Les adresses id(self) des émetteurs divergent même entre deux témoins (src/simulation/entities/entity.py:1150). Seule la comparaison les traduit en identifiants de combattants. SHA-256 des 180 empreintes concaténées 42cbbe9a53fca045fb6e9234f6273dc877e96e88e06ba9dc9bb2acf5db32e782. Gain inférieur à 5 % et p95 debug en hausse. Variante écartée, aucun changement du jeu.
 Contrôles communs réussis. Normal 4270/32 · DEBUG 4267/35 · couverture 94.16 %.
+
+## Lot 9 · docs(gameplay): verify data-driven extensions and document project conventions
+
+Le test temporaire charge un niveau de campagne via LevelManager, crée scout et sélectionne quick_jab parmi deux coups. Les configurations de sens absentes, vides et explicites survivent à la conversion JSON. Les guides racine décrivent ces recettes et les commandes de contrôle. Le relevé de couverture de branches avant raccordement de l’arène donne 5 652 sur 6 688 (84,51 %).
+
+Le sous-agent de relecture a comparé le diff depuis 5d8918c et le plan, puis transmis ses constats avant une interruption de quota. L’arène de test utilisait add_enemy sans les services collectifs. Les gardes passent désormais par wire_fighter dans tests/headless/arena.py:105 et le test vérifie les services. Empreinte du lot 0 inchangée. Les autres constats seront traités dans deux compléments autorisés à cette étape.
+
+- Le premier tick rejoué écrase le point de retour (tick_system.py:44). Le rechargement manuel de deux branches peut dupliquer un renfort de même identifiant (world_snapshot.py:121) et ses lignes de composants ne sont pas toutes rétablies.
+- Un projectile recyclé garde parfois la taille de sa dernière utilisation et change de place dans le groupe (world_snapshot.py:152).
+- PyTMX utilise aussi gid=0 pour un objet sans tuile. Le validateur peut ignorer une faute de nom ou une zone vide (level_check.py:56).
+
+Recette en attente. L’outil indique « no .tmx under assets/data/levels ». Manquent les sept fichiers de campagne de 0.tmx à 6.tmx et les six autres entrées du manifeste, boss.tmx, boss_arena.tmx, gauntlet.tmx, stealth.tmx et omni.tmx dans assets/data/levels, puis assets/data/overworld/overworld.tmx. Les graphismes de campagne sont absents.
+Contrôles communs réussis. Normal 4274/32 · DEBUG 4271/35 · couverture 94.19 %.

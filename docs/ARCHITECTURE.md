@@ -1,10 +1,29 @@
-# Architecture cible proposée — Knightrock
+# Architecture de Knightrock
 
-> **Statut : proposition.** Ce document décrit l'organisation que le projet
-> devrait adopter après un futur refactoring. Il ne prétend **pas** que cette
-> architecture est déjà implémentée. L'état actuel et les écarts sont décrits
-> dans [`ARCHITECTURE_AUDIT.md`](ARCHITECTURE_AUDIT.md), la roadmap dans
-> [`REFACTORING_PLAN.md`](REFACTORING_PLAN.md).
+## Organisation en service
+
+Les [recettes de contenu](../ARCHITECTURE.md) expliquent comment étendre la campagne. La [vue d’ensemble](architecture/overview.md) détaille les horloges et la pile de scènes. Les [sept contrats d’import](../pyproject.toml) encadrent les dépendances directes et indirectes.
+
+| Couche | Rôle et limites |
+| --- | --- |
+| `shared` | Types d’actions, ports, événements et seuils des périphériques. Indépendante des quatre autres couches. |
+| `platform` | Lecture des périphériques, son et chargement des images. Dépend uniquement de `shared` dans le projet. |
+| `simulation` | Niveau, IA, perception, physique, combat et restauration. Utilise `shared`, des types pygame et un adaptateur PyTMX. |
+| `presentation` | Peint le monde et l’interface. Les indices comme l’état d’infiltration viennent du tick. |
+| `application` | Construit les services, les scènes et les niveaux. Pilote l’horloge et la présentation. |
+
+### Chemins à suivre dans le code
+
+- [CLI](../src/application/cli.py) et [amorçage](../src/application/coordination/bootstrap.py) créent une session avec son cache d’images. La façade `main.py` conserve le lancement de l’exécutable. Les tests de logique utilisent les ports nuls, les tests de dessin passent par [build_level](../src/application/level_factory.py).
+- [LoopCoordinator](../src/application/coordination/loop.py) garde la liste des scènes mises à jour pendant l’image. À la fin des ticks, chaque scène concernée peut écrire sa trace, même après une transition. Les contacts gardent la limite de 256 lignes par tick.
+- [GameplayLoop](../src/simulation/level/systems/gameplay_loop.py) transmet les mêmes observateurs vivants à la perception et à l’indicateur du joueur. Les corps restent des points d’intérêt et la durée de l’alerte collective dépend de son propre minuteur.
+- Les décisions utilisent [les entrées du modèle](../src/simulation/ai/decision_inputs.py), [le score des coups](../src/simulation/ai/move_selection.py) et [les calculs de navigation](../src/simulation/states/chase_navigation.py). Les transitions restent dans les états de l’ennemi.
+- [RollbackSystem](../src/simulation/rollback/rollback.py) conserve des instantanés distincts et des alias récents. Le retour à un alias restaure le tick demandé et écarte la suite abandonnée. [world_snapshot](../src/simulation/level/world_snapshot.py) restaure le monde et [snapshot](../src/simulation/entities/enemies/snapshot.py) convertit les champs propres à l’ennemi.
+- [TmxAdapter](../src/simulation/level/tmx_adapter.py) lit les types PyTMX et les retournements. [playable_objects](../src/simulation/level/map_objects.py) donne au constructeur et au validateur le même parcours des calques jouables.
+
+## Archives de conception
+
+Les sections numérotées ci-dessous décrivent la proposition initiale. Les comptes, schémas et interfaces qu’elles citent appartiennent à cette étape. Voir également [l’audit historique](ARCHITECTURE_AUDIT.md) et [la feuille de route historique](REFACTORING_PLAN.md).
 
 ## 1. Principes directeurs
 
@@ -20,7 +39,7 @@
 6. **Simulation pure** : une tick est reproductible sans fenêtre, sans son et
    sans fichier.
 
-## 2. Architecture actuelle (résumé)
+## 2. Architecture au moment de la proposition
 
 ```
 main.py → Game (957 lignes) → SceneManager → scenes/*
