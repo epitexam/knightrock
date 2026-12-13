@@ -53,3 +53,19 @@ Contrôles communs réussis. Normal 4264/32 · DEBUG 4261/35 · couverture 94.14
 
 B4 et B9. 3 échecs reproduits avant correction puis 72 tests ciblés réussis. Vérification du HUD à découvert et en zone cachée, corps, autre garde et alerte collective. Trace ordonnée sur 0, 1 et 6 ticks, y compris au départ de la scène, dans la limite de 256 entrées par tick.
 Contrôles communs réussis. Normal 4270/32 · DEBUG 4267/35 · couverture 94.16 %.
+
+## Lot 8 · perf(perception): record paired obstacle index measurements
+
+J12. Le benchmark corrigé donne 1 171,3 µs et 39 rayons pour 12 gardes. Les murs y masquent la cible et cProfile ne relève aucun appel à _update_belief. La scène de mesure distincte donne 896 appels à BoxIndex en 120 images, pour 46 ms cumulées sous cProfile (src/simulation/perception/geometry.py:66).
+
+Protocole sur SDL factice, même machine et Python 3.14.10. Game.step à 60 Hz via ManualFrameClock, cible 944 × 531. Terrain de 40 tuiles en ligne 7, joueur (1000, 300), huit gobelins en (840 + 46i, 340), quatre derniers retournés, plateforme boat en (750, 235) de taille 500 × 32. Graine 20261130, puis graine + rang pour chaque combattant. Chaque série comporte 60 images de chauffe et 120 mesurées. Neuf paires alternées par mode. Variante temporaire limitée à huit index par tick avec pour clé la suite ordonnée des (x, y, largeur, hauteur) après exclusions. Médiane des neuf p50 et des neuf p95 en millisecondes.
+
+| Mode et mesure | Référence p50 / p95 | Variante p50 / p95 | Gain p50 |
+| --- | --- | --- | --- |
+| Normal, Level.update | 1,872 / 2,351 | 1,855 / 2,338 | +0,92 % |
+| Normal, Game.step | 2,659 / 3,136 | 2,616 / 3,152 | +1,61 % |
+| DEBUG, Level.update | 2,015 / 2,653 | 2,122 / 2,822 | −5,30 % |
+| DEBUG, Game.step | 6,276 / 10,448 | 6,648 / 11,371 | −5,92 % |
+
+Empreintes identiques à chaque tick, y compris les alertes, stimuli, cellules, positions, vitesses, états, santé et plateforme. Les adresses id(self) des émetteurs divergent même entre deux témoins (src/simulation/entities/entity.py:1150). Seule la comparaison les traduit en identifiants de combattants. SHA-256 des 180 empreintes concaténées 42cbbe9a53fca045fb6e9234f6273dc877e96e88e06ba9dc9bb2acf5db32e782. Gain inférieur à 5 % et p95 debug en hausse. Variante écartée, aucun changement du jeu.
+Contrôles communs réussis. Normal 4270/32 · DEBUG 4267/35 · couverture 94.16 %.
