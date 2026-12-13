@@ -114,6 +114,7 @@ class RollbackSystem:
 
         level.load_state(snapshot)
         level.tick = tick
+        level.resume_after_tick = True
         self._truncate(tick)
         return True
 
@@ -133,6 +134,7 @@ class RollbackSystem:
 def _state_token(snapshot: LevelSnapshot) -> object:
     """Everything observable in a snapshot except the tick counter itself."""
     return (
+        getattr(snapshot, "resume_after_tick", False),
         getattr(snapshot, "hit_stop_timer", None),
         getattr(snapshot, "respawn_timer", None),
         getattr(snapshot, "deaths", None),

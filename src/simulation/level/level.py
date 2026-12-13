@@ -101,6 +101,8 @@ class Level:
     pipeline now.
     """
 
+    resume_after_tick: bool = False
+
     def __init__(
         self,
         surface: pygame.Surface,
@@ -518,6 +520,9 @@ class Level:
         loop's pipeline. The one thing done here first is reading the input,
         and only on a tick that hit-stop does not freeze.
         """
+        if self.resume_after_tick:
+            self.tick += 1
+            self.resume_after_tick = False
         if not self.gameplay_loop.combat_system.in_hit_stop:
             # Read on the ticks the player is simulated, and only on those. A
             # tick frozen by hit-stop does not run the player, so polling on it

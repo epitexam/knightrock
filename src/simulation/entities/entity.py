@@ -1318,6 +1318,10 @@ class Entity:
         if self.sprite_groups is not None and self in self.sprite_groups.fighters:
             self.sprite_groups.fighters.remove(self)
         self.vitals.unbind()
+        self.vitals_table = None
+        self.movement_table = None
+        self.geometry_table = None
+        self.combat_table = None
 
     def receive_damage(
         self,

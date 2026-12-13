@@ -82,3 +82,10 @@ Le sous-agent de relecture a comparé le diff depuis 5d8918c et le plan, puis tr
 
 Recette en attente. L’outil indique « no .tmx under assets/data/levels ». Manquent les sept fichiers de campagne de 0.tmx à 6.tmx et les six autres entrées du manifeste, boss.tmx, boss_arena.tmx, gauntlet.tmx, stealth.tmx et omni.tmx dans assets/data/levels, puis assets/data/overworld/overworld.tmx. Les graphismes de campagne sont absents.
 Contrôles communs réussis. Normal 4274/32 · DEBUG 4271/35 · couverture 94.19 %.
+
+## Lot 10 · fix(rollback): resume on the next tick and restore original fighters and shots
+
+Complément de relecture approuvé. Quatre nouveaux cas reproduits puis corrigés (tests/headless/test_rollback_e2e.py:366-465). Le tick restauré reste consultable après deux relectures. Une sonde avec alias obtient deux fois y=300 puis y=300,20834 avec les clés 1 puis 2. Le marqueur de reprise est capturé même lors d’une sauvegarde manuelle faite juste après un retour (src/simulation/level/level.py:523).
+
+Les tables réinscrivent chaque combattant restauré. Les branches alternatives et les fabriques isolées peuvent réutiliser un identifiant sans écraser une autre instance dans la capture. Les tirs réutilisent leur géométrie de lancement et conservent leurs cibles, générations et ordre de contact (src/simulation/level/world_snapshot.py:128-175). Les deux tests de pipeline construisant un Level sans constructeur restent inchangés. Empreinte du lot 0 inchangée.
+Contrôles communs réussis. Normal 4278/32 · DEBUG 4275/35 · couverture 94.19 %.

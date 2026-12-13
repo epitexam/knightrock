@@ -84,3 +84,4 @@ class LevelSnapshot:
     #: State contributed by subsystems registered through ``SnapshotPort``.
     parts: dict[str, object] = field(default_factory=dict)
     parked: tuple[tuple[Projectile, Handle], ...] = ()
+    resume_after_tick: bool = False

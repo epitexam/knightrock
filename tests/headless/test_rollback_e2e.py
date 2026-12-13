@@ -23,7 +23,8 @@ from src.shared.input_actions import InputAction
 from src.shared.input_state import InputState
 from src.simulation.entities.enemies.factory import create_enemy
 from src.simulation.entities.entity import Entity
-from src.simulation.entities.projectile import FIREBOLT_CONFIG
+from src.simulation.entities.id_factory import IdFactory
+from src.simulation.entities.projectile import FIREBOLT_CONFIG, STONE_CONFIG
 from src.simulation.level.level import Level
 
 
@@ -362,3 +363,103 @@ def test_replay_preserves_free_and_flying_projectile_generations(scripted_level)
     assert live not in replayed
     assert [shots.handle_for(s) for s in replayed] == expected
     assert len({s.id for s in [live, *replayed]}) == 3
+
+
+def test_first_replayed_tick_keeps_the_rewind_point(scripted_level):
+    level = scripted_level
+    for _ in range(2):
+        level.update(1 / 60)
+    before = _extract_entity_state(level.player)
+    level.update(1 / 60)
+    after = _extract_entity_state(level.player)
+    assert before != after
+    for _ in range(2):
+        assert level.rollback.rollback_to(level, 1)
+        assert level.tick == 1
+        assert _extract_entity_state(level.player) == before
+        saved = level.save_state()
+        level.load_state(saved)
+        level.update(1 / 60)
+        assert _extract_entity_state(level.player) == after
+        assert level.rollback.latest_tick == 2
+        assert level.tick == 3
+
+
+def test_restoring_alternate_reinforcements_keeps_a_single_row_per_fighter(scripted_level):
+    level = scripted_level
+    level.spawn_system.reserve_enemies.append(("goblin", (330.0, 100.0)))
+    start = level.save_state()
+    level._release_reserve()
+    original = level.groups.fighters[-1]
+    first = level.save_state()
+    level.load_state(start)
+    level._release_reserve()
+    other = level.groups.fighters[-1]
+    second = level.save_state()
+    assert original is not other and original.id == other.id
+    for state, guard in ((first, original), (second, other)):
+        level.load_state(state)
+        assert level.groups.fighters == [level.player, guard]
+        assert list(level.movement_table.iter_entities()) == level.groups.fighters
+        for table in (
+            level.movement_table,
+            level.vitals_table,
+            level.geometry_table,
+            level.combat_table,
+        ):
+            assert len(table) == 2
+        assert len(level.groups.entity_sprites) == len(level.groups.combat_sprites) == 2
+        assert guard.presentation in level.groups.all_sprites
+        assert guard.vitals._table is level.vitals_table
+        assert guard.geometry_slot is not None
+        assert guard.combat_slot is not None
+        level.update(1 / 60)
+        assert guard.velocity.y > 0
+
+
+def test_recycled_shots_recover_geometry_and_contact_order(scripted_level):
+    level = scripted_level
+    shots = level.projectile_system
+    original = shots.spawn(FIREBOLT_CONFIG, (320.5, 96.0), (12.0, 0.0), "player")
+    second = shots.spawn(FIREBOLT_CONFIG, (340.0, 96.0), (15.0, 0.0), "player")
+    original.targets_hit.add("already_hit")
+    saved = level.save_state()
+    shots._release(original)
+    recycled = shots.spawn(STONE_CONFIG, (200.0, 40.0), (-10.0, 20.0), "player")
+    assert recycled is original
+    assert recycled.hitbox.size != FIREBOLT_CONFIG.size
+    level.load_state(saved)
+    for _ in range(2):
+        assert original.hitbox.size == FIREBOLT_CONFIG.size
+        assert original.rect.size == original.image.get_size() == (12, 12)
+        assert original.contact_shape.size == FIREBOLT_CONFIG.size
+        assert original.targets_hit == {"already_hit"}
+        assert list(level.groups.projectile_sprites) == [original, second]
+        assert [p for p in level.groups.all_sprites if p in level.groups.projectile_sprites] == [
+            original,
+            second,
+        ]
+        assert shots.handle_for(original) == (original.id, 0)
+        level.update(1 / 60)
+
+
+def test_standalone_fighter_with_the_same_id_cannot_replace_the_player(scripted_level):
+    level = scripted_level
+    guard = create_enemy(
+        "goblin",
+        (300.0, 100.0),
+        (level.groups.all_sprites,),
+        level.groups.collision_sprites,
+        player_reference=level.player,
+        id_factory=IdFactory(),
+    )
+    level.groups.add_fighter(guard)
+    assert guard.id == level.player.id
+    saved = level.save_state()
+    guard.kill()
+    level.player.health = 1
+    level.load_state(saved)
+    assert level.groups.fighters == [level.player, guard]
+    assert saved.entities[level.player.id].entity is level.player
+    assert level.player.health == level.player.max_health
+    assert len(level.movement_table) == 2
