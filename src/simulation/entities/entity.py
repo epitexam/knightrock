@@ -13,6 +13,7 @@ from pygame.math import Vector2
 from pygame.sprite import Group
 
 from src.shared.damage_types import DamageType
+from src.shared.debug_records import TickProbe
 from src.shared.render_hints import RenderHints
 from src.simulation.animation.animator import Animator
 from src.simulation.combat.attack_loading import load_attacks
@@ -313,6 +314,7 @@ class Entity:
         factory = id_factory if id_factory is not None else shared_id_factory()
         self.tuning = tuning
         self.id: str = entity_id if entity_id is not None else factory.entity_id()
+        self.debug_probe: TickProbe | None = None
         self.pushable: bool = True
         self.faction: str = faction
         self.rng = rng or random.Random(factory.seed_for(self.id))

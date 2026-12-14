@@ -67,10 +67,29 @@ def can_execute(enemy: Enemy, action: str, squad: SquadView | None = None) -> bo
 
 
 def rank_actions(enemy: Enemy, squad: SquadView) -> tuple[tuple[str, float], ...]:
-    options = tuple(
-        decision
-        for decision in DEFAULT_DECISIONS
-        if can_execute(enemy, decision.action, squad)
-        and role_available(enemy, role_for(enemy.role, decision.action))
-    )
-    return ranked(decision_inputs(enemy, squad), options)
+    options = []
+    probe = getattr(enemy, "debug_probe", None)
+    for decision in DEFAULT_DECISIONS:
+        action = decision.action
+        if not can_execute(enemy, action, squad):
+            if probe is not None:
+                probe.options.append(f"{action} · {_requirements(action)}")
+        elif not role_available(enemy, role_for(enemy.role, action)):
+            if probe is not None:
+                probe.options.append(f"{action} · role taken")
+        else:
+            options.append(decision)
+    scores = ranked(decision_inputs(enemy, squad), tuple(options))
+    if probe is not None:
+        probe.scores = scores
+    return scores
+
+
+def _requirements(action: str) -> str:
+    return {
+        "regroup": "needs ally, gap and injury",
+        "hold": "out of reach",
+        "punish": "no recovery",
+        "respect": "no active threat",
+        "hop": "needs jump + low threat",
+    }.get(action, "unavailable")

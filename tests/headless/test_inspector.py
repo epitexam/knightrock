@@ -112,3 +112,114 @@ def test_messages_are_bounded_and_errors_do_not_repeat(inspected):
     s.update(DT)
     s.update(DT)
     assert s.debug.messages.count("bad stance") == 1
+
+
+@pytest.mark.parametrize("index", range(4))
+def test_projections_explain_the_control_without_changing_it(index):
+    from hashlib import sha256
+
+    from src.shared.debug_records import TickProbe
+    from tests.headless.test_debug_diagnostics import CROSSINGS
+    from tests.headless.test_enemy_navigation import EnemyState, _run, _traveller
+
+    options, digest = CROSSINGS[index]
+    guard = _traveller(EnemyState.CHASE, **options)
+    guard.debug_probe = TickProbe(guard.id)
+    path = _run(guard, 35)
+    trials = guard.debug_probe.attempts
+    expected = [
+        ["excessive drop"] * 4,
+        ["danger"] * 4,
+        ["no support", "excessive drop", "no support", "no support"],
+        ["accepted"],
+    ]
+    assert [t.result for t in trials] == expected[index]
+    assert trials[0].steps == [68, 50, 15, 52][index]
+    assert sha256(repr(path + _run(guard, 85)).encode()).hexdigest() == digest
+
+
+def test_pausing_on_ledge_and_browsing_does_not_change_live_world(inspected):
+    from unittest.mock import patch
+
+    from tests.headless.test_enemy_navigation import EnemyState, _traveller
+
+    s = inspected
+    g = _traveller(EnemyState.CHASE, gap=40, hazard=(240, 380, 160, 28))
+    d = s.debug
+    d.select(g.id)
+    h = d.history
+    h.armed = True
+    with (
+        patch.object(s.level.groups, "fighters", [g]),
+        patch.object(s.level, "update", side_effect=g.update) as update,
+    ):
+        for _ in range(40):
+            s.update(DT)
+            if not s.frozen:
+                s.level.tick += 1
+        assert s.frozen and update.call_count == 35 and not h.armed
+        assert "Jump refused" in h.current().events
+        assert h.current().attempts[-1].result == "danger"
+        assert g.debug_probe is None
+        before = (g.hitbox.copy(), g.rng.getstate())
+        click(s, "page/Nav")
+        click(s, "back")
+        assert h.current().tick == 33
+        click(s, "forward_event")
+        click(s, "paths")
+        click(s, "live")
+        assert h.current().tick == 34
+        assert (g.hitbox, g.rng.getstate()) == before
+
+
+def test_bounded_history_and_sequence_after_restore(inspected):
+    s = inspected
+    h = s.debug.history
+    for _ in range(310):
+        s.update(DT)
+    assert h.dropped == 10 and len(h.records) == 300
+    seq = h.sequence
+    s.level.tick = 14
+    s.update(DT)
+    assert h.sequence == seq + 1 and len(h.records) == 1
+    assert h.current().tick == 14
+
+
+def test_observation_preserves_squad_and_rng(monkeypatch):
+    from src.application.debug.history import History
+    from src.simulation.level.level import Level
+    from tests.headless.test_squad_replay import squad_run
+
+    expected = squad_run()
+    h = History()
+    original = Level.update
+
+    def inspect(level, dt):
+        with patch.object(Level, "update", original):
+            h.update(level, level.groups.fighters[-1], dt)
+
+    from unittest.mock import patch
+
+    monkeypatch.setattr(Level, "update", inspect)
+    assert squad_run() == expected
+    assert any("Scores" in row for record in h.records for row in record.ai)
+
+
+def test_navigation_capability_and_triggers(inspected):
+    from dataclasses import replace
+
+    from src.application.debug.history import navigation_rows
+    from src.shared.debug_records import TickProbe
+
+    s = inspected
+    shell = foe(s.level, "shell", 500)
+    assert any("False" in row for row in navigation_rows(shell, TickProbe(shell.id)))
+    s.update(DT)
+    h = s.debug.history
+    r = h.current()
+    h.append(replace(r, visible=True, role="flank", state="ledge"), "chase")
+    h.append(replace(r, visible=False, role="-", state="ledge"), "chase")
+    assert {"Repeat ledge", "Lost sight", "Role change"}.issubset(h.current().events)
+    for i in range(60):
+        h.append(replace(r, tick=i + 1, goal=(3000.0, 400.0)), r.state)
+    assert "Stuck" in h.current().events

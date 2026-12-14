@@ -115,7 +115,13 @@ class GameplayScene(Scene):
             if not self._step_pending:
                 return  # debug freeze: the frame still renders, the sim holds still
             self._step_pending = False
-        self.level.update(delta_time)
+        if self.debug.active and Debug.is_enabled():
+            if self.debug.advance(self.level, delta_time):
+                self.frozen = True
+                self.debug.page = "Time"
+                self.debug.view.scroll = 0
+        else:
+            self.level.update(delta_time)
         self._trace_pending = True
         if Debug.is_enabled():
             self.debug.after_tick(self.game, self.level)
@@ -126,6 +132,7 @@ class GameplayScene(Scene):
             self.game.scene_manager.navigator.push_game_over(self.level_id)
 
     def finish_frame(self) -> None:
+        self.debug.history.frame += 1
         if self._trace_pending and self.level is not None:
             self.level.gameplay_loop.flush_combat_trace()
             self._trace_pending = False
@@ -141,7 +148,7 @@ class GameplayScene(Scene):
         if Debug.is_enabled() and self.level is not None:
             action = self.debug.event(event, self.level)
             if action is not None:
-                self.debug.action(action)
+                self._inspect(action)
                 return
         if self._route_to_panels(event):
             return
@@ -158,6 +165,12 @@ class GameplayScene(Scene):
             return
         if event.type == pygame.KEYDOWN and self.level is not None:
             self._handle_gameplay_key(event.key)
+
+    def _inspect(self, action: str) -> None:
+        self.debug.action(action)
+        if self.debug.history.index is not None:
+            self.frozen = True
+            self._step_pending = False
 
     def _pause_while_away(self) -> None:
         """The player left the window: stop the level on the pause page.
@@ -263,6 +276,7 @@ class GameplayScene(Scene):
             self._explain_dead_key(key)
             return
         if key == _FREEZE_KEY:
+            self.debug.history.index = None
             self.frozen = not self.frozen
             self._step_pending = False
             return

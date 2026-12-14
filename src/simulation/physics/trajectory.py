@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import pygame
 
+from src.shared.debug_records import Projection
 from src.simulation.physics.collisions import CollisionSprite, get_nearby_sprites
 from src.simulation.physics.movement import MovableEntity, move_entity
 from src.simulation.physics.spatial_hash import SpatialHash, collider_box
@@ -84,12 +85,19 @@ def danger_zones(hazards: Iterable[object]) -> list[pygame.Rect | pygame.FRect]:
     return boxes
 
 
+def _rejected(trace: Projection | None, reason: str) -> None:
+    if trace is not None:
+        trace.reject(reason)
+    return None
+
+
 def predict_landing(
     body: MovableEntity,
     vx: float,
     vy: float,
     dangers: list[pygame.Rect | pygame.FRect],
     death_border: float,
+    trace: Projection | None = None,
 ) -> Landing | None:
     probe = _Probe(body, vx, vy)
     airborne = False
@@ -99,20 +107,39 @@ def predict_landing(
         probe.velocity.x = vx
         move_entity(probe, Simulation.TICK_DURATION)
         box = probe.hitbox
+        if trace is not None:
+            trace.path.append(box.midbottom)
         if probe.crushed or (rising and probe.velocity.y == 0.0 and box.top >= previous.top):
+            _rejected(trace, "crushed" if probe.crushed else "ceiling")
             return None
         if death_border > 0 and box.top > death_border:
+            _rejected(trace, "death border")
             return None
         if box.bottom - body.hitbox.bottom > EnemyJump.DROP_SEEK_PX:
+            _rejected(trace, "excessive drop")
             return None
         if dangers and previous.union(box).collidelist(dangers) >= 0:
+            _rejected(trace, "danger")
             return None
         if not probe.on_surface["floor"] or probe.velocity.y < 0:
             airborne = True
         elif airborne:
-            if not probe.supported() or box.move(0, 2).collidelist(dangers) >= 0:
-                return None
-            return Landing(box.centerx, box.bottom, tick)
+            return _touchdown(probe, dangers, tick, trace)
         elif vy < 0 or box.x == previous.x:
+            _rejected(trace, "blocked")
             return None
+    _rejected(trace, "flight limit")
     return None
+
+
+def _touchdown(
+    probe: _Probe, dangers: list[pygame.Rect | pygame.FRect], tick: int, trace: Projection | None
+) -> Landing | None:
+    box = probe.hitbox
+    if not probe.supported():
+        _rejected(trace, "no support")
+        return None
+    if box.move(0, 2).collidelist(dangers) >= 0:
+        _rejected(trace, "unsafe landing")
+        return None
+    return Landing(box.centerx, box.bottom, tick)

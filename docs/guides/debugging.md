@@ -121,3 +121,19 @@ hazards and contact damage stay **discrete**.
 
 - [Benchmarks](benchmarks.md) — the standalone measurements behind these numbers.
 - [Architecture and rendering](../architecture/overview.md) — what the overlay is describing.
+
+### Inspecting decisions
+
+Open **Tab**, pick an actor, then select **AI**, **Nav** or **Time**. The first
+two show the recorded decision and route. The third lists events. Choose a
+trigger, then **Arm**. The next match pauses at the end of that tick. A new
+trigger must be armed again. F6 resumes, F7 steps. The arrows move one sample
+or one event, **Live** returns to the latest observation. The simulation stays
+at its current tick while browsing. The inspector retains 300 observed ticks
+for the selected actor. Gaps, selection changes and rewinds start a new sequence.
+
+The thin fan is an estimate. The thicker ray is the last actual sight sample.
+Navigation draws projected foot paths in red (rejected) or green (accepted),
+a blue mark at a predicted landing, gold for the goal and violet for tactical
+placement. Projection steps are relative to takeoff. Moving terrain can cause
+the actual landing to differ. Check the Landed event in Time.

@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
+from src.shared.debug_records import Projection
 from src.simulation.physics.platform_graph import RouteStep, Step
-from src.simulation.physics.trajectory import danger_zones, predict_landing
+from src.simulation.physics.trajectory import Landing, danger_zones, predict_landing
 from src.simulation.settings import AI, EnemyJump, Ledge
 
 if TYPE_CHECKING:
@@ -95,19 +96,16 @@ class Navigator:
         limit: float,
         step: RouteStep | None = None,
     ) -> bool:
+        probe = getattr(enemy, "debug_probe", None)
+        trial = Projection([enemy.hitbox.midbottom]) if probe is not None else None
         landing = predict_landing(
-            enemy, vx, vy, danger_zones(enemy.hazard_sprites), enemy.death_border_bottom
+            enemy, vx, vy, danger_zones(enemy.hazard_sprites), enemy.death_border_bottom, trial
         )
-        if landing is None:
+        reason = self._rejection(enemy, landing, vx, limit, step) if landing else "unreachable"
+        if probe is not None and trial is not None:
+            probe.finish(trial, vx, vy, (reason or "accepted") if landing else trial.result)
+        if landing is None or reason:
             return False
-        dx = landing.x - enemy.hitbox.centerx
-        if abs(dx) > limit or (vx and dx * enemy.move_axis < enemy.hitbox.width * 0.5):
-            return False
-        if step and step.landing_x is not None:
-            if abs(landing.y - step.landing_y) > 2.0:
-                return False
-            if (landing.x - step.landing_x) * enemy.move_axis < -AI.CHASE_STOP_DISTANCE_PX:
-                return False
         enemy.velocity.update(vx, vy)
         self.flight_speed = vx
         self.flight_ticks = landing.ticks
@@ -117,6 +115,22 @@ class Navigator:
         if vy < 0:
             self.cooldown = enemy.jump_cooldown
         return True
+
+    @staticmethod
+    def _rejection(
+        enemy: Enemy, landing: Landing, vx: float, limit: float, step: RouteStep | None
+    ) -> str:
+        dx = landing.x - enemy.hitbox.centerx
+        if abs(dx) > limit:
+            return "outside search limit"
+        if vx and dx * enemy.move_axis < enemy.hitbox.width * 0.5:
+            return "insufficient travel"
+        if step and step.landing_x is not None:
+            if abs(landing.y - step.landing_y) > 2.0:
+                return "wrong height"
+            if (landing.x - step.landing_x) * enemy.move_axis < -AI.CHASE_STOP_DISTANCE_PX:
+                return "short of platform"
+        return ""
 
     def hop(self, enemy: Enemy) -> bool:
         if (
@@ -183,6 +197,20 @@ class Navigator:
         return probe.collidelist(danger_zones(enemy.hazard_sprites)) >= 0
 
     def steer(
+        self, enemy: Enemy, goal: tuple[float, float] | None = None, *, limit: float = math.inf
+    ) -> Travel:
+        outcome = self._steer(enemy, goal, limit=limit)
+        probe = getattr(enemy, "debug_probe", None)
+        if probe is not None:
+            probe.goal = goal
+            probe.travel = outcome.name
+            if outcome == Travel.WAIT:
+                probe.travel += " · cooldown"
+            if outcome == Travel.BLOCKED and not enemy.can_jump:
+                probe.travel += " · cannot jump"
+        return outcome
+
+    def _steer(
         self,
         enemy: Enemy,
         goal: tuple[float, float] | None = None,

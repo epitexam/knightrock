@@ -6,8 +6,11 @@ from typing import TYPE_CHECKING
 import pygame
 
 from src.application.debug.commands import binding
+from src.application.debug.history import History
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.debug.inspector import ACCENT, SECOND, Inspector
+from src.presentation.ui.debug.timeline import inspect_rows, timeline_rows
+from src.presentation.ui.world_overlay.navigation import draw_navigation
 from src.shared.debug_keys import INSPECT
 from src.shared.input_actions import InputAction
 from src.simulation.entities.entity import Entity
@@ -33,6 +36,7 @@ class DebugSession:
         self.focus = True
         self.page = "Info"
         self.view = Inspector()
+        self.history = History()
         self.messages: deque[str] = deque(maxlen=8)
         self.last_error: str | None = None
         self.states: dict[str, tuple[str, str, int]] = {}
@@ -42,6 +46,13 @@ class DebugSession:
     def report(self, game: SceneContext, message: str) -> None:
         self.messages.appendleft(message)
         game.notice(message, seconds=2.5)
+
+    def advance(self, level: Level, dt: float) -> bool:
+        actor = next((a for a in level.groups.fighters if a.id == self.selected), None)
+        if actor is None:
+            level.update(dt)
+            return False
+        return self.history.update(level, actor, dt)
 
     def after_tick(self, game: SceneContext, level: Level) -> None:
         error = getattr(getattr(level, "spawn_system", None), "last_error", None)
@@ -66,6 +77,7 @@ class DebugSession:
 
     def select(self, key: str) -> None:
         if key != self.selected:
+            self.history.clear()
             self.selected = key
             if self.compare == key:
                 self.compare = ""
@@ -100,6 +112,7 @@ class DebugSession:
             self.select(matches[index % len(matches)])
 
     def action(self, command: str) -> None:
+        self.history.action(command)
         if command in ("prev", "next"):
             self.cycle(1 if command == "next" else -1)
         elif command == "pin":
@@ -186,9 +199,39 @@ class DebugSession:
                 ("focus", "Solo" if self.focus else "All"),
                 ("close", "X"),
             ],
-            [("page/Info", "Info"), ("page/List", "List")],
+            [("page/" + p, p) for p in ("Info", "List", "AI", "Nav", "Time")],
         ]
         rows = self.rows(level)
+        title = f"{self.page}    {self.actors.get(self.selected, '-')}"
+        if self.page in ("AI", "Nav", "Time"):
+            history = self.history
+            tools.append(
+                [
+                    ("trigger", history.triggers[history.trigger]),
+                    ("arm", "Armed" if history.armed else "Arm"),
+                    ("paths", "Paths +" if history.paths else "Paths -"),
+                ]
+            )
+            tools.append(
+                [
+                    ("back_event", "<<"),
+                    ("back", "-1"),
+                    ("live", "Live"),
+                    ("forward", "+1"),
+                    ("forward_event", ">>"),
+                ]
+            )
+            current = history.current()
+            rows = ["Waiting for a tick · F7 to step"]
+            if current:
+                title += f"   T{current.tick}" + (" · past" if history.index is not None else "")
+                rows = (
+                    timeline_rows(history.records, current, history.dropped)
+                    if self.page == "Time"
+                    else inspect_rows(current, self.page)
+                )
+                if history.paths and isinstance(level.camera, Camera):
+                    draw_navigation(game.ui.renderer.surface, level.camera, current)
         if self.page == "List":
             rows = ["# Select an actor"]
             ids = list(self.actors)
@@ -198,7 +241,7 @@ class DebugSession:
         self.view.draw(
             game.ui.renderer,
             game.shown_area,
-            f"{self.page}    T{level.tick}   {self.actors.get(self.selected, '-')}",
+            title,
             rows,
             tools,
         )

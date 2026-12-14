@@ -632,6 +632,8 @@ class Enemy(Entity):
         if not can_execute(self, action) or (role and not self._claim_role(role)):
             self._cancel_thought()
             return
+        if self.debug_probe is not None:
+            self.debug_probe.events.append("commit " + action)
         self.thought = action
         self.think_pending = ""
         self.think_commit = AI.THINK_COMMIT_S
