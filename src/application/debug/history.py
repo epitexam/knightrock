@@ -4,6 +4,7 @@ import math
 from collections import deque
 from dataclasses import replace
 
+from src.application.debug.combat import combat_record
 from src.shared.debug_records import Point, TickProbe, TickRecord
 from src.simulation.entities.enemies.enemy import Enemy
 from src.simulation.entities.entity import Entity
@@ -107,13 +108,26 @@ def observe(
 
 
 class History:
-    triggers = ("Jump refused", "Ledge", "Repeat ledge", "Lost sight", "Role change", "Stuck")
+    triggers = (
+        "Jump refused",
+        "Ledge",
+        "Repeat ledge",
+        "Lost sight",
+        "Role change",
+        "Stuck",
+        "Hit",
+        "Refusal",
+        "Interrupted",
+        "guard",
+        "evaded",
+    )
 
     def __init__(self) -> None:
         self.records: deque[TickRecord] = deque(maxlen=300)
         self.sequence = 0
         self.dropped = 0
         self.index: int | None = None
+        self.edges: deque[str] = deque(maxlen=12)
         self.frame = 0
         self.trigger = 0
         self.armed = False
@@ -156,8 +170,12 @@ class History:
                 break
         self.index = i
 
-    def update(self, level: Level, actor: Entity, dt: float) -> bool:
-        probe = TickProbe(actor.id)
+    def update(self, level: Level, actor: Entity, dt: float, other_id: str = "") -> bool:
+        probe = TickProbe(actor.id, other_id)
+        probe.events.extend(self.edges)
+        self.edges.clear()
+        before = actor.hitbox.midbottom
+        health = actor.health
         tick = level.tick
         if self.records and (
             self.records[-1].tick + 1 != tick or self.records[-1].actor_id != actor.id
@@ -166,12 +184,15 @@ class History:
         stop = level.gameplay_loop.combat_system.in_hit_stop
         previous = actor.state_machine.current_state_name
         actor.debug_probe = probe
+        contacts = level.gameplay_loop.contact_system
+        contacts.debug_probe = probe
         try:
             level.update(dt)
         finally:
             actor.debug_probe = None
+            contacts.debug_probe = None
         record = observe(actor, probe, tick, self.sequence, self.frame, stop)
-        return self.append(record, previous)
+        return self.append(combat_record(record, actor, level, probe, before, health), previous)
 
     def append(self, r: TickRecord, previous: str | None) -> bool:
         events = list(r.events)
@@ -198,6 +219,12 @@ class History:
         return False
 
     def _changes(self, old: TickRecord, r: TickRecord, events: list[str]) -> None:
+        if (
+            old.attack
+            and r.attack != old.attack
+            and r.state in ("hurt", "dead", "stunned", "death", "knockback")
+        ):
+            events.append("Interrupted")
         if old.visible and not r.visible:
             events.append("Lost sight")
         if old.role != r.role:

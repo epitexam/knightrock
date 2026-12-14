@@ -137,3 +137,10 @@ Navigation draws projected foot paths in red (rejected) or green (accepted),
 a blue mark at a predicted landing, gold for the goal and violet for tactical
 placement. Projection steps are relative to takeoff. Moving terrain can cause
 the actual landing to differ. Check the Landed event in Time.
+
+**Fight** separates key/button edges, consumed actions, buffered presses,
+posture, active phases, guard and HP deltas. Select the player to follow
+their move requests. Pin a second actor to restrict contacts to that pair.
+A missing candidate, a failed overlap and a defensive refusal have different
+readouts. **Body** shows foot positions, actual corrections by axis and the
+last 24 ticks of projectile tracks. Use the same timeline as for navigation.

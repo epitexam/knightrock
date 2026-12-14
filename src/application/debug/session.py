@@ -10,7 +10,7 @@ from src.application.debug.history import History
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.debug.inspector import ACCENT, SECOND, Inspector
 from src.presentation.ui.debug.timeline import inspect_rows, timeline_rows
-from src.presentation.ui.world_overlay.navigation import draw_navigation
+from src.presentation.ui.world_overlay.navigation import draw_contacts, draw_navigation
 from src.shared.debug_keys import INSPECT
 from src.shared.input_actions import InputAction
 from src.simulation.entities.entity import Entity
@@ -52,7 +52,7 @@ class DebugSession:
         if actor is None:
             level.update(dt)
             return False
-        return self.history.update(level, actor, dt)
+        return self.history.update(level, actor, dt, self.compare)
 
     def after_tick(self, game: SceneContext, level: Level) -> None:
         error = getattr(getattr(level, "spawn_system", None), "last_error", None)
@@ -88,6 +88,19 @@ class DebugSession:
         if ids:
             index = ids.index(self.selected) if self.selected in ids else -1
             self.select(ids[(index + by) % len(ids)])
+
+    def note_edge(self, event: pygame.event.Event, game: SceneContext) -> None:
+        if not self.active or getattr(game, "settings", None) is None:
+            return
+        bindings = game.settings.bindings.gameplay
+        if event.type == pygame.KEYDOWN:
+            for action, key in bindings.keyboard.items():
+                if key == event.key:
+                    self.history.edges.append(f"Key down {action.value}")
+        elif event.type == pygame.JOYBUTTONDOWN:
+            for action, button in bindings.gamepad_buttons.items():
+                if button == event.button:
+                    self.history.edges.append(f"Pad down {action.value}")
 
     def event(self, event: pygame.event.Event, level: Level) -> str | None:
         if event.type == pygame.KEYDOWN and event.key == INSPECT:
@@ -200,10 +213,11 @@ class DebugSession:
                 ("close", "X"),
             ],
             [("page/" + p, p) for p in ("Info", "List", "AI", "Nav", "Time")],
+            [("page/" + p, p) for p in ("Fight", "Body")],
         ]
         rows = self.rows(level)
         title = f"{self.page}    {self.actors.get(self.selected, '-')}"
-        if self.page in ("AI", "Nav", "Time"):
+        if self.page in ("AI", "Nav", "Time", "Fight", "Body"):
             history = self.history
             tools.append(
                 [
@@ -231,7 +245,12 @@ class DebugSession:
                     else inspect_rows(current, self.page)
                 )
                 if history.paths and isinstance(level.camera, Camera):
-                    draw_navigation(game.ui.renderer.surface, level.camera, current)
+                    if self.page in ("Fight", "Body"):
+                        draw_contacts(
+                            game.ui.renderer.surface, level.camera, current, tuple(history.records)
+                        )
+                    else:
+                        draw_navigation(game.ui.renderer.surface, level.camera, current)
         if self.page == "List":
             rows = ["# Select an actor"]
             ids = list(self.actors)

@@ -3,6 +3,19 @@
 from dataclasses import dataclass, field
 
 type Point = tuple[float, float]
+type Bounds = tuple[float, float, float, float]
+
+
+@dataclass(frozen=True, slots=True)
+class Pair:
+    source: str
+    target: str
+    kind: str
+    outcome: str
+    zone: int | None
+    delta_hp: float
+    swept: tuple[Bounds, ...]
+    target_box: Bounds
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,12 +39,22 @@ class Projection:
 @dataclass(slots=True)
 class TickProbe:
     actor_id: str
+    other_id: str = ""
+    pairs: list[Pair] = field(default_factory=list)
+    physics: list[str] = field(default_factory=list)
+    inputs: list[str] = field(default_factory=list)
+    missed: int = 0
     attempts: list[Attempt] = field(default_factory=list)
     goal: Point | None = None
     travel: str = ""
     options: list[str] = field(default_factory=list)
     scores: tuple[tuple[str, float], ...] = ()
     events: list[str] = field(default_factory=list)
+
+    def watches(self, owner: str, target: str) -> bool:
+        return (owner == self.actor_id and (not self.other_id or target == self.other_id)) or (
+            target == self.actor_id and (not self.other_id or owner == self.other_id)
+        )
 
     def finish(self, trial: Projection, vx: float, vy: float, result: str) -> None:
         if len(self.attempts) < 8:
@@ -56,3 +79,8 @@ class TickRecord:
     ai: tuple[str, ...]
     navigation: tuple[str, ...]
     hit_stop: bool
+    attack: str = ""
+    combat: tuple[str, ...] = ()
+    physics: tuple[str, ...] = ()
+    pairs: tuple[Pair, ...] = ()
+    shots: tuple[tuple[str, Point], ...] = ()

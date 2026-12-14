@@ -25,6 +25,7 @@ from typing import cast
 
 import pygame
 
+from src.shared.debug_records import Pair, TickProbe
 from src.simulation.combat.combatant_protocol import AttackerPort, Combatant, DamageResult
 from src.simulation.combat.frame_data import HitProperties
 from src.simulation.combat.hit_resolver import HitResolver
@@ -308,6 +309,7 @@ def _first_vulnerable_zone(
     swept_boxes: tuple[pygame.FRect, ...],
     hit_tags: tuple[str, ...] = (),
     swept_shapes: tuple[SweptShape, ...] = (),
+    rejected: list[int] | None = None,
 ) -> tuple[int, float] | None:
     """First vulnerable zone touched by any swept attack box.
 
@@ -328,6 +330,8 @@ def _first_vulnerable_zone(
                 continue
         zone_tags = tags[index] if index < len(tags) else ()
         if not _zone_vulnerable(zone_tags, hit_tags):
+            if rejected is not None:
+                rejected.append(index)
             continue
         return index, mults[index] if index < len(mults) else 1.0
     return None
@@ -351,6 +355,7 @@ class ContactSystem:
         self.guard_events: list[GuardEvent] = []
         self.impact_events: list[ImpactEvent] = []
         #: Contacts landed this resolve, with their absorbing zone.
+        self.debug_probe: TickProbe | None = None
         self.zone_contacts: list[ZoneContact] = []
         #: Optional Axe G dump; enabled only under DEBUG + DEBUG_COMBAT_DUMP.
         self.trace = CombatTrace(enabled=CombatTrace.is_enabled())
@@ -405,54 +410,8 @@ class ContactSystem:
             if ghosts and box.attacker is not None:
                 self._resolve_ghosts(box, ghosts)
             for target in self._candidates(box, target_list, order, entity_grid):
-                previous = len(self.zone_contacts)
-                self.metrics.pairs_tested += 1
-                if box.kind == "melee":
-                    contact = _first_vulnerable_zone(
-                        target,
-                        box.swept,
-                        box.hit.tags,
-                        box.swept_shapes,
-                    )
-                    if contact is None:
-                        continue
-                    self.metrics.overlaps += 1
-                    self._target_geometry.reset()
-                    self._resolve_melee(box, target, contact[0], contact[1])
-                else:
-                    target_box = self._target_geometry.for_box(box, target)
-                    if not _generic_hit(box, target_box):
-                        continue
-                    self.metrics.overlaps += 1
-                    self._target_geometry.reset()
-                    self._resolve_generic(box, target)
-                if self.trace.enabled and len(self.zone_contacts) > previous:
-                    last = self.zone_contacts[-1]
-                    self.trace.record(
-                        HitCandidate(
-                            tick=self.trace.tick,
-                            level_tick=self.trace.level_tick,
-                            kind=last.kind,
-                            owner_id=last.owner_id,
-                            target_id=last.target_id,
-                            box_count=len(box.swept),
-                            zone_index=last.zone_index,
-                            zone_mult=last.zone_mult,
-                            pairs_tested=self.metrics.pairs_tested,
-                            overlaps=self.metrics.overlaps,
-                            contacts=self.metrics.contacts,
-                            guarded=any(event.target is target for event in self.guard_events),
-                            damage=box.hit.damage,
-                            shape_kind=next(
-                                (
-                                    shape.current.kind.value
-                                    for shape in box.swept_shapes
-                                    if shape.current.kind is not ShapeKind.AABB
-                                ),
-                                "aabb",
-                            ),
-                        )
-                    )
+                if not self._pair(box, target):
+                    continue
                 if box.stop_after_first:
                     break
 
@@ -465,6 +424,114 @@ class ContactSystem:
             impact=self.impact,
             hit_stop=self.hit_stop,
             impact_events=self.impact_events,
+        )
+
+    def _pair(self, box: OffensiveBox, target: Combatant) -> bool:
+        probe = self.debug_probe
+        watching = probe is not None and probe.watches(box.owner_id, target.id)
+        health = target.health if watching else 0.0
+        self.metrics.pairs_tested += 1
+        zone = None
+        previous = len(self.zone_contacts)
+        if box.kind == "melee":
+            rejected: list[int] | None = [] if watching else None
+            contact = _first_vulnerable_zone(
+                target, box.swept, box.hit.tags, box.swept_shapes, rejected
+            )
+            if contact is None:
+                if watching:
+                    self._observe(
+                        box,
+                        target,
+                        None,
+                        rejected[0] if rejected else None,
+                        health,
+                        "zone protected" if rejected else "no overlap",
+                    )
+                return False
+            self.metrics.overlaps += 1
+            self._target_geometry.reset()
+            zone = contact[0]
+            result = self._resolve_melee(box, target, *contact)
+        else:
+            target_box = self._target_geometry.for_box(box, target)
+            if not _generic_hit(box, target_box):
+                if watching:
+                    self._observe(box, target, None, None, health, "no overlap")
+                return False
+            self.metrics.overlaps += 1
+            self._target_geometry.reset()
+            result = self._resolve_generic(box, target)
+        if watching:
+            self._observe(box, target, result, zone, health, "refused")
+        if self.trace.enabled and len(self.zone_contacts) > previous:
+            self._trace(box, result)
+        return True
+
+    def _observe(
+        self,
+        box: OffensiveBox,
+        target: Combatant,
+        result: DamageResult | None,
+        zone: int | None,
+        health: float,
+        status: str,
+    ) -> None:
+        probe = self.debug_probe
+        if probe is None:
+            return
+        if result is not None:
+            if result.guarded:
+                status = "guard"
+            elif result.evaded:
+                status = "evaded"
+            elif result.applied:
+                status = "hit"
+            else:
+                status = result.refusal_code or "refused"
+        if len(probe.pairs) >= 16:
+            probe.missed += 1
+            return
+        area = target.hitbox
+        probe.pairs.append(
+            Pair(
+                box.owner_id,
+                target.id,
+                box.kind,
+                status,
+                zone,
+                target.health - health,
+                tuple((b.x, b.y, b.w, b.h) for b in box.swept[:8]),
+                (area.x, area.y, area.w, area.h),
+            )
+        )
+
+    def _trace(self, box: OffensiveBox, result: DamageResult | None) -> None:
+        last = self.zone_contacts[-1]
+        self.trace.record(
+            HitCandidate(
+                tick=self.trace.tick,
+                level_tick=self.trace.level_tick,
+                kind=last.kind,
+                owner_id=last.owner_id,
+                target_id=last.target_id,
+                box_count=len(box.swept),
+                zone_index=last.zone_index,
+                zone_mult=last.zone_mult,
+                pairs_tested=self.metrics.pairs_tested,
+                overlaps=self.metrics.overlaps,
+                contacts=self.metrics.contacts,
+                guarded=bool(result and result.guarded),
+                damage=box.hit.damage,
+                shape_kind=next(
+                    (
+                        shape.current.kind.value
+                        for shape in box.swept_shapes
+                        if shape.current.kind is not ShapeKind.AABB
+                    ),
+                    "aabb",
+                ),
+            )
         )
 
     def _resolve_ghosts(self, box: OffensiveBox, ghosts: tuple[Combatant, ...]) -> None:
@@ -515,13 +582,13 @@ class ContactSystem:
 
     def _resolve_melee(
         self, box: OffensiveBox, target: Combatant, zone_index: int, zone_mult: float
-    ) -> None:
+    ) -> DamageResult | None:
         """Melee hit: shared resolver, per-zone damage, global hit-stop."""
         # Decide and apply as two explicit stages: a caller that needs the
         # outcome before the world reacts reads `DamageOutcome` directly.
         attacker = box.attacker
         if attacker is None:
-            return
+            return None
         outcome = HitResolver.decide(
             attacker=cast(AttackerPort, attacker),
             target=target,
@@ -533,7 +600,7 @@ class ContactSystem:
         if result.evaded:
             self._record_perfect_dodge(target)
         if not (result.applied or result.guarded):
-            return
+            return result
         if box.record_contact is not None:
             box.record_contact(target)
         self.metrics.contacts += 1
@@ -551,14 +618,16 @@ class ContactSystem:
             self.hit_stop = max(self.hit_stop, GuardSettings.GUARD_HITSTOP)
             if box.attacker is not None:
                 cast(Combatant, box.attacker).on_deflected(target.hitbox.centerx)
-            return
+            return result
         magnitude = pygame.math.Vector2(box.hit.knockback.power).length() * box.charge_mult
         self.impact = max(self.impact, magnitude)
         self.hit_stop = max(self.hit_stop, self._freeze(box.hit, magnitude, result))
         if result.applied:
             self._record_impact(target, magnitude, result)
 
-    def _resolve_generic(self, box: OffensiveBox, target: Combatant) -> None:
+        return result
+
+    def _resolve_generic(self, box: OffensiveBox, target: Combatant) -> DamageResult:
         """Projectile/hazard/contact hit, keeping their legacy semantics.
 
         A projectile box resolves through ``HitResolver`` (shared armor,
@@ -574,14 +643,14 @@ class ContactSystem:
             if result.evaded:
                 self._record_perfect_dodge(target)
             if not (result.applied or result.guarded):
-                return
+                return result
             if result.guarded:
                 self.guard_events.append(GuardEvent("guard", target, _contact_point(box, target)))
             if result.applied:
                 magnitude = pygame.math.Vector2(box.hit.knockback.power).length()
                 self._record_impact(target, magnitude, result)
         else:
-            target.receive_damage(
+            result = target.receive_damage(
                 amount=box.hit.damage,
                 source_center_x=box.box.centerx,
                 knockback=box.hit.knockback,
@@ -599,6 +668,7 @@ class ContactSystem:
         )
         if box.record_contact is not None:
             box.record_contact(target)
+        return result
 
     @staticmethod
     def _freeze(hit: HitProperties, magnitude: float, result: DamageResult) -> float:

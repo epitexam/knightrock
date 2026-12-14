@@ -1351,7 +1351,9 @@ class Entity:
             A dataclass detailing the outcome of the damage application.
         """
         if not self._can_receive_damage():
-            return DamageResult()
+            return DamageResult(
+                refusal_code="invincible" if self.invincibility_timer > 0 else "unavailable"
+            )
 
         actual_damage = self._apply_damage(amount)
 

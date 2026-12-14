@@ -146,6 +146,7 @@ class GameplayScene(Scene):
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if Debug.is_enabled() and self.level is not None:
+            self.debug.note_edge(event, self.game)
             action = self.debug.event(event, self.level)
             if action is not None:
                 self._inspect(action)

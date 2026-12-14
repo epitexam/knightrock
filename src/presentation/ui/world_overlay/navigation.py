@@ -27,3 +27,21 @@ def draw_navigation(surface: pygame.Surface, camera: Camera, record: TickRecord)
             if trial.result == "accepted":
                 x, y = path[-1]
                 pygame.draw.line(surface, (98, 175, 250), (x - 14, y + 3), (x + 14, y + 3), 3)
+
+
+def draw_contacts(
+    surface: pygame.Surface, camera: Camera, record: TickRecord, records: tuple[TickRecord, ...]
+) -> None:
+    for pair in record.pairs:
+        pygame.draw.rect(surface, (74, 223, 236), camera.apply(pygame.FRect(pair.target_box)), 2)
+        for area in pair.swept:
+            pygame.draw.rect(surface, (239, 149, 104), camera.apply(pygame.FRect(area)), 2)
+    paths: dict[str, list[Point]] = {}
+    for sample in records:
+        if not record.tick - 24 < sample.tick <= record.tick:
+            continue
+        for key, pt in sample.shots:
+            paths.setdefault(key, []).append(camera.apply(pygame.FRect(*pt, 1, 1)).topleft)
+    for trail in paths.values():
+        if len(trail) > 1:
+            pygame.draw.lines(surface, (228, 188, 75), False, trail, 2)

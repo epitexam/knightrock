@@ -6,7 +6,7 @@ and other effects. They decouple the combat logic from any concrete entity
 class.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Protocol
 
@@ -35,6 +35,7 @@ class DamageResult:
     """The hit brought the target to nothing: it waits for the death blow."""
     evaded: bool = False
     """The target dodged the hit at the last moment: a dark step."""
+    refusal_code: str = field(default="", compare=False)
 
 
 class Finish(Enum):

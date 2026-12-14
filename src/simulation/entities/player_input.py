@@ -221,6 +221,8 @@ class PlayerInputHandler:
         elif self.buffered_action is not None:
             self.buffer_timer -= delta_time
             if self.buffer_timer <= 0.0:
+                if probe := getattr(player, "debug_probe", None):
+                    probe.events.append("Expired " + self.buffered_action.value)
                 self.clear_buffer()
         if self.buffered_action is not None and not self._start(
             self.buffered_action, self.buffered_low
@@ -241,11 +243,18 @@ class PlayerInputHandler:
     def _start(self, action: InputAction, low: bool) -> bool:
         """Throw the move for one press now; ``False`` while it is worth retrying."""
         player = self._player
+        probe = getattr(player, "debug_probe", None)
         if not player.may_attack_now():
+            if probe:
+                probe.inputs.append("Waiting for action window")
             return False
         press = press_for(action, low)
         move = None if press is None else resolve_move(press, self._context())
         if move is None:
+            if probe:
+                probe.events.extend(("Refusal", "No matching move"))
             return True
         refusal = player.start_move(move)
+        if probe:
+            probe.inputs.append(f"{action.value} > {move} · {refusal.value}")
         return not refusal.is_retryable

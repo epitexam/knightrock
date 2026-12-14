@@ -158,8 +158,8 @@ def _misses(
     if refusal is None:
         return None
     if refusal is HitRefusal.INVINCIBLE:
-        return DamageResult(evaded=target.on_hit_evaded())
-    return DamageResult()
+        return DamageResult(evaded=target.on_hit_evaded(), refusal_code=refusal.value)
+    return DamageResult(refusal_code=refusal.value)
 
 
 def _doom(attacker: AttackerPort, target: Combatant, was_airborne: bool) -> DamageResult:

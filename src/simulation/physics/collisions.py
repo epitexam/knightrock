@@ -320,6 +320,8 @@ def resolve_collisions(
             continue
 
         was_overlapping = old_box.colliderect(sprite_old)
+        probe = getattr(entity, "debug_probe", None)
+        before = box.center if probe is not None else None
 
         if axis == "horizontal":
             _resolve_horizontal(
@@ -327,5 +329,9 @@ def resolve_collisions(
             )
         else:
             _resolve_vertical(entity, sprite_box, sprite_old, was_overlapping, nearby_sprites)
+        if probe is not None and before is not None and len(probe.physics) < 12:
+            probe.physics.append(
+                f"{axis} {before[0]:.1f},{before[1]:.1f} -> {box.centerx:.1f},{box.centery:.1f}"
+            )
 
     entity.sync_rects()

@@ -319,7 +319,10 @@ class CombatComponent:
             which refusals are worth retrying.
         """
         refusal = self.attack_refusal(name)
+        probe = getattr(self._entity, "debug_probe", None)
         if refusal is not Refusal.NONE:
+            if probe:
+                probe.events.extend(("Refusal", f"{name} · {refusal.value}"))
             return refusal
         definition = self._attacks[name]
         if self.state.is_attacking:
@@ -329,6 +332,8 @@ class CombatComponent:
             return Refusal.BUSY
 
         self._cooldowns[name] = definition.cooldown
+        if probe:
+            probe.events.append("Started " + name)
         self.attacks_started += 1
         self.combo.on_attack_started(definition.combo_reset)
         if self.noise_sink is not None:

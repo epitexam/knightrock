@@ -191,3 +191,7 @@ Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 
 Lot 3 — Trajectoires et motifs exacts, décisions, cible, escouade, historique de 300 ticks et arrêts conditionnels. Refus au pas 35 et quatre projections de danger au pas simulé 50, empreintes et suite des décisions inchangées. Les doubles de test sans sonde ont révélé un accès obligatoire corrigé avant validation.
 
 Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4448 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4445 passed, 35 skipped, 11 warnings.
+
+Lot 4 — Onglets Fight et Body, lecture des commandes et des temps de gel, collisions, refus, dégâts réels, filtrage par paire et observations des projectiles. Le cas touche, invincibilité et absence de recouvrement rapporte trois résultats distincts.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4451 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4448 passed, 35 skipped, 11 warnings.

@@ -223,3 +223,83 @@ def test_navigation_capability_and_triggers(inspected):
     for i in range(60):
         h.append(replace(r, tick=i + 1, goal=(3000.0, 400.0)), r.state)
     assert "Stuck" in h.current().events
+
+
+def test_selected_contact_reports_real_outcomes():
+    from src.shared.debug_records import TickProbe
+    from src.simulation.level.systems.combat_system import CombatSystem
+    from tests.unit.helpers import entity_at, make_attack, make_phase
+
+    attacker = entity_at(10.0, faction="A", definition=make_attack(make_phase(size=(30.0, 30.0))))
+    target = entity_at(20.0, faction="B")
+    immune = entity_at(21.0, faction="B")
+    immune.invincibility_timer = 1.0
+    missed = entity_at(120.0, faction="B")
+    probe = TickProbe(attacker.id)
+    system = CombatSystem()
+    system.contact_system.debug_probe = probe
+    attacker.combat.capture_attack_origin()
+    assert attacker.combat.start_attack("test")
+    attacker.combat.update(DT)
+    attacker.combat.sync_attack_box()
+    system.process_attacks([attacker, target, immune, missed])
+    assert [(p.target, p.outcome, p.delta_hp) for p in probe.pairs] == [
+        (target.id, "hit", -10),
+        (immune.id, "invincible", 0),
+        (missed.id, "no overlap", 0),
+    ]
+    assert probe.pairs[0].swept
+    probe.other_id = immune.id
+    assert probe.watches(attacker.id, immune.id)
+    assert not probe.watches(attacker.id, target.id)
+
+
+def test_attack_timeline_and_physics(inspected):
+    from unittest.mock import patch
+
+    from src.shared.input_state import InputState
+
+    s = inspected
+    level = s.level
+    s.debug.select(level.player.id)
+    for _ in range(60):
+        s.update(DT)
+    h = s.debug.history
+    level.gameplay_loop.combat_system.hit_stop_timer = DT * 0.9
+    s.game.settings = SimpleNamespace(bindings=InputBindings())
+    press(s, pygame.K_a)
+    s.update(DT)
+    assert h.current().hit_stop
+    assert "Key down attack1" in h.current().events
+    assert not any(t.startswith("Consumed") for t in h.current().events)
+    with patch.object(
+        level.input_manager._provider,
+        "poll",
+        return_value=InputState(held_actions=frozenset({InputAction.ATTACK_1})),
+    ):
+        s.update(DT)
+    record = h.current()
+    assert "Consumed attack1" in record.events
+    assert record.attack
+    assert record.physics
+    click(s, "page/Fight")
+    click(s, "page/Body")
+    s.debug.draw(s.game, level)
+
+
+def test_air_showcase_refusal_freezes_at_the_decision(inspected):
+    from unittest.mock import patch
+
+    s = inspected
+    h = s.debug.history
+    s.debug.select(s.level.player.id)
+    for _ in range(60):
+        s.update(DT)
+    h.trigger = h.triggers.index("Refusal")
+    h.armed = True
+    with patch.object(
+        s.level.gameplay_loop, "_held_keys", return_value=[k == pygame.K_9 for k in range(256)]
+    ):
+        s.update(DT)
+    assert s.frozen
+    assert "air_slash · stance" in h.current().events
