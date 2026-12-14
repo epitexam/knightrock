@@ -88,12 +88,14 @@ class FatalErrorScene(Scene):
         on_quit: Callable[[], None],
         on_menu: Callable[[], None],
         grace: float = 0.0,
+        on_export: Callable[[], str] | None = None,
     ) -> None:
         super().__init__(game)
         self.report = ErrorReport.from_text(text)
         self.details_open = False
         self.text = self.report.traceback.expandtabs(4)
-        self.notice = ""
+        self._export = on_export
+        self.notice = "F2 · Export incident" if on_export else ""
         self._on_quit = on_quit
         self._on_menu = on_menu
         # The key that caused the crash may still be repeating when the screen
@@ -136,6 +138,13 @@ class FatalErrorScene(Scene):
         """D toggles the technical details, without touching the recovery actions."""
         if event.type == pygame.KEYDOWN and event.key in (pygame.K_d, pygame.K_i):
             self.details_open = not self.details_open
+        if (
+            event.type == pygame.KEYDOWN
+            and event.key == pygame.K_F2
+            and self._grace <= 0
+            and self._export
+        ):
+            self.notice = self._export()
 
     def handle_routed(self, routed: RoutedInput) -> str | None:
         if self._grace > 0.0:

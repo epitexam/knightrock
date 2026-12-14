@@ -53,8 +53,11 @@ class FatalCoordinator:
         return "quit"
 
     def enter_screen(self, error: Exception) -> bool:
+        from src.application.debug.export import export_message
         from src.application.scenes.fatal_error_scene import FatalErrorScene
+        from src.application.scenes.gameplay_scene import GameplayScene
         from src.application.scenes.menu_scene import MenuScene
+        from src.simulation.settings import Debug
 
         game = self.game
         if game._fatal_screen_shown or game.presentation is None:  # noqa: SLF001
@@ -83,6 +86,18 @@ class FatalCoordinator:
             text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
             if game.ui is None:
                 game.world_overlay(game.presentation.surface)
+            current = game.scene_manager.current
+            export = None
+            if (
+                Debug.is_enabled()
+                and isinstance(current, GameplayScene)
+                and current.level is not None
+            ):
+                from functools import partial
+
+                export = partial(
+                    export_message, current.debug, current.level, error=type(error).__name__
+                )
             pygame_event_clear()
             game.scene_manager.switch(
                 FatalErrorScene(
@@ -91,6 +106,7 @@ class FatalCoordinator:
                     on_quit=quit_from_error,
                     on_menu=menu_from_error,
                     grace=0.35,
+                    on_export=export,
                 )
             )
             game.scene_manager.clear_transition()

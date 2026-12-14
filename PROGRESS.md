@@ -199,3 +199,7 @@ Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 
 Lot 5 — Laboratoire accessible depuis le menu par Tab et capture par le rendu du jeu. Les sept profils et huit dispositions passent dans les 56 combinaisons sans cartes locales. Avec la graine 67, le scénario des piques arrête le gobelin au tick logique 93. Scénario reconstruit et contrôle des données temporaires réussis.
 
 Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4510 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4507 passed, 35 skipped, 11 warnings.
+
+Lot 6 — Export File local avec PNG facultatif, rapport F2 en cas d’erreur de jeu et rejeu des 7 200 premiers ticks si le parcours est complet. Le second processus retrouve les 64 ticks incluant F8, apparition et gel. Une graine changée est détectée avant le premier tick et une direction modifiée au tick 0. Les sept profils ont aussi reproduit 180 ticks chacun en recherche à trois avec tir.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4514 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4511 passed, 35 skipped, 11 warnings.

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from src.application.debug.commands import export_selected
+from src.application.debug.export import export_message, initial_actors
 from src.application.debug.scenarios import LAB_ID, LabControls, Scenario, build_scenario
 from src.application.debug.session import DebugSession
 from src.application.level_factory import build_level
@@ -104,6 +105,7 @@ class GameplayScene(Scene):
         self.debug.active = True
         self.debug.page = "Lab"
         self.debug.scenario = scenario
+        self.debug.tape.initial = initial_actors(level)
         self.debug.draft = scenario
         self.debug.sync(level)
         self.lab_controls = controls
@@ -151,6 +153,7 @@ class GameplayScene(Scene):
             self.debug.after_tick(self.game, self.level)
 
         if self.lab_controls is not None:
+            self.debug.tape.record(self.level, self.lab_controls, delta_time)
             return
         if self.level.exit_reached:
             self._advance_level()
@@ -204,6 +207,14 @@ class GameplayScene(Scene):
                 self.game.navigator.switch_to_menu()
             else:
                 self.debug.draft = self.debug.draft.change(key, self.game.gameplay_data)
+            return
+        if action == "export" and self.level is not None:
+            image = self.game.render_target if self.debug.include_image else None
+            self.debug.last_export = export_message(self.debug, self.level, image)
+            self.debug.report(self.game, self.debug.last_export)
+            return
+        if action == "picture":
+            self.debug.include_image = not self.debug.include_image
             return
         self.debug.action(action)
         if self.debug.history.index is not None:

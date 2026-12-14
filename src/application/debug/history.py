@@ -176,7 +176,7 @@ class History:
         self.edges.clear()
         before = actor.hitbox.midbottom
         health = actor.health
-        tick = level.tick
+        tick = level.tick + int(level.resume_after_tick)
         if self.records and (
             self.records[-1].tick + 1 != tick or self.records[-1].actor_id != actor.id
         ):

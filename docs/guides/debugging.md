@@ -162,3 +162,25 @@ starting space for both actors. The effective distance is listed on screen.
 
 Capture an actual frame including the navigation readout with
 `uv run --frozen python -m tools.capture_debug_overlay /tmp/nav.png --layout spikes --ticks 94 --page Nav --clean`.
+
+### Incident reports and laboratory replay
+
+Choose **File → Export**. The panel displays the result and local path.
+PNG is optional and saves the last rendered image. Reports go under
+`~/.knightrock/exports` or `KNIGHTROCK_EXPORT_DIR`. No upload takes place.
+The interactive gameplay error screen offers **F2** after its safety delay.
+That report includes the exception class and recent observations. It omits
+the exception message, traceback, free text and campaign save. F9 remains
+the attack definition export.
+
+A lab run with 1 to 7,200 consecutive ticks from its start includes the
+scenario, creation order, actor seeds, consumed actions, bench commands
+and F8 loop state. Check it in a separate process on the same revision with
+`uv run --frozen python -m tools.replay_debug /path/to/report.json`.
+The verifier checks the gameplay files, tick rate and initial generators,
+then compares observed simulation states after each tick starting at zero.
+The first mismatch ends the check. This compares gameplay fingerprints,
+including positions, movement, attack state and projectiles. It does not
+compare rendered images. Campaigns, crashes, gaps and recordings exceeding
+two minutes at 60 Hz produce diagnostic reports only. Reset the lab to
+start another recording.

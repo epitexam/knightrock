@@ -1,11 +1,14 @@
 """Per-scene inspector state. All references to actors are short lived."""
 
 from collections import deque
+from textwrap import wrap
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 import pygame
 
 from src.application.debug.commands import binding
+from src.application.debug.export import MAX_STEPS, Tape
 from src.application.debug.history import History
 from src.application.debug.scenarios import Scenario
 from src.presentation.rendering.camera import Camera
@@ -58,6 +61,10 @@ class DebugSession:
         self.page = "Info"
         self.view = Inspector()
         self.history = History()
+        self.session_id = uuid4().hex
+        self.tape = Tape()
+        self.include_image = False
+        self.last_export = ""
         self.scenario: Scenario | None = None
         self.draft = Scenario()
         self.map_rows: list[str] | None = None
@@ -271,46 +278,34 @@ class DebugSession:
                 ("close", "X"),
             ],
             [("page/" + p, p) for p in ("Info", "List", "AI", "Nav", "Time")],
-            [("page/" + p, p) for p in ("Fight", "Body", "Lab" if self.scenario else "Map")],
+            [
+                ("page/" + p, p)
+                for p in ("Fight", "Body", "Lab" if self.scenario else "Map", "File")
+            ],
         ]
         rows = self.rows(level)
         title = f"{self.page}    {self.actors.get(self.selected, '-')}"
         if self.page in ("AI", "Nav", "Time", "Fight", "Body"):
-            history = self.history
-            tools.append(
-                [
-                    ("trigger", history.triggers[history.trigger]),
-                    ("arm", "Armed" if history.armed else "Arm"),
-                    ("paths", "Paths +" if history.paths else "Paths -"),
-                ]
-            )
-            tools.append(
-                [
-                    ("back_event", "<<"),
-                    ("back", "-1"),
-                    ("live", "Live"),
-                    ("forward", "+1"),
-                    ("forward_event", ">>"),
-                ]
-            )
-            current = history.current()
-            rows = ["Waiting for a tick · F7 to step"]
-            if current:
-                title += f"   T{current.tick}" + (" · past" if history.index is not None else "")
-                rows = (
-                    timeline_rows(history.records, current, history.dropped)
-                    if self.page == "Time"
-                    else inspect_rows(current, self.page)
-                )
-                if history.paths and isinstance(level.camera, Camera):
-                    if self.page in ("Fight", "Body"):
-                        draw_contacts(
-                            game.ui.renderer.surface, level.camera, current, tuple(history.records)
-                        )
-                    else:
-                        draw_navigation(game.ui.renderer.surface, level.camera, current)
+            title, rows = self._timeline(game.ui.renderer.surface, level, tools, title)
         if self.page in ("Map", "Lab"):
             rows = self._laboratory(game, level, tools)
+        if self.page == "File":
+            tools.append(
+                [("export", "Export"), ("picture", "PNG on" if self.include_image else "PNG off")]
+            )
+            rows = [
+                "# Local incident",
+                f"History  {len(self.history.records)} ticks",
+                f"Discarded  {self.history.dropped}",
+            ]
+            if self.scenario:
+                rows.append(f"Recorded  {len(self.tape.steps)} / {MAX_STEPS}")
+                if self.tape.incomplete:
+                    rows.append("! " + self.tape.incomplete)
+            rows.append(
+                "Replay from start" if self.tape.playable(self, level) else "Diagnostic report only"
+            )
+            rows.extend(wrap(self.last_export, 34))
         if self.page == "List":
             rows = ["# Select an actor"]
             ids = list(self.actors)
@@ -324,3 +319,39 @@ class DebugSession:
             rows,
             tools,
         )
+
+    def _timeline(
+        self, surface: pygame.Surface, level: Level, tools: list[list[tuple[str, str]]], title: str
+    ) -> tuple[str, list[str]]:
+        history = self.history
+        tools.append(
+            [
+                ("trigger", history.triggers[history.trigger]),
+                ("arm", "Armed" if history.armed else "Arm"),
+                ("paths", "Paths +" if history.paths else "Paths -"),
+            ]
+        )
+        tools.append(
+            [
+                ("back_event", "<<"),
+                ("back", "-1"),
+                ("live", "Live"),
+                ("forward", "+1"),
+                ("forward_event", ">>"),
+            ]
+        )
+        current = history.current()
+        rows = ["Waiting for a tick · F7 to step"]
+        if current:
+            title += f"   T{current.tick}" + (" · past" if history.index is not None else "")
+            rows = (
+                timeline_rows(history.records, current, history.dropped)
+                if self.page == "Time"
+                else inspect_rows(current, self.page)
+            )
+            if history.paths and isinstance(level.camera, Camera):
+                if self.page in ("Fight", "Body"):
+                    draw_contacts(surface, level.camera, current, tuple(history.records))
+                else:
+                    draw_navigation(surface, level.camera, current)
+        return title, rows
