@@ -7,14 +7,19 @@ import pygame
 
 from src.application.debug.commands import binding
 from src.application.debug.history import History
+from src.application.debug.scenarios import Scenario
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.debug.inspector import ACCENT, SECOND, Inspector
 from src.presentation.ui.debug.timeline import inspect_rows, timeline_rows
 from src.presentation.ui.world_overlay.navigation import draw_contacts, draw_navigation
 from src.shared.debug_keys import INSPECT
 from src.shared.input_actions import InputAction
+from src.simulation.data.provider import GameplayData
 from src.simulation.entities.entity import Entity
 from src.simulation.level.level import Level
+from src.simulation.level.level_check import validate_level_data
+from src.simulation.level.map_objects import playable_objects
+from src.simulation.level.world_builder import OBJECT_FACTORIES
 
 if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
@@ -28,6 +33,22 @@ def state(actor: Entity) -> str:
     return actor.state_machine.current_state_name or "-"
 
 
+def map_report(level: Level, data: GameplayData) -> list[str]:
+    problems = validate_level_data(
+        level.level_data,
+        frozenset(data.enemies),
+        frozenset(name for name, profile in data.enemies.items() if profile.boss is not None),
+        OBJECT_FACTORIES.names(),
+    )
+    return [
+        "# Validation",
+        *("! " + p for p in problems),
+        f"{len(problems)} issues",
+        "# Objects / world coordinates",
+        *(f"{obj.name}   {obj.x:g}, {obj.y:g}" for _, obj in playable_objects(level.level_data)),
+    ]
+
+
 class DebugSession:
     def __init__(self) -> None:
         self.active = False
@@ -37,6 +58,9 @@ class DebugSession:
         self.page = "Info"
         self.view = Inspector()
         self.history = History()
+        self.scenario: Scenario | None = None
+        self.draft = Scenario()
+        self.map_rows: list[str] | None = None
         self.messages: deque[str] = deque(maxlen=8)
         self.last_error: str | None = None
         self.states: dict[str, tuple[str, str, int]] = {}
@@ -147,6 +171,7 @@ class DebugSession:
         ui = game.ui
         if ui is None:
             return
+        ui.world_ui.lab_player = level.player.id if self.scenario else ""
         ui.world_ui.focus_ids = (
             frozenset(filter(None, (self.selected, self.compare)))
             if self.active and self.focus
@@ -199,6 +224,39 @@ class DebugSession:
         )
         return rows
 
+    def _laboratory(
+        self, game: SceneContext, level: Level, tools: list[list[tuple[str, str]]]
+    ) -> list[str]:
+        if self.scenario is None:
+            if self.map_rows is None:
+                self.map_rows = map_report(level, game.gameplay_data)
+            return self.map_rows
+        draft = self.draft
+        data = game.gameplay_data
+        tools.extend(
+            [
+                [("lab/layout", draft.layout), ("lab/profile", draft.profile)],
+                [
+                    ("lab/distance", f"{draft.distance}px"),
+                    ("lab/count", f"x{draft.count}"),
+                    ("lab/reverse", "left" if draft.reverse else "right"),
+                ],
+                [("lab/seed", f"Seed {draft.seed}"), ("lab/move", "Next move")],
+                [("lab/load", "Apply"), ("lab/reset", "Reset"), ("lab/menu", "Menu")],
+            ]
+        )
+        moves = data.enemies[draft.profile].moves
+        return [
+            "# Lab   click values to cycle",
+            f"Running   {self.scenario.profile} / {self.scenario.layout}",
+            "Pending changes" if draft != self.scenario else "Settings applied",
+            f"Distance   {draft.spacing(data):g}px",
+            f"Enemy count   {len(draft.positions(data)) - 1}",
+            f"Range test   {moves[draft.move].name if moves else '-'}",
+            "F6   run / pause    F7   step",
+            "Reset   restart active scene",
+        ]
+
     def draw(self, game: SceneContext, level: Level) -> None:
         if not self.active or game.ui is None:
             return
@@ -213,7 +271,7 @@ class DebugSession:
                 ("close", "X"),
             ],
             [("page/" + p, p) for p in ("Info", "List", "AI", "Nav", "Time")],
-            [("page/" + p, p) for p in ("Fight", "Body")],
+            [("page/" + p, p) for p in ("Fight", "Body", "Lab" if self.scenario else "Map")],
         ]
         rows = self.rows(level)
         title = f"{self.page}    {self.actors.get(self.selected, '-')}"
@@ -251,6 +309,8 @@ class DebugSession:
                         )
                     else:
                         draw_navigation(game.ui.renderer.surface, level.camera, current)
+        if self.page in ("Map", "Lab"):
+            rows = self._laboratory(game, level, tools)
         if self.page == "List":
             rows = ["# Select an actor"]
             ids = list(self.actors)

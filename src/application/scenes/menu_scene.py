@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from src.application.debug.scenarios import LAB_ID
 from src.application.scenes.menu_page import MenuPage
 from src.platform.input.event_router import RoutedInput
 from src.presentation.ui.fonts import MENU_FONT_GRID, menu_font_size
@@ -66,6 +67,19 @@ class MenuScene(MenuPage):
     def confirming(self) -> bool:
         """Whether the quit confirmation is currently armed."""
         return self._confirming
+
+    def footers(self) -> tuple[str, ...]:
+        base = super().footers()
+        return (*base, "TAB   Debug lab") if Debug.is_enabled() else base
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if (
+            Debug.is_enabled()
+            and not self._confirming
+            and event.type == pygame.KEYDOWN
+            and event.key == pygame.K_TAB
+        ):
+            self.game.navigator.switch_to_gameplay(LAB_ID)
 
     def _arm_quit(self) -> None:
         """Ask for confirmation instead of quitting straight away.

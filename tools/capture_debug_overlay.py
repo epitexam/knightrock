@@ -1,57 +1,72 @@
-"""Capture one debug-geometry frame of a real fight, headless.
-
-F1 in the game draws these outlines; this script freezes the same geometry of
-a real slash against a real foe into a PNG, so a change in sweep ghosts or hurt
-zones can be looked at without launching the window. Art is intentionally
-absent: the point is the boxes the contact pipeline tests.
-
-    uv run python tools/capture_debug_overlay.py [output.png]
-"""
+"""Render an actual laboratory frame, including the chosen inspector page."""
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-import pygame  # noqa: E402
+import pygame
 
-from src.presentation.display.framing import Framing  # noqa: E402
-from src.presentation.rendering.camera import Camera  # noqa: E402
-from src.presentation.ui.panel_renderer import PanelRenderer  # noqa: E402
-from src.presentation.ui.world_ui import WorldUI  # noqa: E402
-from tests.headless.arena import DT, SLASH, arena, foe  # noqa: E402
-
-SIZE = (1152, 648)
+from src.application.debug.scenarios import LAB_ID, LAYOUTS, Scenario
+from src.application.game import Game
+from src.application.scenes.gameplay_scene import GameplayScene
+from src.shared.input_actions import InputAction
+from src.shared.input_state import InputState
+from src.simulation.settings import Debug, Simulation
 
 
 def main() -> None:
-    destination = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/opencode/debug-overlay.png")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "output", nargs="?", type=Path, default=Path("/tmp/opencode/debug-overlay.png")
+    )
+    parser.add_argument("--layout", choices=LAYOUTS, default="range")
+    parser.add_argument("--profile", default="goblin")
+    parser.add_argument(
+        "--page", choices=("Info", "AI", "Nav", "Time", "Fight", "Body", "Lab"), default="Fight"
+    )
+    parser.add_argument("--ticks", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=67)
+    parser.add_argument("--reverse", action="store_true")
+    parser.add_argument(
+        "--clean", action="store_true", help="Hide cards, base panels and estimated vision cones"
+    )
+    args = parser.parse_args()
     pygame.init()
-    surface = pygame.display.set_mode(SIZE)
-
-    level, pad, player = arena()
-    for _ in range(60):  # let the fighter settle on the floor before swinging
-        level.update(DT)
-    foe(level, "goblin", player.hitbox.centerx + 40.0, guards=False, vision_range=0.0)
-    pad.held = frozenset({SLASH})
-    for _ in range(5):
-        level.update(DT)
-
-    overlay = WorldUI(PanelRenderer(surface))
-    camera = Camera(Framing(float(SIZE[0]), float(SIZE[1])))
-    surface.fill((0, 0, 0))
-    for entity in level.groups.entity_sprites:
-        overlay._geo.draw_boxes(entity, camera)
-
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    pygame.image.save(surface, destination)
-    print(destination)
+    Debug.set_enabled(True)
+    with TemporaryDirectory() as tmp:
+        game = Game(save_path=Path(tmp) / "save.json", bindings_path=Path(tmp) / "settings.json")
+        game.initialize_display()
+        scene = GameplayScene(game, LAB_ID)
+        scene.load_scenario(
+            Scenario(layout=args.layout, profile=args.profile, seed=args.seed, reverse=args.reverse)
+        )
+        controls = scene.lab_controls
+        assert controls is not None and scene.level is not None
+        controls.source = controls.keyboard = None
+        scene.debug.page = args.page
+        if args.clean and game.ui is not None:
+            game.ui.world_ui.layers.update(labels=False, panels=False, perception=False)
+        if args.page == "Fight":
+            scene.debug.select(scene.level.player.id)
+            controls.input = InputState(held_actions=frozenset({InputAction.ATTACK_1}))
+        scene.frozen = False
+        for _ in range(args.ticks):
+            scene.update(Simulation.TIMESTEP)
+            scene.finish_frame()
+        scene.draw(game.render_target)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        pygame.image.save(game.render_target, args.output)
+        print(args.output)
 
 
 if __name__ == "__main__":

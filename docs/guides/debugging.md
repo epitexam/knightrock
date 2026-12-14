@@ -144,3 +144,21 @@ their move requests. Pin a second actor to restrict contacts to that pair.
 A missing candidate, a failed overlap and a defensive refusal have different
 readouts. **Body** shows foot positions, actual corrections by axis and the
 last 24 ticks of projectile tracks. Use the same timeline as for navigation.
+
+### Laboratory without local maps
+
+Start with `uv run --frozen python -m src --debug` and press **Tab at the
+main menu**. The level opens paused. Select Lab to cycle through the shipped
+profiles, layout, spacing, count, facing and seed. Apply builds a new level.
+Reset restores the last applied configuration. F6 starts the simulation.
+The player and AI use their normal controllers. The laboratory has no campaign
+exit or progression writer. Normal levels expose the Map validation page instead.
+
+Flat, wall, gap, spikes, ceiling, search, pair and range are available. Search
+starts with a fixed clue and at least three guards. Pair uses at least two.
+Range places the first enemy at the configured distance of its selected move.
+It does not force the AI to use that move. Obstacle layouts enforce enough
+starting space for both actors. The effective distance is listed on screen.
+
+Capture an actual frame including the navigation readout with
+`uv run --frozen python -m tools.capture_debug_overlay /tmp/nav.png --layout spikes --ticks 94 --page Nav --clean`.

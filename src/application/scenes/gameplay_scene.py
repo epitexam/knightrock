@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from src.application.debug.commands import export_selected
+from src.application.debug.scenarios import LAB_ID, LabControls, Scenario, build_scenario
 from src.application.debug.session import DebugSession
 from src.application.level_factory import build_level
 from src.application.scene import Scene
@@ -74,6 +75,7 @@ class GameplayScene(Scene):
         """``level`` allows injecting a Level in tests (no TMX)."""
         super().__init__(game)
         self.debug = DebugSession()
+        self.lab_controls: LabControls | None = None
         self.level_id = level_id
         self.level: Level | None = level
         self.frozen = False
@@ -85,7 +87,29 @@ class GameplayScene(Scene):
 
     def enter(self) -> None:
         if self.level is None:
-            self._load_level()
+            if self.level_id == LAB_ID and Debug.is_enabled():
+                self.load_scenario(Scenario())
+            else:
+                self._load_level()
+
+    def load_scenario(self, scenario: Scenario) -> None:
+        if not Debug.is_enabled() or self.level_id != LAB_ID:
+            raise RuntimeError("Only available in the debug lab")
+        target = self.game.render_target
+        controls = LabControls(self.game.input_manager)
+        controls.keyboard = pygame.key.get_pressed
+        ui = self.game.world_overlay(target)
+        level = build_scenario(scenario, self.game.gameplay_data, controls, target, ui)
+        self.debug = DebugSession()
+        self.debug.active = True
+        self.debug.page = "Lab"
+        self.debug.scenario = scenario
+        self.debug.draft = scenario
+        self.debug.sync(level)
+        self.lab_controls = controls
+        self.level = level
+        self.frozen = True
+        self._step_pending = self._trace_pending = False
 
     def _load_level(self) -> None:
         # The level draws into the render target, never into the window: the
@@ -126,6 +150,8 @@ class GameplayScene(Scene):
         if Debug.is_enabled():
             self.debug.after_tick(self.game, self.level)
 
+        if self.lab_controls is not None:
+            return
         if self.level.exit_reached:
             self._advance_level()
         elif self.level.deaths >= Gameplay.MAX_DEATHS:
@@ -168,6 +194,17 @@ class GameplayScene(Scene):
             self._handle_gameplay_key(event.key)
 
     def _inspect(self, action: str) -> None:
+        if action.startswith("lab/") and self.lab_controls is not None:
+            key = action[4:]
+            if key == "load":
+                self.load_scenario(self.debug.draft)
+            elif key == "reset" and self.debug.scenario:
+                self.load_scenario(self.debug.scenario)
+            elif key == "menu":
+                self.game.navigator.switch_to_menu()
+            else:
+                self.debug.draft = self.debug.draft.change(key, self.game.gameplay_data)
+            return
         self.debug.action(action)
         if self.debug.history.index is not None:
             self.frozen = True

@@ -76,6 +76,7 @@ class WorldUI:
         # with DEBUG=1, the whole overlay pass goes from 1.98 ms to 0.09 ms
         # when the layer is off -- 1.9 ms of a 16.7 ms budget for a picture
         # of the tileset. F4 brings the layer back.
+        self.lab_player = ""
         self.focus_ids: frozenset[str] = frozenset()
         self.layers: dict[str, bool] = {name: name != "statics" for name in OVERLAY_LAYERS}
         #: Attack annotation rects drawn this frame, keyed by sprite id. The
@@ -139,11 +140,14 @@ class WorldUI:
         # Fresh annotation bookkeeping: the rects drawn this frame feed both
         # the card obstacles and the card clearances.
         self._sink.clear()
+        self._lab_markers(all_sprites, camera)
         if not any(
             self.layers[name] for name in ("boxes", "labels", "velocities", "statics", "perception")
         ):
             return
         all_sprites = self._focused(all_sprites)
+        if self.layers["perception"]:
+            self._perception.draw(all_sprites, camera)
         screen_width = self.surface.get_width()
 
         # Labels are collected first and drawn after the loop so they can
@@ -181,9 +185,28 @@ class WorldUI:
             requests.sort(key=lambda request: request[0])
             self._cards.draw_labels(requests, screen_width, self.surface.get_height())
 
-        if self.layers["perception"]:
-            self._perception.draw(all_sprites, camera)
         self.panels.draw_clash_marker(camera, delta_time)
+
+    def _lab_markers(self, sprites: Iterable[pygame.sprite.Sprite], camera: Camera) -> None:
+        if not self.lab_player:
+            return
+        for sprite in sprites:
+            if not hasattr(sprite, "health") or not hasattr(sprite, "hitbox"):
+                continue
+            body = camera.apply(sprite.hitbox)
+            player = getattr(sprite, "id", "") == self.lab_player
+            color = (39, 82, 155) if player else (137, 54, 82)
+            if getattr(sprite, "animator", None) is None:
+                pygame.draw.rect(self.surface, color, body, border_radius=5)
+            pygame.draw.rect(self.surface, (17, 38, 62), body, 2, border_radius=5)
+            side = 1 if getattr(sprite, "facing_right", True) else -1
+            x = body.centerx + side * body.width / 4
+            y = body.y + body.height / 4
+            pygame.draw.polygon(
+                self.surface,
+                (244, 244, 239),
+                [(x + side * 5, y), (x - side * 2, y - 4), (x - side * 2, y + 4)],
+            )
 
     def _focused(
         self, all_sprites: Iterable[pygame.sprite.Sprite]

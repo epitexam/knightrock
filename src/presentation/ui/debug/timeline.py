@@ -17,7 +17,7 @@ def inspect_rows(record: TickRecord, page: str) -> list[str]:
     elif page == "Nav":
         rows.extend(record.navigation or ("No navigator",))
         if record.attempts:
-            rows.append("# Projection · velocity / step / outcome")
+            rows.append("# Trial · speed / step / result")
         for t in record.attempts:
             rows.append(f"{t.vx:+.0f}   {t.steps}   {t.result}")
             if t.result == "accepted":

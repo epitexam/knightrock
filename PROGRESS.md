@@ -195,3 +195,7 @@ Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 
 Lot 4 — Onglets Fight et Body, lecture des commandes et des temps de gel, collisions, refus, dégâts réels, filtrage par paire et observations des projectiles. Le cas touche, invincibilité et absence de recouvrement rapporte trois résultats distincts.
 
 Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4451 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4448 passed, 35 skipped, 11 warnings.
+
+Lot 5 — Laboratoire accessible depuis le menu par Tab et capture par le rendu du jeu. Les sept profils et huit dispositions passent dans les 56 combinaisons sans cartes locales. Avec la graine 67, le scénario des piques arrête le gobelin au tick logique 93. Scénario reconstruit et contrôle des données temporaires réussis.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4510 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4507 passed, 35 skipped, 11 warnings.
