@@ -53,6 +53,7 @@ def save_state(level: Level) -> LevelSnapshot:
             active=shot.active,
             is_dead=shot.is_dead,
             faction=shot.faction,
+            shooter_id=shot.shooter_id,
             facing_right=shot.facing_right,
             config=shot.config,
             contact_shape=replace(shot.contact_shape),
@@ -201,7 +202,11 @@ def _restore_projectiles(level: Level, snapshot: LevelSnapshot) -> None:
     for shot_snapshot in snapshot.projectiles:
         shot = shot_snapshot.projectile
         shot.launch(
-            shot_snapshot.config, shot_snapshot.pos, shot_snapshot.velocity, shot_snapshot.faction
+            shot_snapshot.config,
+            shot_snapshot.pos,
+            shot_snapshot.velocity,
+            shot_snapshot.faction,
+            shooter_id=shot_snapshot.shooter_id,
         )
         shot.life = shot_snapshot.life
         shot.active = shot_snapshot.active

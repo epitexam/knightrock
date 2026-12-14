@@ -203,3 +203,50 @@ Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 
 Lot 6 — Export File local avec PNG facultatif, rapport F2 en cas d’erreur de jeu et rejeu des 7 200 premiers ticks si le parcours est complet. Le second processus retrouve les 64 ticks incluant F8, apparition et gel. Une graine changée est détectée avant le premier tick et une direction modifiée au tick 0. Les sept profils ont aussi reproduit 180 ticks chacun en recherche à trois avec tir.
 
 Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4514 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4511 passed, 35 skipped, 11 warnings.
+
+### Mesures du lot 7
+
+Les commandes `python -m tools.benchmark_debug --ticks 180 --warmup 30 --memory` et `python -m tools.benchmark_debug --ticks 180 --warmup 30 --layout search` comparent les mêmes entrées et la même graine 67. Chaque échantillon comprend un tick, la fin de l’image et le dessin, sans attente, présentation, écriture ni enregistrement de rejeu. Les modes Garde seul et Toutes les couches activent aussi le profilage. SDL factice, 944 × 531, Python 3.14.10, pygame-ce 2.5.8. Durées en millisecondes et nombre d’images au-dessus du budget sur 180. Les empreintes coïncident à chaque tick dans les quatre modes pour chaque situation.
+
+| Terrain | Enn. | Affichage | Médiane | p95 | p99 | Pic | Écart type | > 16,67 ms |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| Plat | 1 | Sans debug | 0,766 | 1,009 | 1,565 | 1,895 | 0,169 | 0 |
+| Plat | 1 | Par défaut | 1,846 | 3,024 | 4,502 | 4,533 | 0,486 | 0 |
+| Plat | 1 | Garde seul | 2,400 | 3,170 | 3,693 | 4,198 | 0,349 | 0 |
+| Plat | 1 | Toutes les couches | 2,611 | 5,680 | 9,189 | 39,413 | 2,927 | 1 |
+| Plat | 8 | Sans debug | 2,547 | 4,436 | 5,742 | 8,484 | 0,921 | 0 |
+| Plat | 8 | Par défaut | 5,142 | 6,682 | 13,996 | 46,000 | 3,236 | 1 |
+| Plat | 8 | Garde seul | 3,679 | 5,238 | 7,735 | 16,512 | 1,233 | 0 |
+| Plat | 8 | Toutes les couches | 6,268 | 8,290 | 13,939 | 62,582 | 4,359 | 1 |
+| Plat | 24 | Sans debug | 5,349 | 7,499 | 9,942 | 12,187 | 1,405 | 0 |
+| Plat | 24 | Par défaut | 11,053 | 15,705 | 18,210 | 48,551 | 3,487 | 6 |
+| Plat | 24 | Garde seul | 7,274 | 11,396 | 27,304 | 55,549 | 4,345 | 3 |
+| Plat | 24 | Toutes les couches | 11,134 | 16,510 | 24,125 | 25,871 | 2,726 | 9 |
+| Recherche | 3 | Sans debug | 1,099 | 1,581 | 2,817 | 3,298 | 0,283 | 0 |
+| Recherche | 3 | Par défaut | 2,456 | 5,114 | 12,138 | 12,286 | 1,401 | 0 |
+| Recherche | 3 | Garde seul | 2,633 | 3,582 | 5,027 | 6,260 | 0,535 | 0 |
+| Recherche | 3 | Toutes les couches | 3,110 | 4,391 | 6,711 | 27,115 | 1,852 | 1 |
+| Recherche | 8 | Sans debug | 2,117 | 2,834 | 3,080 | 3,217 | 0,321 | 0 |
+| Recherche | 8 | Par défaut | 4,749 | 6,794 | 10,886 | 11,722 | 1,149 | 0 |
+| Recherche | 8 | Garde seul | 3,475 | 5,352 | 6,801 | 7,524 | 0,765 | 0 |
+| Recherche | 8 | Toutes les couches | 5,578 | 6,929 | 10,299 | 11,169 | 0,766 | 0 |
+| Recherche | 24 | Sans debug | 5,172 | 6,228 | 7,074 | 7,205 | 0,808 | 0 |
+| Recherche | 24 | Par défaut | 11,444 | 16,035 | 22,389 | 23,379 | 2,146 | 7 |
+| Recherche | 24 | Garde seul | 7,279 | 9,312 | 12,252 | 13,515 | 1,348 | 0 |
+| Recherche | 24 | Toutes les couches | 12,465 | 16,043 | 17,756 | 20,440 | 1,813 | 5 |
+
+La mémoire suivie par tracemalloc pendant les mises à jour atteint 765, 833, 844, 846 et 850 Kio à chaque tranche de 300 ticks, avec 300 enregistrements conservés et 1 200 évincés au tick 1 500. Un garde de l’arène à piques disparaît au tick 664. Le test de saturation utilise donc le terrain plat. Un second test vérifie l’arrêt de la collecte à la disparition du garde.
+
+L’échantillonnage de la mêlée de 24 ennemis avec cProfile a isolé les cônes et les essais de placement des étiquettes. Le rendu interroge directement les petits ensembles de trois murs au plus et utilise `Rect.collidelist` pour ces étiquettes. Sur le contrôle à huit gardes du lot 0, les médianes après refonte valent 1,728 ms par défaut et 0,332 ms filtré. La dispersion et les pics ne permettent pas de promettre 60 images par seconde en campagne.
+
+### Relecture et recette
+
+La relecture indépendante a reproduit une erreur de posture en boucle F8, une attribution de tir au projectile au lieu du tireur dans le filtre et un risque de raccord entre trajectoires recyclées. Les tests de régression couvrent le refus pendant le saut, la reprise après réception, les deux perspectives du contact, le filtrage par paire et la restauration de la génération et du tireur. Les identifiants de collision existants restent inchangés.
+
+En recherche, la chronologie indique le point visité avant le changement de cible. La restauration du dernier tick ouvre une nouvelle séquence. Le rejeu utilise la taille de vue de la simulation pour les sons hors écran. Depuis le menu, Tab puis Lab, « spikes », Apply, Nav, Arm et F6 arrêtent le gobelin au tick 93. La capture montre trois projections refusées pour danger et une quatrième sous la limite du monde. Le vérificateur indépendant rejoue les 94 ticks à partir de zéro. Les indications de gel et d’alerte restent distinctes.
+
+Les 32 cas ignorés demandent les cartes TMX ou les graphismes locaux. En debug, deux tests d’image fixe et un test de niveau verrouillé sont aussi ignorés. Les 11 avertissements signalent le rendu SDL sans accélération. Le validateur `python -m tools.check_levels` renvoie 1 faute de cartes dans `assets/data/levels`. La recette sur les niveaux réels reste à effectuer avec les ressources de campagne. Aucune référence graphique ou de simulation n’a été modifiée.
+
+Lot 7 — Chronométrage facultatif par étape, affichage des percentiles et des pics, compteur de rattrapage et banc de comparaison. Contrôle de la limite en partie avec le mannequin, 7 200 ticks rejouables, 300 observations conservées et 6 900 évincées. À 7 201 ticks, le rapport signale la fin de l’enregistrement et ne propose plus le rejeu. Couverture des branches mesurée séparément, 6 262 sur 7 330 (85,43 %). Au total 4 561 tests collectés, 583 fichiers contrôlés par Ruff, 313 par mypy et 7 contrats d’import respectés.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4529 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4526 passed, 35 skipped, 11 warnings.

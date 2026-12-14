@@ -98,10 +98,12 @@ class ProjectileSystem:
         pos: tuple[float, float],
         velocity: tuple[float, float],
         faction: str,
+        *,
+        shooter_id: str | None = None,
     ) -> Projectile:
         """Take a pooled projectile and put it into flight."""
         projectile = self.pool.acquire()
-        projectile.launch(config, pos, velocity, faction)
+        projectile.launch(config, pos, velocity, faction, shooter_id=shooter_id)
         self.groups.projectile_sprites.add(projectile)
         self.groups.all_sprites.add(projectile)
 

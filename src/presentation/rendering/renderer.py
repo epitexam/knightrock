@@ -153,6 +153,7 @@ class Renderer:
         #: the other plane and as the fallback on oversized levels.
         self._baked_static: BakedStaticLayer | None = None
         self._baked_foreground: BakedStaticLayer | None = None
+        self.frame_debug_ms: dict[str, float] = {}
         self._debug_samples: dict[str, deque[float]] = {
             "world_ui_ms": deque(maxlen=120),
             "panels_ms": deque(maxlen=120),
@@ -295,6 +296,7 @@ class Renderer:
 
     def _record_debug_sample(self, name: str, elapsed_ms: float) -> None:
         self._debug_samples[name].append(elapsed_ms)
+        self.frame_debug_ms[name] = elapsed_ms
 
     def debug_metrics_snapshot(self) -> dict[str, float]:
         result: dict[str, float] = {}
@@ -332,6 +334,8 @@ class Renderer:
         painted afterwards has to declare its rects a frame ahead for a partial
         erase to reach them.
         """
+        if debug_enabled:
+            self.frame_debug_ms.clear()
         self.camera.begin_frame(alpha)
         self._lag = self._interpolation_lag(groups, alpha)
         self._dashing_proxy = self._find_dashing_proxy(groups)

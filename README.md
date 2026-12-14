@@ -4,7 +4,7 @@ A 2D hack 'n' slash platformer in Python with [pygame-ce](https://github.com/pyg
 
 [![Python](https://img.shields.io/badge/python-3.14-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![pygame-ce](https://img.shields.io/badge/pygame--ce-2.5.7%2B-2ea44f)](https://github.com/pygame-community/pygame-ce)
-[![tests](https://img.shields.io/badge/tests-4546%20collected-brightgreen)](#quality)
+[![tests](https://img.shields.io/badge/tests-4561%20collected-brightgreen)](#quality)
 [![coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)](#quality)
 [![mypy](https://img.shields.io/badge/mypy-strict-blue)](#quality)
 
@@ -32,6 +32,8 @@ uv run python -m src --check    # boot and draw one frame, then exit
 ```
 
 `python main.py` remains available for existing launchers. `--help` prints the usage. `--check` is the one-off command CI uses to verify a build: it exits `0` when the frame draws and `1` with the full traceback on stderr when it does not.
+
+With `--debug`, press **Tab** at the menu to open the [laboratory](docs/guides/debugging.md#laboratory-without-local-maps). It runs without campaign maps. F6 starts or freezes play, F7 steps one tick. In gameplay, Tab toggles the actor inspector, timeline, incident export and profiler.
 
 Full campaign play requires the local TMX and sprite directories under `assets/data` and `assets/graphics`. The boot check draws the menu. Use `uv run --frozen python -m tools.check_levels` to validate the maps once installed.
 
@@ -63,4 +65,4 @@ This README is the front door. All detail lives in a self-contained documentatio
 
 ## Quality
 
-4546 tests · 94 % instruction coverage · 85 % branch coverage · strict mypy · Ruff clean. CI gates statement coverage at 90 %. See [Tests and quality](docs/guides/testing.md).
+4561 tests · 94 % instruction coverage · 85 % branch coverage · strict mypy · Ruff clean. CI gates statement coverage at 90 %. See [Tests and quality](docs/guides/testing.md).

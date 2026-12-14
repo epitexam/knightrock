@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum, auto
+from time import perf_counter_ns
 from typing import TYPE_CHECKING
 
 from src.shared.debug_records import Projection
@@ -97,6 +98,9 @@ class Navigator:
         step: RouteStep | None = None,
     ) -> bool:
         probe = getattr(enemy, "debug_probe", None)
+        timer = getattr(enemy, "tick_times", None)
+        if timer is not None:
+            timer.attempts += 1
         trial = Projection([enemy.hitbox.midbottom]) if probe is not None else None
         landing = predict_landing(
             enemy, vx, vy, danger_zones(enemy.hazard_sprites), enemy.death_border_bottom, trial
@@ -199,7 +203,11 @@ class Navigator:
     def steer(
         self, enemy: Enemy, goal: tuple[float, float] | None = None, *, limit: float = math.inf
     ) -> Travel:
+        timer = getattr(enemy, "tick_times", None)
+        start = perf_counter_ns() if timer else 0
         outcome = self._steer(enemy, goal, limit=limit)
+        if timer:
+            timer.navigation_ns += perf_counter_ns() - start
         probe = getattr(enemy, "debug_probe", None)
         if probe is not None:
             probe.goal = goal

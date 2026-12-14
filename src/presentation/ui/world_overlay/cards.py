@@ -470,7 +470,7 @@ class CardLayer:
             background_rect = label_rect.inflate(
                 self.metrics.label_pad_x * 2, self.metrics.label_pad_y * 2
             )
-            if all(not background_rect.colliderect(other) for other in placed):
+            if background_rect.collidelist(placed) == -1:
                 self.blit_label(
                     header, rows, row_height, color, label_rect, background_rect, screen_width
                 )

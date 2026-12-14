@@ -191,20 +191,20 @@ class SpawnSystem:
         for key, attack_name in DEBUG_ATTACKS.items():
             if not (self._held(keys, key) and self._debug_ready(attack_name)):
                 continue
-            try:
-                started = self.trigger_test_attack(player, attack_name)
-            except (RuntimeError, KeyError) as exc:
-                # The direct API call still raises -- that is how the tests
-                # pin a mis-wired key -- but a key held during a live tick must
-                # not take the game down. Arm the cooldown so it is reported
-                # once per press rather than once per frame.
-                self.last_error = str(exc)
-                self._arm_debug_cooldown(attack_name)
-                continue
-            if started:
-                self.last_error = None
-                self._arm_debug_cooldown(attack_name)
+            if self._try_bench_attack(player, attack_name):
                 self._last_attack = attack_name
+
+    def _try_bench_attack(self, player: Player, attack_name: MoveId) -> bool:
+        try:
+            started = self.trigger_test_attack(player, attack_name)
+        except (RuntimeError, KeyError) as exc:
+            self.last_error = str(exc)
+            self._arm_debug_cooldown(attack_name)
+            return False
+        if started:
+            self.last_error = None
+            self._arm_debug_cooldown(attack_name)
+        return started
 
     def _fire_shots(self, keys: Sequence[bool], player: Player) -> None:
         for key, config in DEBUG_SHOTS.items():
@@ -254,7 +254,7 @@ class SpawnSystem:
         if refusal is Refusal.STANCE:
             raise RuntimeError(
                 f"Debug bench attack {str(attack_name)!r} needs a different posture "
-                f"({player.stance.value}); {'the air keys only fire off the ground' if player.stance is Stance.AIR else 'this key only fires on the ground'}"
+                f"({player.stance.value}); {'land first' if player.stance is Stance.AIR else 'jump first'}"
             )
         return bool(refusal)
 
@@ -278,8 +278,7 @@ class SpawnSystem:
             return
         if not self._debug_ready(self.attack_replay):
             return
-        if self.trigger_test_attack(player, self.attack_replay):
-            self._arm_debug_cooldown(self.attack_replay)
+        self._try_bench_attack(player, self.attack_replay)
 
     def fire_test_projectile(
         self, player: Player, config: ProjectileConfig = FIREBOLT_CONFIG
@@ -294,6 +293,7 @@ class SpawnSystem:
             pos=(hitbox.centerx, hitbox.centery),
             velocity=(DEBUG_SHOT_SPEED * direction, -50.0),
             faction=player.faction,
+            shooter_id=player.id,
         )
 
     def save_state(self) -> SpawnSnapshot:

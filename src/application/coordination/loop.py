@@ -13,7 +13,7 @@ from time import perf_counter
 from typing import TYPE_CHECKING
 
 from src.application.runtime_clock import FrameClock
-from src.simulation.settings import Simulation
+from src.simulation.settings import Debug, Simulation
 
 if TYPE_CHECKING:
     from src.application.game import Game
@@ -28,6 +28,7 @@ class LoopCoordinator:
         self.clock = clock
         self._accumulator = 0.0
         self._elapsed = 0.0
+        self._frame = 0
         self._updated_scenes: list[Scene] = []
 
     def frame_delta(self) -> float:
@@ -64,6 +65,15 @@ class LoopCoordinator:
         # the time this coordinator owns, never a second wall clock.
         self._elapsed += clamped
         self._accumulator += clamped
+        profiler = None
+        self._frame += 1
+        if Debug.is_enabled():
+            debug = getattr(game.scene_manager.current, "debug", None)
+            if debug is not None and hasattr(debug, "history"):
+                debug.history.frame = self._frame - 1
+            profiler = getattr(debug, "measuring", None)
+            if profiler:
+                profiler.begin_frame(int(self._accumulator / Simulation.TIMESTEP))
 
         # The window before the input: hit-testing uses the rectangles the
         # previous draw produced, so a resized window must be laid out first.
@@ -78,6 +88,8 @@ class LoopCoordinator:
 
         game.scene_manager.draw(game._draw_target())
         game._present()
+        if profiler:
+            profiler.end_frame()
         if game._notice_ttl > 0.0:  # noqa: SLF001
             game._notice_ttl = max(  # noqa: SLF001
                 0.0,

@@ -63,6 +63,8 @@ def test_invalid_or_changed_recordings(run):
     assert verify(path) == 64
     for field, value, message in (
         ("steps", [], "Incomplete"),
+        ("view_size", [0, 0], "Invalid simulation view"),
+        ("view_size", [123, 456], "tick 0"),
         ("content", "no", "Content"),
         ("version", 0, "version"),
         ("kind", "report", "Report only"),

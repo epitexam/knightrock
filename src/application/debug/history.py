@@ -67,11 +67,16 @@ def navigation_rows(enemy: Enemy, probe: TickProbe) -> tuple[str, ...]:
             [
                 f"Search center {state.anchor_x} / {state.anchor_y:.1f}",
                 f"Time {state.timer:.2f}s   point {state.point_index}",
-                f"Reserved X {state.search_target_x}",
+                f"Reserved {coordinates((state.search_target_x, state.search_target_y))}"
+                if state.search_target_x is not None
+                else "Sweep",
             ]
         )
         if enemy.belief_map is not None:
-            rows.append(f"Checked cells   {len(enemy.belief_map.searched)}")
+            belief = enemy.belief_map
+            rows.append(f"Checked cells   {len(belief.searched)}")
+            for key, age in sorted(belief.searched.items(), key=lambda item: item[1])[:4]:
+                rows.append(f"Cell {coordinates(belief.center_of(key))}   {age:.1f}s")
     if isinstance(state, LedgeState):
         rows.append(f"Ledge hold   {state.hold_timer:.2f}s")
     for ally in enemy.allies():
@@ -178,11 +183,13 @@ class History:
         health = actor.health
         tick = level.tick + int(level.resume_after_tick)
         if self.records and (
-            self.records[-1].tick + 1 != tick or self.records[-1].actor_id != actor.id
+            level.resume_after_tick
+            or self.records[-1].tick + 1 != tick
+            or self.records[-1].actor_id != actor.id
         ):
             self.clear()
         stop = level.gameplay_loop.combat_system.in_hit_stop
-        previous = actor.state_machine.current_state_name
+        previous = actor.state_machine.current_state_name or "-"
         actor.debug_probe = probe
         contacts = level.gameplay_loop.contact_system
         contacts.debug_probe = probe

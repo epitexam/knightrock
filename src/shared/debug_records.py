@@ -1,6 +1,7 @@
 """Small, bounded samples. A tick probe belongs to one selected actor for one tick."""
 
 from dataclasses import dataclass, field
+from time import perf_counter_ns
 
 type Point = tuple[float, float]
 type Bounds = tuple[float, float, float, float]
@@ -34,6 +35,20 @@ class Projection:
 
     def reject(self, reason: str) -> None:
         self.result = reason
+
+
+@dataclass(slots=True)
+class TickTimes:
+    start: int = field(default_factory=perf_counter_ns)
+    stages: dict[str, float] = field(default_factory=dict)
+    previous: int = 0
+    navigation_ns: int = 0
+    attempts: int = 0
+
+    def mark(self, stage: str) -> None:
+        end = perf_counter_ns()
+        self.stages[stage] = (end - (self.previous or self.start)) / 1e6
+        self.previous = end
 
 
 @dataclass(slots=True)

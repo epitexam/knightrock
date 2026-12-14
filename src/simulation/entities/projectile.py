@@ -59,6 +59,7 @@ class Projectile(Sprite):
         self.rect = self.image.get_rect()
         self.hitbox = pygame.FRect(0, 0, 8, 8)
         self.velocity = Vector2(0, 0)
+        self.shooter_id: str | None = None
         self.faction: str = "neutral"
         self.contact_shape: ShapePose = ShapePose(ShapeKind.AABB, (8.0, 8.0))
         self._previous_contact_shape: ShapePose | None = None
@@ -93,6 +94,8 @@ class Projectile(Sprite):
         pos: tuple[float, float] | Vector2,
         velocity: tuple[float, float] | Vector2,
         faction: str,
+        *,
+        shooter_id: str | None = None,
     ) -> None:
         """Arm a pooled instance for flight."""
         self.config = config
@@ -107,6 +110,7 @@ class Projectile(Sprite):
         self._previous_contact_rect = None
         self.velocity = Vector2(velocity)
         self.faction = faction
+        self.shooter_id = shooter_id
         self.facing_right = self.velocity.x >= 0
         self.life = config.lifetime
         self.active = True
@@ -148,6 +152,7 @@ class Projectile(Sprite):
         self._previous_contact_shape = None
         self._previous_contact_rect = None
         self.faction = "neutral"
+        self.shooter_id = None
         self.facing_right = True
         self.hitbox = pygame.FRect(0, 0, 8, 8)
         self.contact_shape = ShapePose(ShapeKind.AABB, (8.0, 8.0))

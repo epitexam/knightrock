@@ -90,6 +90,12 @@ class OffensiveBox:
     accept: Callable[[Combatant], bool] | None = None
     record_contact: Callable[[Combatant], None] | None = None
 
+    @property
+    def debug_source(self) -> str:
+        if self.kind == "projectile":
+            return getattr(self.attacker, "shooter_id", None) or self.owner_id
+        return self.owner_id
+
 
 @dataclass
 class CombatMetrics:
@@ -428,7 +434,7 @@ class ContactSystem:
 
     def _pair(self, box: OffensiveBox, target: Combatant) -> bool:
         probe = self.debug_probe
-        watching = probe is not None and probe.watches(box.owner_id, target.id)
+        watching = probe is not None and probe.watches(box.debug_source, target.id)
         health = target.health if watching else 0.0
         self.metrics.pairs_tested += 1
         zone = None
@@ -495,7 +501,7 @@ class ContactSystem:
         area = target.hitbox
         probe.pairs.append(
             Pair(
-                box.owner_id,
+                box.debug_source,
                 target.id,
                 box.kind,
                 status,

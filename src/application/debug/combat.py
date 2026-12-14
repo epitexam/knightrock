@@ -49,7 +49,11 @@ def combat_record(
             probe.events.append(pair.outcome)
         elif pair.outcome not in ("no overlap", "no vulnerable overlap"):
             probe.events.append("Refusal")
-    shots = tuple((s.id, s.hitbox.center) for s in list(level.groups.projectile_sprites)[:12])
+    shots = tuple(
+        (f"{key}.{generation}", s.hitbox.center)
+        for s in list(level.groups.projectile_sprites)[:12]
+        for key, generation in (level.projectile_system.handle_for(s),)
+    )
     physics = [
         f"Feet in   {before[0]:.1f}, {before[1]:.1f}",
         f"Feet out  {r.position[0]:.1f}, {r.position[1]:.1f}",

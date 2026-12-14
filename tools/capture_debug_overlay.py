@@ -32,7 +32,9 @@ def main() -> None:
     parser.add_argument("--layout", choices=LAYOUTS, default="range")
     parser.add_argument("--profile", default="goblin")
     parser.add_argument(
-        "--page", choices=("Info", "AI", "Nav", "Time", "Fight", "Body", "Lab"), default="Fight"
+        "--page",
+        choices=("Info", "AI", "Nav", "Time", "Fight", "Body", "Lab", "File", "Perf"),
+        default="Fight",
     )
     parser.add_argument("--ticks", type=int, default=5)
     parser.add_argument("--seed", type=int, default=67)
@@ -59,10 +61,18 @@ def main() -> None:
         if args.page == "Fight":
             scene.debug.select(scene.level.player.id)
             controls.input = InputState(held_actions=frozenset({InputAction.ATTACK_1}))
+        if args.page == "Perf":
+            scene.debug.action("profile")
         scene.frozen = False
         for _ in range(args.ticks):
+            profiler = scene.debug.measuring
+            if profiler:
+                profiler.begin_frame(1)
             scene.update(Simulation.TIMESTEP)
             scene.finish_frame()
+            if profiler:
+                scene.draw(game.render_target)
+                profiler.end_frame()
         scene.draw(game.render_target)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         pygame.image.save(game.render_target, args.output)

@@ -93,9 +93,18 @@ def fingerprint(level: Level) -> str:
         level.tick,
         level.deaths,
         level.id_factory.save_state(),
+        level.gameplay_loop.view_size,
         level.gameplay_loop.combat_system.hit_stop_timer,
         tuple(fighter_state(a) for a in level.groups.fighters),
-        tuple((s.id, s.hitbox.center, tuple(s.velocity)) for s in level.groups.projectile_sprites),
+        tuple(
+            (
+                level.projectile_system.handle_for(s),
+                s.shooter_id,
+                s.hitbox.center,
+                tuple(s.velocity),
+            )
+            for s in level.groups.projectile_sprites
+        ),
         tuple(sorted(level.role_coordinator.holders.items())),
     )
     return hashlib.sha256(repr(state).encode()).hexdigest()
@@ -160,8 +169,10 @@ def report(debug: DebugSession, level: Level, error: str | None = None) -> dict[
         "level": level.level_id,
         "ticks": level.tick,
         "rate": Simulation.TICK_RATE,
+        "view_size": level.gameplay_loop.view_size,
         "scenario": asdict(debug.scenario) if debug.scenario else None,
         "initial": tape.initial,
+        "timings_ms": debug.profiler.summary() if debug.profiler else {},
         "selected": debug.selected,
         "compare": debug.compare,
         "discarded": debug.history.dropped,

@@ -9,13 +9,15 @@ import pygame
 
 from src.application.debug.commands import binding
 from src.application.debug.export import MAX_STEPS, Tape
-from src.application.debug.history import History
+from src.application.debug.history import History, coordinates
+from src.application.debug.profiling import Profiler
 from src.application.debug.scenarios import Scenario
 from src.presentation.rendering.camera import Camera
 from src.presentation.ui.debug.inspector import ACCENT, SECOND, Inspector
 from src.presentation.ui.debug.timeline import inspect_rows, timeline_rows
 from src.presentation.ui.world_overlay.navigation import draw_contacts, draw_navigation
 from src.shared.debug_keys import INSPECT
+from src.shared.debug_records import TickTimes
 from src.shared.input_actions import InputAction
 from src.simulation.data.provider import GameplayData
 from src.simulation.entities.entity import Entity
@@ -61,6 +63,7 @@ class DebugSession:
         self.page = "Info"
         self.view = Inspector()
         self.history = History()
+        self.profiler: Profiler | None = None
         self.session_id = uuid4().hex
         self.tape = Tape()
         self.include_image = False
@@ -70,6 +73,7 @@ class DebugSession:
         self.map_rows: list[str] | None = None
         self.messages: deque[str] = deque(maxlen=8)
         self.last_error: str | None = None
+        self.last_tick = -1
         self.states: dict[str, tuple[str, str, int]] = {}
         self.rects: dict[str, pygame.FRect] = {}
         self.actors: dict[str, str] = {}
@@ -78,7 +82,23 @@ class DebugSession:
         self.messages.appendleft(message)
         game.notice(message, seconds=2.5)
 
+    @property
+    def measuring(self) -> Profiler | None:
+        return self.profiler if self.active and self.profiler and not self.profiler.paused else None
+
     def advance(self, level: Level, dt: float) -> bool:
+        profile = self.measuring
+        if profile is None:
+            return self._advance(level, dt)
+        times = TickTimes()
+        level.gameplay_loop.tick_times = times
+        try:
+            return self._advance(level, dt)
+        finally:
+            level.gameplay_loop.tick_times = None
+            profile.tick(times)
+
+    def _advance(self, level: Level, dt: float) -> bool:
         actor = next((a for a in level.groups.fighters if a.id == self.selected), None)
         if actor is None:
             level.update(dt)
@@ -94,6 +114,9 @@ class DebugSession:
             self.sync(level)
 
     def sync(self, level: Level) -> None:
+        if level.tick < self.last_tick or level.resume_after_tick:
+            self.states.clear()
+        self.last_tick = level.tick
         self.actors = {a.id: identity(a) for a in level.groups.fighters}
         self.states = {key: item for key, item in self.states.items() if key in self.actors}
         for actor in level.groups.fighters:
@@ -165,6 +188,11 @@ class DebugSession:
                 self.cycle(1)
         elif command == "focus":
             self.focus = not self.focus
+        elif command in ("profile", "profile/reset"):
+            if self.profiler and command == "profile":
+                self.profiler.paused = not self.profiler.paused
+            else:
+                self.profiler = Profiler()
         elif command == "close":
             self.active = False
         elif command.startswith("pick/"):
@@ -203,9 +231,14 @@ class DebugSession:
 
     def _summary(self, level: Level, actor: Entity) -> list[str]:
         previous, current, start = self.states[actor.id]
+        phase = getattr(actor.combat.state, "sub_state", None)
+        target = actor.render_hints.search_goal
+        if target is None and getattr(getattr(actor, "perception", None), "visible", False):
+            target = actor.render_hints.sight_point
         return [
             f"# {identity(actor)}",
             f"{previous} > {current}   {level.tick - start} ticks",
+            f"Phase {getattr(phase, 'value', '-')}   target {coordinates(target)}",
             f"HP {actor.health:g}/{actor.max_health:g}   {'right' if actor.facing_right else 'left'}",
             f"POS  {actor.hitbox.centerx:.1f}   {actor.hitbox.centery:.1f}",
             f"VEL  {actor.velocity.x:.1f}   {actor.velocity.y:.1f}",
@@ -280,7 +313,7 @@ class DebugSession:
             [("page/" + p, p) for p in ("Info", "List", "AI", "Nav", "Time")],
             [
                 ("page/" + p, p)
-                for p in ("Fight", "Body", "Lab" if self.scenario else "Map", "File")
+                for p in ("Fight", "Body", "Lab" if self.scenario else "Map", "File", "Perf")
             ],
         ]
         rows = self.rows(level)
@@ -289,6 +322,19 @@ class DebugSession:
             title, rows = self._timeline(game.ui.renderer.surface, level, tools, title)
         if self.page in ("Map", "Lab"):
             rows = self._laboratory(game, level, tools)
+        if self.page == "Perf":
+            tools.append(
+                [("profile", "Pause" if self.measuring else "Start"), ("profile/reset", "Restart")]
+            )
+            rows = [
+                f"Actors {len(self.actors)} · history {len(self.history.records)} / 300",
+                f"Discarded {self.history.dropped}",
+            ]
+            rows.extend(
+                self.profiler.rows()
+                if self.profiler
+                else ["Start to collect timings", "Closing Tab pauses measurement"]
+            )
         if self.page == "File":
             tools.append(
                 [("export", "Export"), ("picture", "PNG on" if self.include_image else "PNG off")]

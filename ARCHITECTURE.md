@@ -107,3 +107,33 @@ uv run --frozen python -m src --debug
 La première commande fonctionne sans les ressources locales. Les autres contrôles de contenu nécessitent les fichiers concernés. En jeu, tester le départ, l’approche du garde, le coup, la sortie puis la reprise de la sauvegarde.
 
 Pour aller plus loin, consulter [les dépendances et la migration](docs/ARCHITECTURE.md), [le rendu](docs/architecture/rendering.md), [le combat](docs/architecture/combat-and-physics.md) et [les tests](docs/guides/testing.md).
+
+## Diagnostic d’une partie
+
+En mode debug, Tab ouvre le laboratoire depuis le menu et l’inspecteur pendant la partie.
+Le [guide de debug](docs/guides/debugging.md) détaille les raccourcis et les outils en ligne de commande.
+
+```mermaid
+flowchart LR
+    Menu[Menu] --> Lab[Scenario et LabControls]
+    Lab --> Factory[build_level]
+    Factory --> Level
+    Scene[GameplayScene] --> Debug[DebugSession]
+    Debug --> History[History]
+    History -->|sonde du personnage choisi| Level
+    Level --> Loop[GameplayLoop]
+    Loop --> Probe[TickProbe]
+    Probe --> Record[TickRecord]
+    Record --> History
+    History --> View[Inspector]
+    Loop -->|mesures facultatives| Perf[Profiler]
+    Perf --> View
+    Scene -->|laboratoire| Tape[Entrées et empreintes]
+    History --> File[Rapport JSON local]
+    Tape --> File
+    File -->|laboratoire complet| Verify[tools.replay_debug]
+```
+
+La scène possède une session par niveau. La sonde relève les choix pendant le tick puis se détache, même sur exception. L’historique garde 300 observations d’un acteur. Le panneau se déplace dans cette séquence sans modifier le monde. Un changement de sélection ou une discontinuité de tick ouvre une nouvelle séquence.
+
+Le laboratoire réutilise la fabrique de niveaux, le catalogue et les systèmes de jeu. Sa graine et les identifiants de création déterminent les générateurs des combattants. Le rapport conserve la taille de vue utilisée pour l’audition, les commandes du banc et les actions consommées. Le rejeu vérifie le contenu et l’état initial puis compare une empreinte par tick, sur 7 200 ticks au maximum. Seule une demande d’export écrit le rapport et l’image facultative.

@@ -288,9 +288,8 @@ class PerceptionLayer:
                 continue
             if occluded:
                 tip_full = (eye[0] + direction[0] * distance, eye[1] + direction[1] * distance)
-                distance = ray_hit_distance(
-                    eye, direction, distance, wall_index.near(eye, tip_full)
-                )
+                candidates = walls if len(walls) <= 3 else wall_index.near(eye, tip_full)
+                distance = ray_hit_distance(eye, direction, distance, candidates)
             tips.append((eye[0] + direction[0] * distance, eye[1] + direction[1] * distance))
         if len(self._fan_cache) >= self._CACHE_LIMIT and id(sprite) not in self._fan_cache:
             self._fan_cache.pop(next(iter(self._fan_cache)))

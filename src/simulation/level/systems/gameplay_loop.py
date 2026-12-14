@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, cast
 import pygame
 from pygame.sprite import Group
 
+from src.shared.debug_records import TickTimes
 from src.simulation.combat.combatant_protocol import Combatant
 from src.simulation.entities.entity import Entity
 from src.simulation.level.systems.camera_system import CameraSystem
@@ -361,6 +362,7 @@ class GameplayLoop(CombatLoop):
         self._last_player_center: tuple[float, float] = (0.0, 0.0)
         # The application supplies the one hardware snapshot per tick; a bare
         # headless loop has no keys, which keeps simulation display-independent.
+        self.tick_times: TickTimes | None = None
         self._held_keys = held_keys if held_keys is not None else (lambda: ())
 
     def update(
@@ -412,7 +414,11 @@ class GameplayLoop(CombatLoop):
             fighters = self._fighters(groups)
             arena = self._prepare_tick(groups, fighters, player)
             world_delta = effective_delta * player.world_time_scale
+            if self.tick_times:
+                self.tick_times.mark("Prepare")
             self._perceive(groups, fighters, player, world_delta)
+            if self.tick_times:
+                self.tick_times.mark("Perception")
             self._interact(groups, fighters, player, effective_delta, world_delta)
 
         # The tail runs on a frozen tick too: the camera keeps easing and the
@@ -425,6 +431,8 @@ class GameplayLoop(CombatLoop):
             exit_reached=self.progression_system.exit_reached,
         )
         self.tick_system.process(level, rollback)
+        if self.tick_times:
+            self.tick_times.mark("Tail")
 
     def _prepare_tick(
         self, groups: SpriteGroups, fighters: tuple[Entity, ...], player: Player
@@ -487,11 +495,24 @@ class GameplayLoop(CombatLoop):
     ) -> None:
         self.platform_system.process(world_delta)
         self.hazard_system.process(world_delta)
-        self.physics_system.process(effective_delta, world_delta, player, fighters)
+        timer = self.tick_times
+        if timer:
+            timer.mark("Platforms")
+            for fighter in fighters:
+                fighter.tick_times = timer
+        try:
+            self.physics_system.process(effective_delta, world_delta, player, fighters)
+        finally:
+            if timer:
+                for fighter in fighters:
+                    fighter.tick_times = None
+                timer.mark("Physics")
         self._throw_stone(player, effective_delta)
         self.feedback_system.after_movement(effective_delta, fighters)
         self._launch_shots(cast(Iterable[Combatant], groups.combat_sprites))
 
+        if timer:
+            timer.mark("Launch")
         self.process_combat_and_separation(
             effective_delta,
             cast(Iterable[Combatant], groups.combat_sprites),
@@ -499,7 +520,11 @@ class GameplayLoop(CombatLoop):
             groups,
             fighters,
         )
+        if timer:
+            timer.mark("Melee")
         self.projectile_system.process(world_delta, self.entity_grid, fighters)
+        if timer:
+            timer.mark("Shots")
         self.feedback_system.after_combat(
             self.combat_system.impact,
             self._collect_guard_events(),
@@ -513,6 +538,8 @@ class GameplayLoop(CombatLoop):
             cast(Iterable[Hazard], groups.hazard_sprites),
             self.entity_grid,
         )
+        if timer:
+            timer.mark("Damage")
         self.remove_dead_entities(fighters, player, effective_delta)
 
         self.respawn_system.process(effective_delta, fighters)
@@ -568,6 +595,7 @@ class GameplayLoop(CombatLoop):
             ),
             velocity=(Distraction.SPEED * side, Distraction.RISE),
             faction=player.faction,
+            shooter_id=player.id,
         )
 
     def _advance_director(self, fighters: tuple[Entity, ...], delta_time: float) -> None:
@@ -626,6 +654,7 @@ class GameplayLoop(CombatLoop):
                     pos=(x, y),
                     velocity=(spec.speed * side, spec.rise),
                     faction=fighter.faction,
+                    shooter_id=fighter.id,
                 )
 
     def flush_combat_trace(self) -> None:

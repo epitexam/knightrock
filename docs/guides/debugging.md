@@ -47,11 +47,11 @@ Under `DEBUG=1` the overlay shows the offensive boxes plus `Combo (air xN)`,
 | `F5` | Panels |
 | `F6` | Freeze the simulation |
 | `F7` | Step one tick (while frozen) |
-| `F8` | Replay an attack |
+| `F8` | Loop the selected attack while idle. An incompatible posture shows a refusal and the loop retries after the bench cooldown. |
 | `F9` | Export it |
 | `F10` | Next debug panel |
 | `F11` | Panel layout — compact / full |
-| `F12` | AI perception — cones, last known position, certainty |
+| `F12` | AI perception — cones, last known position, certainty. On by default. |
 
 In `DEBUG=1` the main menu and the victory screen show the level list, and it
 lists **every `.tmx` under `assets/data/levels`**, all unlocked -- including maps
@@ -141,6 +141,7 @@ the actual landing to differ. Check the Landed event in Time.
 **Fight** separates key/button edges, consumed actions, buffered presses,
 posture, active phases, guard and HP deltas. Select the player to follow
 their move requests. Pin a second actor to restrict contacts to that pair.
+Projectile contacts identify the shooter when known. A recycled projectile gets a new trail.
 A missing candidate, a failed overlap and a defensive refusal have different
 readouts. **Body** shows foot positions, actual corrections by axis and the
 last 24 ticks of projectile tracks. Use the same timeline as for navigation.
@@ -184,3 +185,31 @@ including positions, movement, attack state and projectiles. It does not
 compare rendered images. Campaigns, crashes, gaps and recordings exceeding
 two minutes at 60 Hz produce diagnostic reports only. Reset the lab to
 start another recording.
+
+### Measuring a slowdown
+
+Open **Perf → Start**. The counters give simulated ticks over scheduled
+ticks in the current frame, frames that reached the catch-up cap, frames
+over the 60 Hz budget and jump/drop attempts across all actors. **Pause**
+keeps the results, **Restart** starts a fresh window and Tab suspends
+collection while the inspector is closed. PgUp and PgDn scroll the rows.
+
+Each duration has a rolling window of up to 240 samples, in milliseconds.
+The columns give the median, 95th and 99th percentiles and maximum.
+**Frame** includes event handling, fixed updates, drawing and presentation
+after the frame limiter returns. **Tick** covers an observed level update.
+**Steer** measures navigation within **Physics**. **Render** includes
+**Overlay** and **Panels**. **Inspector** is separate. **Export** appears
+after saving an incident while profiling. These durations overlap.
+The exported timing summary includes earlier completed samples.
+
+For comparisons without game assets, run
+`uv run --frozen python -m tools.benchmark_debug --ticks 180 --warmup 30 --memory`.
+Repeat with `--layout search` to start guards around a shared clue.
+Each sample measures one fixed update, end-of-frame work and one game draw,
+excluding presentation, rate limiting, replay capture and the external
+fingerprint check. Four modes share the same scenario and seed. The two
+inspector modes collect timings, with focus on one guard or all layers.
+A divergent simulation stops the benchmark. The memory check measures
+retained allocations for updates over five history windows using tracemalloc.
+SDL dummy results depend on the machine and do not predict campaign frame times.

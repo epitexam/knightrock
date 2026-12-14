@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from time import perf_counter_ns
 from typing import TYPE_CHECKING
 
 import pygame
@@ -210,7 +211,11 @@ class GameplayScene(Scene):
             return
         if action == "export" and self.level is not None:
             image = self.game.render_target if self.debug.include_image else None
+            profiler = self.debug.measuring
+            start = perf_counter_ns() if profiler else 0
             self.debug.last_export = export_message(self.debug, self.level, image)
+            if profiler:
+                profiler.elapsed("Export", start)
             self.debug.report(self.game, self.debug.last_export)
             return
         if action == "picture":
@@ -397,6 +402,8 @@ class GameplayScene(Scene):
     def draw(self, surface: pygame.Surface) -> None:
         if self.level is None:
             raise RuntimeError("GameplayScene has no level loaded")
+        profiler = self.debug.measuring if Debug.is_enabled() else None
+        start = perf_counter_ns() if profiler else 0
         clock = self.game.clock
         fps = clock.get_fps() if clock else 0.0
         frame_time = clock.get_time() if clock else 0.0
@@ -426,7 +433,12 @@ class GameplayScene(Scene):
             if self.frozen:
                 self._draw_frozen_tag()
         if Debug.is_enabled():
+            if profiler:
+                profiler.draw(start, getattr(self.level.renderer, "frame_debug_ms", {}))
+                start = perf_counter_ns()
             self.debug.draw(self.game, self.level)
+            if profiler:
+                profiler.elapsed("Inspector", start)
 
     def _draw_frozen_tag(self) -> None:
         """Paint a red FROZEN marker, top-center, while the sim is held."""
@@ -436,4 +448,11 @@ class GameplayScene(Scene):
             return
         surface = ui.renderer.surface
         tag = ui.renderer.render_text("FROZEN", ui.renderer.title_font, Colors.red)
-        surface.blit(tag, (surface.get_width() // 2 - tag.get_width() // 2, 10))
+        center = surface.get_width() // 2
+        phase = getattr(getattr(self.level.player, "render_hints", None), "alert_phase", None)
+        if phase and phase != "infiltration":
+            banner_width = ui.renderer.title_font.size(phase.upper())[0]
+            center -= (banner_width + tag.get_width()) // 2 + 12
+        box = tag.get_rect(midtop=(center, 10))
+        pygame.draw.rect(surface, (13, 21, 34), box.inflate(10, 6), border_radius=3)
+        surface.blit(tag, box)

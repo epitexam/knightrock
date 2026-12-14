@@ -56,6 +56,12 @@ def _controls(raw: object, controls: LabControls) -> MoveId | None:
     return MoveId(loop) if loop is not None else None
 
 
+def _view_size(raw: object) -> tuple[int, int]:
+    if not isinstance(raw, list) or len(raw) != 2 or not all(type(v) is int and v > 0 for v in raw):
+        raise ValueError("Invalid simulation view")
+    return raw[0], raw[1]
+
+
 def verify(path: Path) -> int:
     if path.stat().st_size > 64 * 1024 * 1024:
         raise ValueError("Incident exceeds 64 MiB")
@@ -80,6 +86,7 @@ def verify(path: Path) -> int:
         controls,
         pygame.Surface((1152, 648)),
     )
+    level.gameplay_loop.view_size = _view_size(data.get("view_size"))
     if initial_actors(level) != data.get("initial"):
         raise ValueError("Divergence before tick 0 · actor order or seed mismatch")
     for tick, row in enumerate(steps):

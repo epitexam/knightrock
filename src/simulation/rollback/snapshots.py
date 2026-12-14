@@ -63,6 +63,7 @@ class ProjectileSnapshot:
     targets_hit: frozenset[str]
     #: Generation-checked identity of the dense row this shot came from.
     handle: Handle
+    shooter_id: str | None = None
 
 
 @dataclass

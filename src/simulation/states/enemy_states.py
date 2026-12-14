@@ -780,6 +780,9 @@ class EnemySearchState(State["Enemy"]):
         entity.face_towards(target_x)
         if self.search_target_x is not None and entity.belief_map is not None and not self.watching:
             entity.belief_map.mark_searched_at(target_x, self.search_target_y)
+            probe = getattr(entity, "debug_probe", None)
+            if probe is not None:
+                probe.events.append(f"Visited {target_x:.1f}, {self.search_target_y:.1f}")
         if self.search_target_x is None:
             if abs(target_x - (self.anchor_x or 0.0)) >= PerceptionSettings.SEARCH_RADIUS_PX:
                 self.sweep_sign *= -1
