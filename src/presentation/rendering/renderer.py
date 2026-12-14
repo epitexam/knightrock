@@ -409,6 +409,10 @@ class Renderer:
             return rect
         return pygame.FRect(rect.x + lag[0], rect.y + lag[1], rect.width, rect.height)
 
+    def shown_hitbox(self, actor: Entity) -> pygame.FRect:
+        dx, dy = self._lag.get(id(actor), (0.0, 0.0))
+        return self.camera.apply(actor.hitbox.move(dx, dy))
+
     def _find_dashing_proxy(self, groups: SpriteGroups) -> PresentationSprite | None:
         """The draw proxy of the dashing player, or None.
 

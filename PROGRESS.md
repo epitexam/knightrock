@@ -183,3 +183,7 @@ Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 
 Lot 1 — Les cinq reproductions passent sans dérogation. Correction du cône et du point réellement perçu, invalidation sur changement des murs, destination de recherche active, corrélation des contacts avec le tick du niveau. Les quatre trajectoires restent identiques.
 
 Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4435 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4432 passed, 35 skipped, 11 warnings.
+
+Lot 2 — Inspecteur activé par Tab, sélection et comparaison, filtrage, liste, commandes, aide et retours du banc. Tests de recouvrement, de disparition, de recadrage et de liaison personnalisée. La disposition sur petit écran reste couverte.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4440 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4437 passed, 35 skipped, 11 warnings.

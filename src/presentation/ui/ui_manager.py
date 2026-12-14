@@ -13,6 +13,7 @@ from src.presentation.ui.scene_snapshot import ScenePanelSnapshot
 from src.presentation.ui.styles import TEXT_CRIT, TEXT_MUTED, TEXT_OK, TEXT_WARN
 from src.presentation.ui.world_overlay.metrics import COMBAT_PANEL_TITLE
 from src.presentation.ui.world_ui import WorldUI
+from src.shared.debug_keys import INSPECT, SPAWNS, layer_rows, name
 from src.simulation.combat.frame_data import Stance
 from src.simulation.entities.player import Player
 from src.simulation.level.scene_host import SceneHost
@@ -29,20 +30,14 @@ PANEL_KEYS = "keys"
 PANEL_LEGEND = "legend"
 
 
-def _help_bench(layer_rows: list[str], compact: bool) -> list[str]:
-    """The static key rows, after the live layer states have been filled in."""
-    if compact:
-        return [
-            "1-0 attacks · V/B shots · G/P/T spawn",
-            *layer_rows,
-            "F6 freeze · F7 step · F8 replay · F9 export",
-        ]
+def _help_bench(layers: list[str], compact: bool, throw_key: str) -> list[str]:
+    spawn = "/".join(map(name, SPAWNS))
     return [
-        "1-8 showcase · 9-0 air kit (in the air)",
-        "V/B shots · C dummy · G/P/T spawn",
-        *layer_rows,
-        "F6 freeze · F7 step · F8 replay · F9 export",
-        "× close · drag",
+        "1-8 attacks · 9-0 air · V/B shots",
+        f"{spawn} spawn · C dummy · {throw_key} lure",
+        *layers,
+        "F6 freeze · F7 step · F8 loop · F9 save",
+        f"F10 next · F11 layout · {name(INSPECT)} inspect",
     ]
 
 
@@ -111,6 +106,7 @@ class UIManager:
         self.renderer = PanelRenderer(surface, density=density, panel_scale=panel_scale)
         self.player_ui = PlayerUI(self.renderer)
         self.world_ui = WorldUI(self.renderer)
+        self.throw_key = "F"
         self.hud = HUD(self.renderer)
         self._compact_panel_focus = PANEL_STATE
         # Owned by the UI, not by a module global shared with every scene.
@@ -341,20 +337,7 @@ class UIManager:
             return 0
         states = layers or {}
 
-        def layer(key: str, name: str) -> str:
-            if key not in states:
-                return f"{name}"
-            return f"{name} {'on' if states[key] else 'off'}"
-
-        # Every key with its name, and every layer with its state: a row that
-        # says "F1-F5 layers" leaves the reader to press each one to find out.
-        layer_rows = [
-            f"F1 {layer('boxes', 'boxes')} · F2 {layer('labels', 'labels')}"
-            f" · F3 {layer('velocities', 'speed')}",
-            f"F4 {layer('statics', 'statics')} · F5 {layer('panels', 'panels')}",
-            f"F12 {layer('perception', 'AI sight')}",
-        ]
-        bench = _help_bench(layer_rows, compact)
+        bench = _help_bench(layer_rows(dict(states)), compact, self.throw_key)
 
         lines: list[str] = []
         line_colors: dict[int, tuple[int, int, int]] = {}

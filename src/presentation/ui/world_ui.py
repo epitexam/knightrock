@@ -76,6 +76,7 @@ class WorldUI:
         # with DEBUG=1, the whole overlay pass goes from 1.98 ms to 0.09 ms
         # when the layer is off -- 1.9 ms of a 16.7 ms budget for a picture
         # of the tileset. F4 brings the layer back.
+        self.focus_ids: frozenset[str] = frozenset()
         self.layers: dict[str, bool] = {name: name != "statics" for name in OVERLAY_LAYERS}
         #: Attack annotation rects drawn this frame, keyed by sprite id. The
         #: box pass writes them, the card pass reads them, and the sink is what
@@ -142,6 +143,7 @@ class WorldUI:
             self.layers[name] for name in ("boxes", "labels", "velocities", "statics", "perception")
         ):
             return
+        all_sprites = self._focused(all_sprites)
         screen_width = self.surface.get_width()
 
         # Labels are collected first and drawn after the loop so they can
@@ -182,6 +184,17 @@ class WorldUI:
         if self.layers["perception"]:
             self._perception.draw(all_sprites, camera)
         self.panels.draw_clash_marker(camera, delta_time)
+
+    def _focused(
+        self, all_sprites: Iterable[pygame.sprite.Sprite]
+    ) -> Iterable[pygame.sprite.Sprite]:
+        if self.focus_ids:
+            return [
+                s
+                for s in all_sprites
+                if getattr(s, "hitbox", None) is None or getattr(s, "id", None) in self.focus_ids
+            ]
+        return all_sprites
 
     @property
     def surface(self) -> pygame.Surface:

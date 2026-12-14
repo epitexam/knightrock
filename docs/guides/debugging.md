@@ -22,7 +22,7 @@ Every showcase feature is reachable from a single hotkey, live in game.
 | `C` | Juggle dummy | pops an airborne dummy in front of the player |
 | `G` `P` `T` | Spawn | goblin · slime · dummy |
 | `O` | Spawn | the `warden` boss |
-| `N` | Distraction | a stone: no damage, a noise and an interest where it lands |
+| `F` (rebindable) | Distraction | a stone: no damage, a noise and an interest where it lands |
 
 <details>
 <summary><b>Suggested juggle protocol</b></summary>
@@ -39,6 +39,7 @@ Under `DEBUG=1` the overlay shows the offensive boxes plus `Combo (air xN)`,
 
 | Key | Layer / tool |
 |:---:|---|
+| `Tab` | Inspect an actor. Click a fighter or choose List. Pin to compare, Solo/All to filter, Page Up/Down to scroll. |
 | `F1` | Hitboxes |
 | `F2` | Labels |
 | `F3` | Velocity arrows |
@@ -100,7 +101,7 @@ The full list is recalled on screen by the `DEBUG KEYS` panel.
 - **AI perception** (F12) — a ray fan shows the vision cone clipped by static geometry;
   the colour follows certainty (cyan calm, gold suspicious, red alert). A gold
   ring marks the last known position, and a bar above the fighter shows how sure
-  it is. Enabled with `F12`; off by default because a cone per guard is noisy.
+  it is. Enabled at startup. The thicker line shows the sight sample or its blocker.
 
 > **Everything is scaled by the density of the world it annotates**
 > (`WorldOverlayMetrics`). An unscaled 1 px outline would arrive at 53 % of its

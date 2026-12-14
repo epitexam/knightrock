@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, cast
 import pygame
 
 from src.shared.contracts import AssetPort
+from src.shared.debug_keys import SPAWNS as DEBUG_SPAWNS
 from src.simulation.combat.combat_component import CombatComponent
 from src.simulation.combat.frame_data import MoveId, Stance, move_id
 from src.simulation.combat.refusal import Refusal
@@ -40,15 +41,6 @@ from src.simulation.sprite_groups import SpriteGroups
 if TYPE_CHECKING:  # pragma: no cover - typing only, avoids an import cycle
     from src.simulation.entities.player import Player
     from src.simulation.level.systems.projectile_system import ProjectileSystem
-
-DEBUG_SPAWNS = {
-    pygame.K_g: "goblin",
-    pygame.K_p: "slime",
-    pygame.K_t: "dummy",
-    # The boss: spawned like any other type so it can be fought in any level
-    # until a dedicated aren exists.
-    pygame.K_o: "warden",
-}
 
 #: Phase 5 showcase attacks forced on the player (touch nothing else).
 #: Key to the move each number triggers. Checked against the player's own table

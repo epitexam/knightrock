@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from src.application.debug.commands import export_selected
+from src.application.debug.session import DebugSession
 from src.application.level_factory import build_level
 from src.application.scene import Scene
 from src.platform.input.event_router import InputDevice, RoutedInput
@@ -14,6 +16,7 @@ from src.presentation.rendering.camera import Camera
 from src.presentation.ui.menu_model import MenuAction
 from src.presentation.ui.ui_manager import UIManager
 from src.shared.colors import Colors
+from src.shared.debug_keys import LAYERS as _OVERLAY_TOGGLES
 from src.shared.input_actions import InputAction
 from src.simulation.level.level import Level
 from src.simulation.settings import Debug, Gameplay
@@ -23,16 +26,6 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from src.application.scene_context import SceneContext
 
-
-#: Debug overlay layers toggled by function keys (F1-F5, F12).
-_OVERLAY_TOGGLES = {
-    pygame.K_F1: "boxes",
-    pygame.K_F2: "labels",
-    pygame.K_F3: "velocities",
-    pygame.K_F4: "statics",
-    pygame.K_F5: "panels",
-    pygame.K_F12: "perception",
-}
 
 #: Debug-only freeze key (F6): holds the simulation still so floating
 #: label cards can be read, while rendering keeps running.
@@ -80,6 +73,7 @@ class GameplayScene(Scene):
     def __init__(self, game: SceneContext, level_id: int = 0, level: Level | None = None) -> None:
         """``level`` allows injecting a Level in tests (no TMX)."""
         super().__init__(game)
+        self.debug = DebugSession()
         self.level_id = level_id
         self.level: Level | None = level
         self.frozen = False
@@ -123,6 +117,8 @@ class GameplayScene(Scene):
             self._step_pending = False
         self.level.update(delta_time)
         self._trace_pending = True
+        if Debug.is_enabled():
+            self.debug.after_tick(self.game, self.level)
 
         if self.level.exit_reached:
             self._advance_level()
@@ -142,7 +138,20 @@ class GameplayScene(Scene):
             self.game.scene_manager.navigator.switch_to_gameplay(next_id)
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if Debug.is_enabled() and self.level is not None:
+            action = self.debug.event(event, self.level)
+            if action is not None:
+                self.debug.action(action)
+                return
         if self._route_to_panels(event):
+            return
+        if (
+            self.debug.active
+            and event.type == pygame.MOUSEBUTTONDOWN
+            and event.button == 1
+            and Debug.is_enabled()
+        ):
+            self.debug.pick(event.pos)
             return
         if event.type in _AWAY_EVENTS:
             self._pause_while_away()
@@ -232,11 +241,7 @@ class GameplayScene(Scene):
         if self.level is None:
             return False
         if key == _EXPORT_KEY:
-            from src.application.attack_authoring import export_attack
-
-            selected = self.level.spawn_system.selected_attack()
-            if selected:
-                export_attack(self.game.gameplay_data.attack_sets, selected)
+            self.debug.report(self.game, export_selected(self.game, self.level))
             return True
         if key == _PANEL_FOCUS_KEY:
             ui = self._ui
@@ -265,7 +270,8 @@ class GameplayScene(Scene):
             self._step_pending = True
             return
         if key == _REPLAY_KEY:
-            self.level.spawn_system.toggle_attack_replay()
+            replay = self.level.spawn_system.toggle_attack_replay()
+            self.debug.report(self.game, f"F8 · Loop {replay or 'off'}")
             return
         if self._handle_panel_tools_key(key):
             return
@@ -332,6 +338,8 @@ class GameplayScene(Scene):
         fps = clock.get_fps() if clock else 0.0
         frame_time = clock.get_time() if clock else 0.0
         alpha = self.game.render_alpha()
+        if Debug.is_enabled():
+            self.debug.prepare(self.game, self.level)
         self.level.draw(
             fps,
             scene_host=self.game,
@@ -354,6 +362,8 @@ class GameplayScene(Scene):
                 ui.hud.draw_notice(notice)
             if self.frozen:
                 self._draw_frozen_tag()
+        if Debug.is_enabled():
+            self.debug.draw(self.game, self.level)
 
     def _draw_frozen_tag(self) -> None:
         """Paint a red FROZEN marker, top-center, while the sim is held."""
