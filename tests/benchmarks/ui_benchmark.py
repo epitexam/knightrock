@@ -204,3 +204,35 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def measure_annotations(count: int = 8, iterations: int = 200) -> dict[str, float]:
+    from src.presentation.ui.panel_renderer import PanelRenderer
+    from src.presentation.ui.world_ui import WorldUI
+    from tests.headless.arena import arena, foe
+
+    pygame.init()
+    surface = pygame.display.set_mode((1152, 648))
+    camera = Camera(Framing(1152.0, 648.0))
+    level, _, player = arena()
+    player.hitbox.midbottom = (548, 400)
+    for i in range(count):
+        enemy = foe(level, "goblin", 110.0 + i * 130.0)
+        enemy.hitbox.midbottom = (110.0 + i * 130.0, 400)
+    sprites = tuple(level.groups.entity_sprites) + tuple(level.groups.collision_sprites)
+    results = {}
+    for mode in ("default", "perception", "labels", "selected"):
+        ui = WorldUI(PanelRenderer(surface))
+        if mode in {"perception", "labels"}:
+            ui.toggle(mode)
+        group = sprites if mode != "selected" else sprites[:2] + sprites[-1:]
+        samples = []
+        for i in range(iterations + 20):
+            surface.fill((0, 0, 0))
+            started = perf_counter()
+            ui.draw_debug_overlays(group, camera, 0.0)
+            if i >= 20:
+                samples.append((perf_counter() - started) * 1000)
+        for q in (50, 95, 99):
+            results[f"{mode}/p{q}"] = round(_percentile(samples, q / 100), 3)
+    return results

@@ -171,3 +171,11 @@ Rejeu supplémentaire dans la boucle complète. Au tick 120 du niveau synthétiq
 Contrôles communs réussis. 39 nouveaux cas de navigation, 214 tests ciblés réussis et 4 458 tests collectés au total. Normal 4 426/32, DEBUG 4 423/35, instructions 94,27 %, branches 5 799 sur 6 834 (84,86 %). Ruff 562 fichiers, mypy 297 fichiers, 7 contrats d’import respectés. Les deux commandes de démarrage `--check` terminent.
 
 Les 32 cas ignorés attendent les cartes ou les graphismes locaux. En debug, deux tests d’image fixe et un test de niveau verrouillé sont aussi ignorés. Les 11 avertissements des suites normale et debug signalent le rendu SDL sans accélération. Pendant la mesure séparée des branches, pygame a également utilisé la police de secours après un délai de `fc-list`. Le validateur de niveaux renvoie 1 avec « no .tmx under assets/data/levels ». La campagne et les trajectoires des obstacles mobiles restent à vérifier avec les ressources réelles.
+
+## Outils de debug · 14 décembre 2026
+
+Plan de diagnostic validé dans son intégralité sur la branche `feature/ai-perception-system` à partir de `7025569`. Lots 0 à 7 dans l'ordre. Les deux documents de travail restent hors du dépôt. Les changements visibles visent exclusivement le mode debug.
+
+Lot 0 — Les cinq reproductions D1–D5 échouent comme attendu et seront activées au lot 1. Empreintes sur 120 ticks pour quatre traversées. Médianes des annotations 1,643 ms pour huit gardes et 0,319 ms avec filtrage manuel. Les cas ignorés exigent les ressources locales, plus trois scénarios propres au mode normal. SDL factice sans accélération.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4430 passed, 32 skipped, 5 xfailed, 11 warnings (94% de couverture). DEBUG 4427 passed, 35 skipped, 5 xfailed, 11 warnings.
