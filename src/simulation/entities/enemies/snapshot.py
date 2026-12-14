@@ -108,6 +108,10 @@ def restore(enemy: Enemy, snapshot: EntitySnapshot) -> None:
     enemy.streak_timer = read_float(extra, "streak_timer", 0.0)
     enemy.counter_timer = read_float(extra, "counter_timer", 0.0)
     enemy.countering = read_bool(extra, "countering", False)
+    enemy.render_hints.sight_origin = None
+    enemy.render_hints.sight_point = None
+    enemy.render_hints.search_goal = None
+    enemy.render_hints.perception_blocked = False
     enemy.perception = PerceptionState(
         visible=read_bool(extra, "perception_visible", False),
         awareness=read_float(extra, "perception_awareness", 0.0),

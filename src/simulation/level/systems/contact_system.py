@@ -405,6 +405,7 @@ class ContactSystem:
             if ghosts and box.attacker is not None:
                 self._resolve_ghosts(box, ghosts)
             for target in self._candidates(box, target_list, order, entity_grid):
+                previous = len(self.zone_contacts)
                 self.metrics.pairs_tested += 1
                 if box.kind == "melee":
                     contact = _first_vulnerable_zone(
@@ -425,11 +426,12 @@ class ContactSystem:
                     self.metrics.overlaps += 1
                     self._target_geometry.reset()
                     self._resolve_generic(box, target)
-                if self.trace.enabled and self.zone_contacts:
+                if self.trace.enabled and len(self.zone_contacts) > previous:
                     last = self.zone_contacts[-1]
                     self.trace.record(
                         HitCandidate(
                             tick=self.trace.tick,
+                            level_tick=self.trace.level_tick,
                             kind=last.kind,
                             owner_id=last.owner_id,
                             target_id=last.target_id,

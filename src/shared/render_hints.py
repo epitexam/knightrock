@@ -35,6 +35,9 @@ class RenderHints:
     until the first tick a fighter lives through.
     """
 
+    sight_origin: tuple[float, float] | None = None
+    sight_point: tuple[float, float] | None = None
+    search_goal: tuple[float, float] | None = None
     perception_distance: float = 0.0
     """Distance to the target of the last sight test, for the debug overlay."""
 

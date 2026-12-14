@@ -26,7 +26,12 @@ from src.presentation.ui.world_overlay.metrics import (
 from src.shared.colors import Color, Colors
 from src.simulation.perception.awareness import Phase
 from src.simulation.perception.belief_map import BeliefMap
-from src.simulation.perception.geometry import BoxIndex, coffin_half_angle, ray_hit_distance
+from src.simulation.perception.geometry import (
+    BoxIndex,
+    coffin_half_angle,
+    eye_point,
+    ray_hit_distance,
+)
 from src.simulation.perception.model import PerceptionState
 from src.simulation.settings import Awareness as AwarenessSettings
 from src.simulation.settings import Perception as PerceptionSettings
@@ -147,6 +152,7 @@ class PerceptionLayer:
     def __init__(self, renderer: PanelRenderer, metrics: MetricsCache) -> None:
         self.renderer = renderer
         self.metrics_cache = metrics
+        self._wall_key: tuple[tuple[float, float, float, float], ...] = ()
         self._fan_cache: dict[int, tuple[tuple[object, ...], list[tuple[float, float]]]] = {}
         #: Outlined glyphs and their scaled variants, keyed by what shapes them.
         #: Four glyphs and a few scale steps: the whole fight reuses them.
@@ -169,14 +175,30 @@ class PerceptionLayer:
                 walls.append(rect)
         # One bucket per frame, shared by every enemy: a ray then tests only the
         # walls in the cells it crosses instead of the whole level.
+        key = tuple((w.x, w.y, w.width, w.height) for w in walls)
+        if key != self._wall_key:
+            self._fan_cache.clear()
+            self._wall_key = key
         wall_index = BoxIndex(walls)
         for sprite in sprites:
             perception: PerceptionState | None = getattr(sprite, "perception", None)
             hitbox = getattr(sprite, "hitbox", None)
             if perception is None or hitbox is None:
                 continue
-            eye = (hitbox.centerx, hitbox.centery)
+            eye = eye_point(hitbox)
             self._cone(perception, sprite, eye, walls, wall_index, camera, metrics.cone_line_width)
+            hints = getattr(sprite, "render_hints", None)
+            start = getattr(hints, "sight_origin", None)
+            end = getattr(hints, "sight_point", None)
+            if hints is not None and start is not None and end is not None:
+                color = Colors.red if hints.perception_blocked else Colors.debug_lkp
+                pygame.draw.line(
+                    self.renderer.surface,
+                    color,
+                    self._screen_point(start, camera),
+                    self._screen_point(end, camera),
+                    metrics.cone_line_width + 1,
+                )
             self._last_known(
                 perception,
                 getattr(sprite, "render_hints", None),
@@ -337,18 +359,13 @@ class PerceptionLayer:
             if belief is not None and id(belief) not in seen:
                 seen.add(id(belief))
                 self._draw_belief(belief, camera)
-            states = getattr(getattr(sprite, "state_machine", None), "states", {})
-            target_x = getattr(states.get("search"), "search_target_x", None)
-            hitbox = getattr(sprite, "hitbox", None)
-            if target_x is None or hitbox is None:
-                continue
-            band = camera.apply(pygame.FRect(target_x, hitbox.top, 1.0, hitbox.height))
-            pygame.draw.line(
-                self.renderer.surface,
-                Colors.debug_awareness,
-                (band.centerx, band.top - 8.0),
-                (band.centerx, band.bottom + 8.0),
-            )
+            goal = getattr(getattr(sprite, "render_hints", None), "search_goal", None)
+            if goal is not None:
+                x, y = self._screen_point(goal, camera)
+                pygame.draw.circle(self.renderer.surface, Colors.debug_awareness, (x, y), 6, 1)
+                pygame.draw.line(
+                    self.renderer.surface, Colors.debug_awareness, (x, y - 9), (x, y + 9)
+                )
 
     def _draw_belief(self, belief: BeliefMap, camera: Camera) -> None:
         """One outline per belief cell: gold for likely, grey for already checked."""

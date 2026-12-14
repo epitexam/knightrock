@@ -413,6 +413,8 @@ class PerceptionSystem:
             extra_stimuli,
         )
         hints = perceiver.render_hints
+        hints.sight_origin = eye_point(perceiver.hitbox)
+        hints.sight_point = (sight.target_x, sight.target_y) if sight.visible else sight.blocker
         hints.perception_distance = sight.distance
         hints.perception_zone = sight.zone
         hints.perception_blocked = sight.blocked

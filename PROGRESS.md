@@ -179,3 +179,7 @@ Plan de diagnostic validé dans son intégralité sur la branche `feature/ai-per
 Lot 0 — Les cinq reproductions D1–D5 échouent comme attendu et seront activées au lot 1. Empreintes sur 120 ticks pour quatre traversées. Médianes des annotations 1,643 ms pour huit gardes et 0,319 ms avec filtrage manuel. Les cas ignorés exigent les ressources locales, plus trois scénarios propres au mode normal. SDL factice sans accélération.
 
 Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4430 passed, 32 skipped, 5 xfailed, 11 warnings (94% de couverture). DEBUG 4427 passed, 35 skipped, 5 xfailed, 11 warnings.
+
+Lot 1 — Les cinq reproductions passent sans dérogation. Correction du cône et du point réellement perçu, invalidation sur changement des murs, destination de recherche active, corrélation des contacts avec le tick du niveau. Les quatre trajectoires restent identiques.
+
+Contrôles communs réussis (Ruff, format, mypy, contrats, démarrages). Normal 4435 passed, 32 skipped, 11 warnings (94% de couverture). DEBUG 4432 passed, 35 skipped, 11 warnings.

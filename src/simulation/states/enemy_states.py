@@ -720,6 +720,10 @@ class EnemySearchState(State["Enemy"]):
         return self.entity.platform_graph is None or route_to(self.entity, (x, y)) is not None
 
     def _pick_point(self) -> None:
+        self._choose_destination()
+        self.entity.render_hints.search_goal = (self._target_x(), self.search_target_y)
+
+    def _choose_destination(self) -> None:
         self.search_target_x: float | None = None
         self.search_target_y = self.anchor_y
         self.fallback_x = None
@@ -797,6 +801,7 @@ class EnemySearchState(State["Enemy"]):
         radius = PerceptionSettings.SEARCH_RADIUS_PX
         back = entity.hitbox.centerx + self.sweep_sign * self.sweep_distance
         self.fallback_x = max(anchor - radius, min(anchor + radius, back))
+        entity.render_hints.search_goal = (self.fallback_x, self.search_target_y)
 
     def update(self, delta_time: float) -> str | None:
         entity = self.entity
@@ -815,6 +820,8 @@ class EnemySearchState(State["Enemy"]):
         if self.stalled or self.timer <= 0.0 or (self.anchor_x is None and not self.watching):
             return EnemyState.PATROL
         target_x = self._target_x()
+        goal = (target_x, self.search_target_y)
+        entity.render_hints.search_goal = goal
         offset = target_x - entity.hitbox.centerx
         if abs(offset) <= AI.CHASE_STOP_DISTANCE_PX and self._at_destination(target_x):
             self._arrive(target_x)
@@ -824,7 +831,7 @@ class EnemySearchState(State["Enemy"]):
         limit = PerceptionSettings.SEARCH_RADIUS_PX + self.direction * (
             (self.anchor_x if self.anchor_x is not None else target_x) - entity.hitbox.centerx
         )
-        travel = entity.navigation.steer(entity, (target_x, self.search_target_y), limit=limit)
+        travel = entity.navigation.steer(entity, goal, limit=limit)
         if travel == Travel.BLOCKED:
             self._divert()
         elif travel == Travel.WAIT:
@@ -836,6 +843,7 @@ class EnemySearchState(State["Enemy"]):
 
     def exit(self, next_state: str | None = None) -> None:
         self.entity.move_axis = 0.0
+        self.entity.render_hints.search_goal = None
 
 
 class EnemyAmbushState(State["Enemy"]):

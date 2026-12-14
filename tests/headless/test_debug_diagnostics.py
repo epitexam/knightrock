@@ -40,7 +40,6 @@ def view():
     return WorldUI(PanelRenderer(surface))._perception, camera, guard
 
 
-@pytest.mark.xfail(strict=True, reason="D1 sight origin")
 def test_cone_starts_at_eye(view):
     layer, camera, guard = view
     with patch.object(layer, "_cone") as cone:
@@ -48,7 +47,6 @@ def test_cone_starts_at_eye(view):
         assert cone.call_args.args[2] == eye_point(guard.hitbox)
 
 
-@pytest.mark.xfail(strict=True, reason="D2 search marker")
 def test_search_marker_tracks_sweep_and_disappears(view):
     layer, camera, guard = view
     guard.update(DT)
@@ -69,7 +67,6 @@ def test_search_marker_tracks_sweep_and_disappears(view):
         assert not line.call_count
 
 
-@pytest.mark.xfail(strict=True, reason="D3 stale cone")
 def test_cone_follows_changed_geometry(view):
     layer, camera, guard = view
     wall = Sprite((365, 0), surf=pygame.Surface((12, 640)), groups=())
@@ -84,7 +81,6 @@ def test_cone_follows_changed_geometry(view):
     assert farthest() == pytest.approx(405, abs=1)
 
 
-@pytest.mark.xfail(strict=True, reason="D4 duplicate trace")
 def test_contact_rejection_never_duplicates_the_previous_hit():
     for reverse in (True, False):
         attacker = entity_at(
@@ -109,7 +105,6 @@ def test_contact_rejection_never_duplicates_the_previous_hit():
         assert [row.target_id for row in contacts.trace._buffer] == [target.id]
 
 
-@pytest.mark.xfail(strict=True, reason="D5 clock correspondence")
 def test_trace_keeps_contact_sequence_and_world_tick():
     level, _, _ = arena()
     loop = level.gameplay_loop

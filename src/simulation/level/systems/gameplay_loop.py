@@ -403,6 +403,7 @@ class GameplayLoop(CombatLoop):
             entity = cast(Entity, fighter)
             entity.render_hints.previous_center = entity.hitbox.center
         self._last_player_center = (player.hitbox.centerx, player.hitbox.centery)
+        self.contact_system.trace.level_tick = level.tick
         effective_delta = self.begin_tick(raw_delta)
         arena: pygame.FRect | None = None
 

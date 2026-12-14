@@ -39,6 +39,7 @@ class HitCandidate:
     guarded: bool
     damage: float
     shape_kind: str = "aabb"
+    level_tick: int | None = None
 
 
 class CombatTrace:
@@ -59,6 +60,7 @@ class CombatTrace:
             maxlen=Simulation.MAX_TICKS_PER_FRAME - 1
         )
         self._tick = 0
+        self.level_tick: int | None = None
 
     @staticmethod
     def is_enabled(environ: Mapping[str, str] | None = None) -> bool:
